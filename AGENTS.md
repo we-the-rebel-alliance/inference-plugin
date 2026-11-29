@@ -32,6 +32,7 @@ and only `extract` and `decide` send. The provider's API is reached over HTTPS; 
 | `npx plugin-kit docs` | regenerates the generated doc sections from the manifest |
 | `npx plugin-kit record --account <alias>` | records and redacts a conformance fixture |
 | `npx plugin-kit release <version>` | cuts a release; CI publishes it |
+| `.venv/bin/mkdocs build --strict` | builds the docs site, after `pip install -r docs/requirements.txt` in `.venv` |
 
 ## Layout
 
@@ -51,7 +52,8 @@ src/provider/           the one origin, the paths, the fixture, the catalog, the
 src/runtime/            the operation pipeline, budget, journal and source handling
 fixtures/conformance.json   the recorded two-account behaviour, status and account nudge
 skills/                 inference, inference-extract, inference-decide
-docs/                   capabilities, accounts, configuration, architecture, automations, security
+docs/                   the MkDocs site: index, getting started, guides, reference and development
+mkdocs.yml              the docs site, on the Material theme
 test/                   unit, conformance, host, pack
 ```
 

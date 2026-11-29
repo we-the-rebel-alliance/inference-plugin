@@ -15,7 +15,8 @@ npm ci --ignore-scripts
 npm run check
 ```
 
-`npm run check` is the whole gate. CI runs the same gate in one job named `ci`, on Ubuntu 24.04 with Node 24 and Bun 1.4.4.
+`npm run check` is the whole gate. CI runs the same gate in the `ci` job, on Ubuntu 24.04 with Node 24 and Bun 1.4.4,
+after the `docs` job has built the site with `mkdocs build --strict`.
 
 1. `lint`: `biome check .` over the repository, with the formatter off and the recommended linter rules on.
 2. `typecheck`: `tsc --noEmit` over `src`, `test` and the scripts.
@@ -33,6 +34,19 @@ npm run check
 `npx plugin-kit docs` regenerates the sections between `<!-- generated:… -->` markers from `package.json`; never edit a
 generated section by hand. `npx plugin-kit record --account <alias>` records and redacts a conformance fixture from a
 real account; the committed fixture is synthetic and both aliases are invented.
+
+## The docs site
+
+The site is MkDocs on the Material theme. Its requirements are pinned in `docs/requirements.txt`:
+
+```sh
+python3 -m venv .venv
+.venv/bin/pip install -r docs/requirements.txt
+.venv/bin/mkdocs build --strict
+```
+
+`mkdocs.yml` names every page in its `nav`, and the `docs` job builds the site strictly on every pull request. A push
+to `master` publishes it to GitHub Pages.
 
 ## Layout
 

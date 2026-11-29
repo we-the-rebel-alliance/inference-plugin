@@ -1,0 +1,79 @@
+# Decisions
+
+`decide` takes a source and bounded questions, and returns one answer for each question. It sends the source to
+OpenRouter's alpha Decisions route and can be charged, so quote the call with `plan` first.
+
+## The request
+
+```json
+{
+  "profile": "decide-text",
+  "source": { "kind": "text", "text": "Thanks for the quick fix. Could you also send the invoice?" },
+  "questions": {
+    "refund": { "type": "noul", "prompt": "The customer asks for a refund." },
+    "tone": {
+      "type": "choice",
+      "prompt": "The tone of the message.",
+      "options": [
+        { "id": "friendly", "description": "Warm and appreciative" },
+        { "id": "formal", "description": "Neutral and businesslike" }
+      ]
+    }
+  }
+}
+```
+
+Pass exactly one of `profile` and `model`. The built-in profile `decide-text` names `typesafe/jev-1.14`; setting
+`profiles` in the plugin's options replaces the built-in set.
+
+Pass either `questions` or `questionSet`, never both. A question set is declared once in the plugin's options, carries
+its version in its name (`document-kind-v1`), and its name and digest of its exact questions are kept in every result.
+
+## Question kinds
+
+- **`noul`** is the probability that a proposition is true. It is not a Boolean.
+- **`choice`** selects among 2 to 32 defined options, each with an `id` and an optional `description`.
+- **`score`** gives the expected zero-based position on an ordered rubric of 2 to 11 levels, from low to high. The
+  expectation can be fractional, and it is not a measurement.
+
+`box` is documented by OpenRouter and not adopted in this version. A call names at most `limits.maxFields` questions, 32
+by default and never more than the schema's 64. The enabled route reads text and refuses a request whose state and
+questions exceed 32,000 bytes, which is its per-question limit read at the lower value.
+
+## The answer
+
+Each answer holds:
+
+- **`probability`**, for `noul`, as a plain decimal string exactly as reported. Compare it as a decimal, never as a
+  float.
+- **`choice`**, for `choice`, and **`expectedIndex`**, for `score`, with the rubric's level ids low to high.
+- **`distribution`**, per label, exactly as reported and never renormalised, rounded or completed. A label the provider
+  did not report is absent, not 0. A midpoint expectation can hide mass at both extremes, so the distribution sits next
+  to it.
+- **`confidence`**, derived from the provider's distribution. It is never independent corroboration of it.
+- **`refusal`**, when the provider declined the question. A refusal is not false and not zero.
+- **`acceptance`**, the deterministic acceptance: its disposition, the outcome when accepted, and its reasons.
+
+## Acceptance
+
+`review-first-v1` is built in and accepts nothing: every judgment is reviewed. An `automatic` profile accepts an answer
+only when it carries a held-out report for the same profile, model, question set (by digest), adapter wire revision and
+thresholds. Anything else turns the answer back to review, and a refusal is refused.
+
+A disposition is `accepted`, `review` or `refused`. Its reasons are `REFUSED`, `CONFIDENCE_MISSING`, `LOW_PROBABILITY`,
+`AMBIGUOUS`, `INCONSISTENT`, `CALIBRATION_UNAVAILABLE`, `CALIBRATION_MISMATCH` or `PROVIDER_TRUNCATED`.
+
+**An accepted label is never a permission.** It is information for the caller, and a separately permitted tool does any
+write.
+
+## Cost and limits
+
+The call reserves budget before it sends and settles the journal with the reported charges. `usage.charges` and
+`usage.costStatus` carry the cost. A call whose outcome is unknown keeps its reservation, and a second call is a second
+charge. See [Configuration](../configuration.md) for the caps.
+
+## Next
+
+- [Extraction](extraction.md): the other send.
+- [Capabilities](../capabilities.md): the routes and the fixture.
+- [Errors](../reference/errors.md): a refusal and its next step.

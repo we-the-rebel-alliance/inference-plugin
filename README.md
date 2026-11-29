@@ -1,76 +1,71 @@
-# Inference
+# Inference plugin for OpenCode
 
-An OpenCode plugin on the plugin contract. It adds typed extraction (`tools.inference.extract`) and bounded decisions
-(`tools.inference.decide`) through OpenRouter's alpha Extractions and Decisions APIs, keeping nulls, evidence,
-probabilities, refusals, coverage and cost in every result. `status`, `probe`, `capabilities` and `plan` are local and
-spend nothing. `extract` and `decide` send the source through the account's OpenRouter key and can be charged, and only
-on a verified, enabled route: a disabled route refuses before reading a file, resolving the key or sending anything.
+[![ci](https://github.com/we-the-rebel-alliance/inference-plugin/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/we-the-rebel-alliance/inference-plugin/actions/workflows/ci.yml)
+[![docs](https://img.shields.io/badge/docs-we--the--rebel--alliance.github.io%2Finference--plugin-blue)](https://we-the-rebel-alliance.github.io/inference-plugin/)
+[![release](https://img.shields.io/github/v/release/we-the-rebel-alliance/inference-plugin?logo=github)](https://github.com/we-the-rebel-alliance/inference-plugin/releases/latest)
+[![licence: MIT](https://img.shields.io/badge/licence-MIT-yellow)](LICENSE)
 
-Unofficial plugin: not affiliated with OpenCode, and not affiliated with OpenRouter. OpenRouter is a trademark of
-OpenRouter, Inc.; this unofficial plugin is not endorsed by them.
-
-## Install
-
-```sh
-opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.0
-```
-
-The first release is v0.0.0. Pin an exact tag: `master` builds nothing and is not an install target.
-
-## Sign in
-
-The plugin holds one OpenRouter API key per account, as an OpenCode integration. With one account, run `/connect` and
-choose **Inference**, then paste a key from <https://openrouter.ai/settings/keys>. The key is read only when a send
-method runs on an enabled route, and is sent only to `https://openrouter.ai`.
-
-## Accounts
-
-Several accounts can be signed in at once. Declare them in the plugin options and sign each one in:
-
-```json
-{ "accounts": { "work": {}, "personal": {} } }
-```
-
-- `work` signs in to the integration **Inference (work)**, whose id is `inference-work`.
-- `personal` signs in to **Inference (personal)**, whose id is `inference-personal`.
-- With no `accounts` option there is one `default` account, signed in to the integration **Inference** (`inference`).
-
-Every method that uses the key takes `account` (`extract`, `decide`, `probe`). With one account it may be left out; with
-several, leaving it out is `ACCOUNT_REQUIRED`, whose next step lists the aliases. An unknown alias is `ACCOUNT_UNKNOWN`.
-See [docs/accounts.md](docs/accounts.md).
-
-## Access
-
-`access` is `all` (the default), `ask-changes` or `read-only`, and is generated into every agent's rules:
-
-- **Reads** — `status`, `probe`, `capabilities` and `plan` — always run. They read no key and send nothing.
-- **Sends** — `extract` and `decide` — run under `all`, ask first under `ask-changes`, and are refused under `read-only`.
-- A choice the person makes for one method wins, and an agent that lacks the generated rules is named in `status`.
+Inference is an OpenCode plugin on [plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0. It
+sends text, a local file or an artifact that a call supplies to OpenRouter's alpha Extractions and Decisions APIs, and
+keeps every nullable value, evidence span, probability, refusal, coverage and cost in the result. It is for a person who
+works in OpenCode and needs one field, one label or one probability out of a document, an email or a page, with the
+evidence and the price in front of them. Several OpenRouter accounts can be signed in at once, one per alias.
 
 ## What it does
 
-- **`tools.inference.status`** — the OpenCode range, every account alias and whether it is signed in, the agents
-  without the generated rules, and one next step. It never reads a key.
-- **`tools.inference.probe`** — whether OpenCode holds a usable key for one alias. It reads no content and never the key.
-- **`tools.inference.capabilities`** — what this version implements and what each reviewed route documents: inputs,
-  field and question kinds, limits, price when known, and every reason it cannot run now. The data is a dated,
-  documentation-derived fixture; nothing is refreshed or called.
-- **`tools.inference.plan`** — given `{ task, input }`, the route and its exclusions, the preparation it would need,
-  what would be sent and where, a quote, expected coverage, likely review and the unknowns. It never opens a file,
-  uploads, calls a provider or spends. A plan is not a permission.
-- **`tools.inference.extract`** (`send`) — named typed fields from supplied text, a local file or an artifact: a
-  nullable value, the provider's confidence and null probability when reported, evidence as Unicode code-point spans of
-  the exact source, the number exactly as written, review reasons, coverage and usage.
-- **`tools.inference.decide`** (`send`) — noul (the probability a proposition is true), choice and score (the expected
-  position on an ordered rubric) answers with their probability or distribution exactly as reported, per-question
-  refusal, and a deterministic acceptance. An accepted label is never a permission.
+- Extract named typed fields from supplied text, a local file or an artifact: a value or a null, the provider's
+  confidence and null probability when reported, evidence as spans of the exact source, and the number as written.
+- Decide bounded questions of three kinds, noul (the probability that a proposition is true), choice among named
+  options, and score on an ordered rubric, each with the probability or distribution exactly as reported.
+- Quote a call before it is sent: `plan` names the route and its exclusions, what would be sent and where, the price,
+  the expected coverage and the unknowns, and reads nothing.
+- Check what the installed version implements and what each reviewed route documents, with `capabilities`.
+- Keep several OpenRouter accounts apart, each with its own key, journal and spend ledger.
+- Cap spend per request, per session or over a rolling 24 hours, and read the actual cost in every result.
 
-Every send asks the host before reading a file, reserves the budget before sending, and reports what the call cost.
-A route is enabled only in a reviewed change after its compatibility canary has passed; a disabled route refuses with
-`CAPABILITY_UNSUPPORTED` and sends nothing. The `read` operation is reserved: it is described by `capabilities` and
-`plan` and has no method in this version.
+## Highlights
+
+- **A nullable value stays null.** A guess never fills it, and the provider's null probability is kept when it reports
+  one.
+- **Evidence is the source, not a paraphrase.** Every span is a Unicode code-point range into the exact text.
+- **A route runs only on evidence.** It is enabled by a reviewed fixture and a passed canary for the adapter's wire
+  revision; anything else refuses before a file is read, a key is resolved or a byte is sent.
+- **Cost is truthful.** Every result reports its own charge, and a call whose outcome is unknown keeps its reservation
+  instead of being counted as free.
+- **Reads are local.** `status`, `probe`, `capabilities` and `plan` resolve no key and send nothing.
+- **Two accounts, two journals.** The integration `inference` serves the default account and `inference-<alias>` the
+  others, each signed in with `/connect`.
+- **No runtime dependency.** The built entry is committed, so an install needs no build step.
+- **Results are data.** Provider text is untrusted, and an accepted label is never a permission.
+
+## 30-second start
+
+```sh
+# install the plugin from its release tag
+opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.0
+
+# open OpenCode, run /connect, choose Inference, and paste a key from
+# https://openrouter.ai/settings/keys; then ask for a field, for example:
+# "Extract the total and the due date from this invoice text."
+opencode
+```
+
+## Documentation
+
+- **Getting started**: [installation](docs/getting-started/installation.md),
+  [quickstart](docs/getting-started/quickstart.md), [configuration](docs/configuration.md).
+- **Guides**: [accounts](docs/accounts.md), [extraction](docs/guides/extraction.md),
+  [decisions](docs/guides/decisions.md), [automations](docs/automations.md), [security](docs/security.md).
+- **Reference**: [capabilities](docs/capabilities.md), [errors](docs/reference/errors.md).
+- **Development**: [architecture](docs/architecture.md), [testing](docs/development/testing.md),
+  [CI](docs/development/ci.md), [release](docs/development/release.md).
+
+The docs site is <https://we-the-rebel-alliance.github.io/inference-plugin/>.
 
 ## Capabilities
+
+Every capability is declared in the manifest in `package.json`. The four reads spend nothing; `extract` and `decide`
+send and can be charged. The table below is generated from the manifest.
 
 <!-- generated:capabilities -->
 ### Methods
@@ -100,7 +95,8 @@ None.
 
 ## Errors
 
-Every failure reads `CODE: What happened. Next step: What to do.`
+Every failure reads `CODE: What happened. Next step: What to do.` The codes are stable, and
+[errors](docs/reference/errors.md) has the common ones with their next steps.
 
 <!-- generated:errors -->
 | Code | Meaning |
@@ -128,49 +124,28 @@ Every failure reads `CODE: What happened. Next step: What to do.`
 | `UNAVAILABLE` | the provider could not be reached |
 <!-- /generated:errors -->
 
-## Known limits
+## Development
 
-- Enabled in v0.0.0: OpenRouter's alpha Extractions and Decisions routes as the fixture records them (see
-  `tools.inference.capabilities`). A route the fixture disables, such as an image or PDF route, refuses before reading.
-- No result cache and no automatic retry. A paid call that timed out or was cancelled after sending may have been
-  charged; its result keeps the operation and the reservation, and a second send is a second charge.
-- No spend cap is set by default. `spend.requestUsd`, `spend.sessionUsd` and `spend.rolling24hUsd` are opt-in, and each
-  result reports its own cost. `status` has no cost total (the contract's status shape has no cost field).
-- `probe` proves the integration is signed in; it does not verify whose OpenRouter account the key belongs to
-  (`owner.verified` is `false`).
+```sh
+npm ci --ignore-scripts
+npm run check
+```
 
-## Troubleshooting
+`npm run check` is the whole gate: lint, typecheck, build the committed bundle, the unit, conformance, host and pack
+suites, `npx plugin-kit check`, and the generated docs. CI runs the same gate in the `ci` job, after the `docs` job
+builds this site with `mkdocs build --strict`. [CONTRIBUTING.md](CONTRIBUTING.md) has the pull request rules, the
+manifest-first order for a new capability and the release steps.
 
-- `NEEDS_SIGN_IN` — the account is not signed in. Run `/connect`, choose the integration for that alias (Inference or
-  Inference (work)), and paste an OpenRouter key. `probe` reports the alias's state without reading the key.
-- `ACCOUNT_REQUIRED` — several accounts are configured and the call named none. Pass `account` (such as `work`); the
-  next step in the error lists the aliases.
-- `ACCOUNT_UNKNOWN` — the alias is not in `options.accounts`. Add it and sign it in, or pass one of the listed aliases.
-- `HOST_UNTESTED` — the OpenCode release is outside `>=2.4.1 <2.5.0`. Use a tested release; this plugin is tested on
-  2.4.1.
-- `CAPABILITY_UNSUPPORTED` / `INPUT_INVALID` — the request cannot run on an enabled route. Call
-  `tools.inference.plan` with the same `{ task, input }` and `tools.inference.capabilities`; a disabled route says why
-  and sends nothing.
-- `PERMISSION_DENIED` — the agent's rules, the plugin's `access` level, or an unanswered ask refused the call. Change
-  `access` or the agent's rule; a saved "Always allow" does not confirm an RPC write.
-- `BUDGET_EXCEEDED` / `PRICE_UNKNOWN` — a spend cap or a truthful-cost guard refused the call. Adjust `spend` or choose
-  a priced route; `PRICE_UNKNOWN` sends nothing.
-- `UNAVAILABLE` — the provider could not be reached, or the call's outcome is unknown. Do not retry a paid call blindly;
-  a call that may have been charged keeps its reservation.
-- `status` names an agent without the generated rules — the agent was added after the plugin loaded, or its later rules
-  override them. Restart OpenCode or fix the agent's rules; the plugin never patches it.
+## Release
 
-## Docs
+Releases are tags, not npm packages. A release is prepared in one pull request with the version in `package.json`,
+`package-lock.json` and the `CHANGELOG.md` section; the owner pushes the tag after `master`'s CI passed. The release
+workflow checks that the tag names the version, runs the gate, and publishes a GitHub Release with the package tarball,
+`conformance.json` and `SHA256SUMS`. A consumer pins `github:we-the-rebel-alliance/inference-plugin#vX.Y.Z`.
 
-- [Capabilities](docs/capabilities.md)
-- [Accounts](docs/accounts.md)
-- [Configuration](docs/configuration.md)
-- [Architecture](docs/architecture.md)
-- [Automations](docs/automations.md)
-- [Security](docs/security.md)
-- [Contributing](CONTRIBUTING.md)
-- [The plugin contract](https://github.com/we-the-rebel-alliance/plugin-contract)
-
-## License
+## Licence
 
 MIT. See [LICENSE](LICENSE) and [NOTICE](NOTICE) for the code bundled into `dist/`.
+
+Unofficial plugin: not affiliated with or endorsed by OpenCode or OpenRouter. OpenRouter is a trademark of OpenRouter,
+Inc., and this plugin is not endorsed by them.

@@ -1,8 +1,8 @@
 name: CI
 
-# One job, `ci`, runs the full check on Node 24: the plugin's own typecheck, build, unit, conformance, host and pack
-# suites, then `npx plugin-kit check`. It is the required status check on every pull request. Every step also runs
-# locally: npm ci --ignore-scripts && npm run check.
+# `ci` runs the full check on Node 24: the plugin's own typecheck, build, unit, conformance, host and pack suites, then
+# `npx plugin-kit check`. It is the required status check on every pull request, and it needs `docs`, so a site that does
+# not build fails `ci` as well. Every step also runs locally: npm ci --ignore-scripts && npm run check.
 
 on:
   pull_request:
@@ -19,8 +19,23 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  docs:
+    name: docs
+    runs-on: boxd-public
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the site strictly
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install -r docs/requirements.txt
+          .venv/bin/mkdocs build --strict
+
   ci:
     name: ci
+    needs: docs
     runs-on: boxd-public
     timeout-minutes: 40
     steps:
