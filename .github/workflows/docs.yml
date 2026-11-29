@@ -13,8 +13,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
@@ -42,6 +40,10 @@ jobs:
     name: deploy
     needs: build
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    # The build job reads the repository only; the deploy job is the only one that may write Pages.
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

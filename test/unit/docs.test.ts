@@ -175,16 +175,25 @@ describe("the docs and the install path", () => {
     expect(requirements).toEqual(["mkdocs==1.6.1", "mkdocs-material==9.7.7", "mkdocs-minify-plugin==0.8.0", "pymdown-extensions==11.0"])
   })
 
-  test("CI builds the site strictly and needs it, and Pages deploys only on a push to master", () => {
+  test("CI builds the site strictly and fails closed without it, and Pages deploys only on a push to master", () => {
     const ci = jobs(read(".github/workflows/ci.yml"))
     expect([...ci.keys()]).toContain("docs")
     expect(ci.get("docs") ?? "").toContain("mkdocs build --strict")
     expect(ci.get("docs") ?? "").toMatch(/runs-on:\s*boxd-public\s*$/m)
-    expect(ci.get("ci") ?? "").toMatch(/needs:\s*docs\s*$/m)
+    // A skipped required check counts as passed, so the gate runs whatever docs did and refuses anything but success.
+    const gate = ci.get("ci") ?? ""
+    expect(gate).toMatch(/needs:\s*docs\s*$/m)
+    expect(gate).toMatch(/if:\s*always\(\)\s*$/m)
+    expect(gate).toContain("if: ${{ needs.docs.result != 'success' }}")
+    expect(gate).toContain("exit 1")
     const docs = jobs(read(".github/workflows/docs.yml"))
     expect(docs.get("build") ?? "").toContain("mkdocs build --strict")
     expect(docs.get("deploy") ?? "").toContain("actions/deploy-pages@")
     expect(docs.get("deploy") ?? "").toContain("if: github.event_name == 'push' && github.ref == 'refs/heads/master'")
+    // Only the deploy job holds the Pages permissions; the build job reads the repository only.
+    expect(docs.get("build") ?? "").not.toContain("pages: write")
+    expect(docs.get("deploy") ?? "").toContain("pages: write")
+    expect(docs.get("deploy") ?? "").toContain("id-token: write")
   })
 
   test("no legacy word appears in the README, the docs, the site or the metadata files", () => {

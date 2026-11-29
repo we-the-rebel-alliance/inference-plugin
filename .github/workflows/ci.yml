@@ -1,8 +1,9 @@
 name: CI
 
 # `ci` runs the full check on Node 24: the plugin's own typecheck, build, unit, conformance, host and pack suites, then
-# `npx plugin-kit check`. It is the required status check on every pull request, and it needs `docs`, so a site that does
-# not build fails `ci` as well. Every step also runs locally: npm ci --ignore-scripts && npm run check.
+# `npx plugin-kit check`. It is the required status check on every pull request. A failed `docs` job must fail `ci` too:
+# GitHub counts a skipped required check as passed, so `ci` runs `if: always()` and its first step fails unless the `docs`
+# job succeeded. Every step also runs locally: npm ci --ignore-scripts && npm run check.
 
 on:
   pull_request:
@@ -36,9 +37,17 @@ jobs:
   ci:
     name: ci
     needs: docs
+    # A failed docs job must fail this one too: GitHub counts a skipped required check as passed, so the gate runs
+    # anyway and its first step fails when docs did not succeed.
+    if: always()
     runs-on: boxd-public
     timeout-minutes: 40
     steps:
+      - name: The docs job built the site
+        if: ${{ needs.docs.result != 'success' }}
+        run: |
+          echo "docs ended ${{ needs.docs.result }}, so the required check fails" >&2
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
