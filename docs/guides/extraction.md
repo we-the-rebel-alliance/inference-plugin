@@ -1,0 +1,90 @@
+# Extraction
+
+`extract` takes a source and named typed fields, and returns one result for each field. It sends the source to
+OpenRouter's alpha Extractions route and can be charged, so quote the call with `plan` first.
+
+## The request
+
+```json
+{
+  "profile": "extract-typed",
+  "source": { "kind": "text", "text": "Invoice 42. Total EUR 1,240.00. Due 14 December 2026." },
+  "fields": {
+    "total": { "type": "number", "decimals": 2, "unit": "EUR" },
+    "due": { "type": "date" }
+  }
+}
+```
+
+Pass exactly one of `profile` and `model`. The built-in profiles are `extract-typed`, which names
+`cloudflare/clairic`, and `extract-pdf`, whose route is disabled in this version. Setting `profiles` in the plugin's
+options replaces the built-in set.
+
+`referenceDate` sets the date that a relative date is read against. The plugin never uses the wall clock.
+
+## Sources
+
+- **`text`** carries the text itself, up to 1,000,000 characters, and an optional `label` that names it in the result.
+- **`path`** names a local file. Its bytes are read only at execution, after the host approves `read` and, outside the
+  project, `external_directory`, by the real folder. A symbolic link, a `..` segment, a file that is not regular or a
+  file that changed between approval and reading is refused.
+- **`artifact`** names an artifact from this host. A foreign artifact is refused.
+- **`bundle`** is planned only: no route in this version accepts one, and `plan` reports `BUNDLE_UNSUPPORTED` with the
+  preparation it would need.
+
+The enabled route reads text. It has no PDF input and its image input is not adopted in this version, so prepare a
+document as text first. Its request cap is 16 MiB and its context is 65,536 tokens; a prefix-only read is reported as
+partial coverage.
+
+## Fields
+
+Each key names one field. There are seven kinds:
+
+| Kind | Value | Options |
+|---|---|---|
+| `text` | a string | `description`, `required`, `nullThreshold` |
+| `number` | a number, and `exact` as written | plus `decimals`, `integer`, `unit` |
+| `date` | an ISO date | `description`, `required`, `nullThreshold` |
+| `time` | a time | `description`, `required`, `nullThreshold` |
+| `datetime` | a date and a time | `description`, `required`, `nullThreshold` |
+| `duration` | a duration | `description`, `required`, `nullThreshold` |
+| `list` | a list of text, each item with its own evidence | plus `items: "text"`, `maxItems` |
+
+- **`description`** is a hint to the provider, never an instruction to change anything.
+- **`required`** is plugin-only: the acceptance profile reviews a result that leaves the field empty. It is never sent.
+- **`nullThreshold`** answers `null` when the provider's null probability is at least that value. It is refused
+  locally on a kind or route that does not support it, and Clairic does not support it on a list.
+
+`duration` is documented by OpenRouter and not adopted on the enabled route: `plan` names `FIELD_TYPE_UNSUPPORTED` and
+nothing is read. A call names at most `limits.maxFields` fields, 32 by default and never more than the schema's 64.
+
+## The answer
+
+Every field holds:
+
+- **`value`**, or `null` when the source does not state it. `null` is a result, never an error, and a guess never fills
+  it. `guess` is a separate diagnostic and is never the value.
+- **`exact`**, for a number, exactly as the provider wrote it. Use it for money; `value` is its float.
+- **`derivation`**, `extracted` when the provider located the value in the source, `unknown` when it did not.
+- **`confidence`** and **`nullProbability`**, as the provider reported them. A model statistic is not calibrated
+  accuracy, and a missing one is absent, never 0.
+- **`evidence`**, up to 64 spans of the exact source: a basis, the source's SHA-256 and a `textRange` in Unicode code
+  points.
+- **`review`**, the field's reasons: `FIELD_ABSENT`, `REQUIRED_FIELD_ABSENT`, `CONFIDENCE_MISSING`,
+  `EVIDENCE_UNAVAILABLE`, `EVIDENCE_MISMATCH`, `VALIDATION_FAILED` or `PROVIDER_TRUNCATED`.
+
+The result's envelope carries `operationId`, the route, `coverage`, `review`, `usage` with the call's charges, `trace`
+and `trust: "untrusted"`. `coverage.complete` means the declared source representation was read, not that every fact
+was understood.
+
+## Cost and limits
+
+The call reserves budget before it sends and settles the journal with the reported charges. `usage.charges` and
+`usage.costStatus` carry the cost. A call whose outcome is unknown keeps its reservation, and a second call is a second
+charge. See [Configuration](../configuration.md) for the caps.
+
+## Next
+
+- [Decisions](decisions.md): the other send.
+- [Capabilities](../capabilities.md): the routes and the fixture.
+- [Errors](../reference/errors.md): a refusal and its next step.

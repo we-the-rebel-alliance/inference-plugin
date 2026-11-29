@@ -1,0 +1,69 @@
+# Testing
+
+You need Node 24 and [Bun](https://bun.sh) 1.4.4, the Bun inside stock OpenCode 2.4.1.
+
+```sh
+npm ci --ignore-scripts
+npm run check
+```
+
+`npm run check` is the whole gate, in the order CI runs it:
+
+| Step | What it proves |
+|---|---|
+| `npm run lint` | Biome finds no lint error, with the formatter off and the recommended rules on |
+| `npm run typecheck` | the sources, tests and scripts typecheck under strict settings |
+| `npm run bundle` | `dist/index.js` and `dist/tui.js` are built, and the committed bundle is the built one |
+| `npm test` | the unit tests |
+| `npm run test:conformance` | the recorded two-account behaviour, the status answer and the bus nudge |
+| `npm run test:host` | the built plugin in the real OpenCode 2.4.1 host |
+| `npm run test:pack` | `npm pack`, an offline install, and the installed package in the real host |
+| `npm run check:kit` | `npx plugin-kit check`: conformance T0 and T1, accounts, bus, status, docs, the forbidden scan and no bundled kit |
+| `npx plugin-kit docs --check` | every generated doc section is current |
+
+The `npm run check` line runs these in that order, and CI runs the same line in its `ci` job after the `docs` job has
+built the site with `mkdocs build --strict`.
+
+## The suites
+
+| Suite | Proves |
+|---|---|
+| `test/unit` | the manifest, the routes and their fixture, the two wire adapters, the operation pipeline, the budget and journal, planning, acceptance, status, accounts, the skills loader, and every refusal's shape |
+| `test/conformance` | the real handlers over a fake transport for the two synthetic aliases `work` and `personal`, and the fixture they record |
+| `test/host` | the built bundle in the real OpenCode 2.4.1 host: id, namespace, tools, RPC, status, the access rules and the skills |
+| `test/pack` | the tarball `npm pack` builds, that it holds only the declared files, and that its entries load |
+
+The unit tests spy every fetch; the transport tests talk only to loopback servers they start; the host tests run the
+embedded SDK offline. No check calls OpenRouter.
+
+## Fixtures
+
+`fixtures/conformance.json` is the plugin's evidence of two-account behaviour, recorded for the synthetic aliases
+`work` and `personal`. Record it again with:
+
+```sh
+npx plugin-kit record --account work
+```
+
+The command redacts credentials, emails, phone numbers and home directories. Read the diff before committing it: the
+fixture carries no credential and no person's data.
+
+## The contract pin
+
+`package.json` pins the contract to `github:we-the-rebel-alliance/plugin-contract#v0.0.0`, and `package-lock.json`
+resolves it to a commit. Move the pin to the contract's next release tag; never follow a branch, and never copy a
+contract module into this repository. The lock records the contract's repository over `git+ssh`, as npm writes a GitHub
+dependency; CI rewrites that URL to HTTPS because a runner has no SSH key, and the same rewrite is available locally
+with `git config --global url."https://github.com/".insteadOf "ssh://git@github.com/"`.
+
+## The canaries
+
+`npm run canary:extractions` and `npm run canary:decisions` are the only code that spends money on the live API. They
+read a key only from `OPENROUTER_CANARY_KEY`, refuse in CI and without a budget, a per-call worst case and
+`--yes-spend`, and a pass is evidence for one adapter wire revision only. A route is enabled only after its canary has
+passed.
+
+## Contributing
+
+[CONTRIBUTING.md](https://github.com/we-the-rebel-alliance/inference-plugin/blob/master/CONTRIBUTING.md) has the pull
+request rules, the manifest-first order for a new capability and the release steps.

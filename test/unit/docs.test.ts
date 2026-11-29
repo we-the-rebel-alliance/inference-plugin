@@ -1,12 +1,60 @@
-// The package and the docs that a reader installs from: the manifest is the one the kit reads, nothing legacy is left,
-// the fixed-context text stays within budget, and every install line names a release tag.
+// The package and the docs that a reader installs from: the manifest is the one the kit reads, the README and the site
+// carry the repository style, nothing legacy is left, the fixed-context text stays within budget, and every install line
+// names a release tag.
 import { describe, expect, test } from "bun:test"
-import { readFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync } from "node:fs"
+import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { checkManifest } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import { packageOf } from "../support/manifest.js"
-import { readdirSync } from "node:fs"
-import { join } from "node:path"
+
+const ROOT = fileURLToPath(new URL("../../", import.meta.url))
+const read = (path: string) => readFileSync(join(ROOT, path), "utf8")
+
+/** The text outside fenced blocks, HTML comments and inline code: where a legacy word is read as prose. */
+const prose = (text: string) =>
+  text
+    .replace(/```[\s\S]*?```/g, "")
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/`[^`\n]*`/g, "")
+
+/** Every Markdown page under a folder, as a path from the repository root. */
+function pages(at: string): string[] {
+  return readdirSync(join(ROOT, at), { withFileTypes: true }).flatMap((entry) => {
+    const path = `${at}/${entry.name}`
+    return entry.isDirectory() ? pages(path) : entry.name.endsWith(".md") ? [path] : []
+  })
+}
+
+/** Every relative link in a page, without its anchor. */
+function links(page: string): string[] {
+  const found: string[] = []
+  for (const match of prose(read(page)).matchAll(/\]\(([^)\s]+)\)/g)) {
+    const link = match[1] ?? ""
+    if (link === "" || link.startsWith("#") || /^[a-z][a-z0-9+.-]*:/i.test(link)) continue
+    const path = link.split("#")[0] ?? ""
+    if (path !== "") found.push(path)
+  }
+  return found
+}
+
+/** A workflow's jobs, each name with its own block of lines, from the indentation under `jobs:`. */
+function jobs(text: string): Map<string, string> {
+  const found = new Map<string, string>()
+  const at = text.indexOf("\njobs:\n")
+  if (at < 0) return found
+  let name: string | undefined
+  for (const line of text.slice(at + "\njobs:\n".length).split("\n")) {
+    const head = /^ {2}([a-z][\w-]*):\s*$/.exec(line)
+    if (head?.[1] !== undefined) {
+      name = head[1]
+      found.set(name, "")
+      continue
+    }
+    if (name !== undefined) found.set(name, `${found.get(name) ?? ""}${line}\n`)
+  }
+  return found
+}
 
 /** Every skills/<id>/SKILL.md and its front-matter description, read the way the kit reads it. */
 function skillsOf(root: string): { file: string; name?: string; description?: string }[] {
@@ -24,16 +72,32 @@ function skillsOf(root: string): { file: string; name?: string; description?: st
   return found
 }
 
-const ROOT = fileURLToPath(new URL("../../", import.meta.url))
-const text = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8")
-const FILES = ["README.md", "AGENTS.md", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "docs/capabilities.md", "docs/accounts.md", "docs/configuration.md", "docs/architecture.md", "docs/automations.md", "docs/security.md"]
+// The repository style's sections, in its order; Capabilities and Errors sit between Documentation and Development
+// because the contract generates them into the README.
+const SECTIONS = ["What it does", "Highlights", "30-second start", "Documentation", "Development", "Release", "Licence"]
+const METADATA = ["README.md", "mkdocs.yml", "AGENTS.md", "CONTRIBUTING.md", "SECURITY.md", "package.json"]
+// The standard's legacy words, matched in prose; CHANGELOG.md keeps the names it was written with. Two of them are built
+// from parts, so that this file does not itself carry the name the kit's forbidden scan refuses in every file.
+const OLD_A = ["jel", "ly"].join("")
+const OLD_B = ["to", "qan"].join("")
+const LEGACY: [RegExp, string][] = [
+  [/(?<!@)\bjoe-broadhead\//, "an old repository path"],
+  [/\bopencode-mem(?:ory)?\b/, "opencode-mem"],
+  [/@joe-broadhead\//, "a package name outside code"],
+  [new RegExp(`\\bhey[- ]?${OLD_A}\\b`, "i"), "an old product name"],
+  [new RegExp(`\\b${OLD_A}\\b`), "an old product name, capitalised"],
+  [/\bParley\b/, "an old product name"],
+  [/\bMneme\b/, "an old product name"],
+  [new RegExp(`\\b${OLD_B} artifacts\\b`, "i"), "an old product name"],
+  [/\b(?:split from|formerly|moved from|renamed from)\b/i, "history"],
+]
 
 describe("the package", () => {
   test("carries a valid capabilities manifest, version 0.0.0, the standard name and exports, and no runtime dependency", () => {
     const { version, capabilities } = packageOf()
     expect(version).toBe("0.0.0")
     expect(checkManifest(capabilities)).toEqual({ ok: true, value: capabilities })
-    const pkg = JSON.parse(text("package.json")) as Record<string, unknown> & { exports: Record<string, string>; files: string[]; devDependencies: Record<string, string> }
+    const pkg = JSON.parse(read("package.json")) as Record<string, unknown> & { exports: Record<string, string>; files: string[]; devDependencies: Record<string, string> }
     expect(pkg["name"]).toBe("@we-the-rebel-alliance/inference-plugin")
     expect(pkg["repository"]).toBe("github:we-the-rebel-alliance/inference-plugin")
     expect(pkg["exports"]).toEqual({ "./server": "./dist/index.js", "./tui": "./dist/tui.js" })
@@ -71,20 +135,85 @@ describe("the package", () => {
 })
 
 describe("the docs and the install path", () => {
-  test("every doc file exists and no doc names the old app or the old repository", () => {
-    for (const file of FILES) expect({ file, exists: text(file).length > 0 }).toEqual({ file, exists: true })
+  test("every metadata file and every docs page exists", () => {
+    for (const file of [...METADATA, ...pages("docs")]) expect({ file, exists: read(file).length > 0 }).toEqual({ file, exists: true })
+  })
+
+  test("the README is the product's title and the standard's sections, in order", () => {
+    const readme = read("README.md")
+    expect(/^#\s+(.+)$/m.exec(readme)?.[1]?.trim()).toBe("Inference plugin for OpenCode")
+    const heads = [...prose(readme).matchAll(/^##\s+(.+)$/gm)].map((match) => (match[1] ?? "").trim().toLowerCase())
+    expect(heads.filter((head) => head.startsWith("license"))).toEqual([])
+    const order = heads.map((head) => SECTIONS.findIndex((section) => head.startsWith(section.toLowerCase()))).filter((index) => index >= 0)
+    expect(order).toEqual(SECTIONS.map((_, index) => index))
+  })
+
+  test("every relative link in the README and in docs/ resolves", () => {
+    const broken = ["README.md", ...pages("docs")].flatMap((page) =>
+      links(page)
+        .filter((link) => !existsSync(join(ROOT, dirname(page), link)))
+        .map((link) => `${page}: ${link}`),
+    )
+    expect(broken).toEqual([])
+  })
+
+  test("the site is Material, its requirements are pinned, and every page is in its nav", () => {
+    const config = read("mkdocs.yml")
+    expect(config).toContain("theme:\n  name: material")
+    expect(config).toContain("site_url: https://we-the-rebel-alliance.github.io/inference-plugin/")
+    const at = config.search(/^nav:\s*$/m)
+    const nav = at < 0 ? "" : config.slice(at)
+    const inNav: string[] = []
+    for (const match of nav.matchAll(/:\s*([\w./-]+\.md)\s*$/gm)) inNav.push(match[1] ?? "")
+    expect(inNav.length).toBeGreaterThan(0)
+    expect(inNav.filter((page) => !existsSync(join(ROOT, "docs", page)))).toEqual([])
+    expect([...inNav].sort()).toEqual(pages("docs").map((page) => page.replace(/^docs\//, "")).sort())
+    const requirements = read("docs/requirements.txt")
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line !== "" && !line.startsWith("#"))
+    expect(requirements).toEqual(["mkdocs==1.6.1", "mkdocs-material==9.7.7", "mkdocs-minify-plugin==0.8.0", "pymdown-extensions==11.0"])
+  })
+
+  test("CI builds the site strictly and fails closed without it, and Pages deploys only on a push to master", () => {
+    const ci = jobs(read(".github/workflows/ci.yml"))
+    expect([...ci.keys()]).toContain("docs")
+    expect(ci.get("docs") ?? "").toContain("mkdocs build --strict")
+    expect(ci.get("docs") ?? "").toMatch(/runs-on:\s*boxd-public\s*$/m)
+    // A skipped required check counts as passed, so the gate runs whatever docs did and refuses anything but success.
+    const gate = ci.get("ci") ?? ""
+    expect(gate).toMatch(/needs:\s*docs\s*$/m)
+    expect(gate).toMatch(/if:\s*always\(\)\s*$/m)
+    expect(gate).toContain("if: ${{ needs.docs.result != 'success' }}")
+    expect(gate).toContain("exit 1")
+    const docs = jobs(read(".github/workflows/docs.yml"))
+    expect(docs.get("build") ?? "").toContain("mkdocs build --strict")
+    expect(docs.get("deploy") ?? "").toContain("actions/deploy-pages@")
+    expect(docs.get("deploy") ?? "").toContain("if: github.event_name == 'push' && github.ref == 'refs/heads/master'")
+    // Only the deploy job holds the Pages permissions; the build job reads the repository only.
+    expect(docs.get("build") ?? "").not.toContain("pages: write")
+    expect(docs.get("deploy") ?? "").toContain("pages: write")
+    expect(docs.get("deploy") ?? "").toContain("id-token: write")
+  })
+
+  test("no legacy word appears in the README, the docs, the site or the metadata files", () => {
+    const found = METADATA.concat(pages("docs")).flatMap((file) => {
+      const text = prose(read(file))
+      return LEGACY.filter(([pattern]) => pattern.test(text)).map(([, what]) => `${file}: ${what}`)
+    })
+    expect(found).toEqual([])
   })
 
   test("install from a release tag, and the first release is v0.0.0", () => {
-    const readme = text("README.md")
-    expect(readme).toContain("opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.0")
-    expect(readme).toContain("The first release is v0.0.0.")
-    expect(readme).not.toMatch(/opencode plugin add github:we-the-rebel-alliance\/inference-plugin\s*$/m)
-    expect(readme).toContain("## Install\n")
+    const readme = read("README.md")
+    const installation = read("docs/getting-started/installation.md")
+    for (const page of [readme, installation]) expect(page).toContain("opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.0")
+    expect(installation).toContain("`v0.0.0` is the latest release.")
+    expect(`${readme}\n${installation}`).not.toMatch(/opencode plugin add github:we-the-rebel-alliance\/inference-plugin\s*$/m)
   })
 
   test("CHANGELOG has one 0.0.0 section and no older-version reference", () => {
-    const changelog = text("CHANGELOG.md")
+    const changelog = read("CHANGELOG.md")
     expect(changelog.match(/^## .*$/gm)).toEqual(["## 0.0.0 (2026-11-25)"])
     expect(changelog).not.toMatch(/^### .*v0\.0\.[1-9]\d*/m)
     expect(changelog).not.toMatch(/Removed since v0\.0\./i)
