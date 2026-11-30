@@ -108,6 +108,7 @@ nav:
       - Automations: automations.md
       - Security: security.md
   - Reference:
+      - Contract: reference/contract.md
       - Capabilities: capabilities.md
       - Errors: reference/errors.md
   - Development:
