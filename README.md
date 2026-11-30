@@ -23,6 +23,24 @@ evidence and the price in front of them. Several OpenRouter accounts can be sign
 - Keep several OpenRouter accounts apart, each with its own key, journal and spend ledger.
 - Cap spend per request, per session or over a rolling 24 hours, and read the actual cost in every result.
 
+## Contract
+
+- **For:** typed extraction and bounded decisions over content a call supplies, for a person or agent in OpenCode
+  that needs one field, label or probability with its evidence and its price.
+- **Not for:** general chat, media generation, model catalogues or publishing results: `openrouter-plugin` passes
+  OpenRouter's chat, media and feedback tools through, `model-plugin` holds the model catalogue, and
+  `artifacts-plugin` publishes pages and files.
+- **Publishes:** a GitHub Release at tag `vX.Y.Z`, not an npm package: the tarball
+  `we-the-rebel-alliance-inference-plugin-X.Y.Z.tgz` for `@we-the-rebel-alliance/inference-plugin`, with capability
+  manifest version 1 and result `schemaVersion` 1; `conformance.json`, the plugin-contract v0 conformance report; and
+  `SHA256SUMS`, the checksums of both files.
+- **Consumes:** plugin-contract v0.0.0 at commit `6611e646e4fa7972b955cb3ffe309c8585a2772c`, pinned in
+  `package-lock.json`; the OpenCode 2.4.1 plugin API, tested at 2.4.1 within `>=2.4.1 <2.5.0`; and OpenRouter's
+  alpha Extractions and Decisions APIs at wire revisions `openrouter-alpha-extractions-2026-11-12.2` and
+  `openrouter-alpha-decisions-2026-11-12.2`.
+- **Run by:** the OpenCode hosts that install it: the hosted OpenCode that `deploy` provisions, and a person's
+  OpenCode.
+
 ## Highlights
 
 - **A nullable value stays null.** A guess never fills it, and the provider's null probability is kept when it reports
@@ -56,7 +74,8 @@ opencode
   [quickstart](docs/getting-started/quickstart.md), [configuration](docs/configuration.md).
 - **Guides**: [accounts](docs/accounts.md), [extraction](docs/guides/extraction.md),
   [decisions](docs/guides/decisions.md), [automations](docs/automations.md), [security](docs/security.md).
-- **Reference**: [capabilities](docs/capabilities.md), [errors](docs/reference/errors.md).
+- **Reference**: [contract](docs/reference/contract.md), [capabilities](docs/capabilities.md),
+  [errors](docs/reference/errors.md).
 - **Development**: [architecture](docs/architecture.md), [testing](docs/development/testing.md),
   [CI](docs/development/ci.md), [release](docs/development/release.md).
 

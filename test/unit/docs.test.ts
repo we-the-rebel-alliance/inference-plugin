@@ -74,7 +74,18 @@ function skillsOf(root: string): { file: string; name?: string; description?: st
 
 // The repository style's sections, in its order; Capabilities and Errors sit between Documentation and Development
 // because the contract generates them into the README.
-const SECTIONS = ["What it does", "Highlights", "30-second start", "Documentation", "Development", "Release", "Licence"]
+const SECTIONS = ["What it does", "Contract", "Highlights", "30-second start", "Documentation", "Development", "Release", "Licence"]
+// The contract's five labelled lines, in the standard's order, with their text.
+const CONTRACT = ["For", "Not for", "Publishes", "Consumes", "Run by"]
+
+function contract(text: string): { label: string; text: string }[] {
+  const section = /^#{1,6}\s+Contract\s*$([\s\S]*?)(?=^#{1,6}\s|(?![\s\S]))/m.exec(text)
+  if (section === null) return []
+  return CONTRACT.map((label) => {
+    const line = new RegExp(`^\\s*[-*]\\s+\\*\\*${label}:\\*\\*(.*)$`, "m").exec(section[1] ?? "")
+    return { label, text: line?.[1]?.trim() ?? "" }
+  })
+}
 const METADATA = ["README.md", "mkdocs.yml", "AGENTS.md", "CONTRIBUTING.md", "SECURITY.md", "package.json"]
 // The standard's legacy words, matched in prose; CHANGELOG.md keeps the names it was written with. Two of them are built
 // from parts, so that this file does not itself carry the name the kit's forbidden scan refuses in every file.
@@ -146,6 +157,15 @@ describe("the docs and the install path", () => {
     expect(heads.filter((head) => head.startsWith("license"))).toEqual([])
     const order = heads.map((head) => SECTIONS.findIndex((section) => head.startsWith(section.toLowerCase()))).filter((index) => index >= 0)
     expect(order).toEqual(SECTIONS.map((_, index) => index))
+  })
+
+  test("the README and the contract page carry the contract's five lines, each saying something", () => {
+    for (const page of ["README.md", "docs/reference/contract.md"]) {
+      const lines = contract(read(page))
+      expect({ page, labels: lines.map((line) => line.label) }).toEqual({ page, labels: CONTRACT })
+      for (const line of lines) expect({ page, label: line.label, empty: line.text === "" }).toEqual({ page, label: line.label, empty: false })
+    }
+    expect(read("mkdocs.yml")).toContain("- Contract: reference/contract.md")
   })
 
   test("every relative link in the README and in docs/ resolves", () => {
