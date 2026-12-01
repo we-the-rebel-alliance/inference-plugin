@@ -23,7 +23,7 @@ an invalid option is refused with `OPTIONS_INVALID` and every offending key name
 One account, the defaults:
 
 ```json
-{ "plugins": ["github:we-the-rebel-alliance/inference-plugin#v0.0.1"] }
+{ "plugins": ["github:we-the-rebel-alliance/inference-plugin#v0.0.2"] }
 ```
 
 Two accounts, asking before each send, with a per-call cap:
@@ -32,7 +32,7 @@ Two accounts, asking before each send, with a per-call cap:
 {
   "plugins": [
     [
-      "github:we-the-rebel-alliance/inference-plugin#v0.0.1",
+      "github:we-the-rebel-alliance/inference-plugin#v0.0.2",
       {
         "access": "ask-changes",
         "accounts": { "work": {}, "personal": {} },
