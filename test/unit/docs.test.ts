@@ -102,6 +102,8 @@ function skillsOf(root: string): { file: string; name?: string; description?: st
 const SECTIONS = ["What it does", "Contract", "Highlights", "30-second start", "Documentation", "Development", "Release", "Licence"]
 // The contract's five labelled lines, in the standard's order, with their text.
 const CONTRACT = ["For", "Not for", "Publishes", "Consumes", "Run by"]
+// The flags every download of a released tool carries: one transient GitHub error must not fail the whole check.
+const RETRY_FLAGS = ["--retry 5", "--retry-delay 5", "--retry-all-errors", "--connect-timeout 20"]
 
 function contract(text: string): { label: string; text: string }[] {
   const section = /^#{1,6}\s+Contract\s*$([\s\S]*?)(?=^#{1,6}\s|(?![\s\S]))/m.exec(text)
@@ -241,6 +243,23 @@ describe("the docs and the install path", () => {
     expect(docs.get("build") ?? "").not.toContain("pages: write")
     expect(docs.get("deploy") ?? "").toContain("pages: write")
     expect(docs.get("deploy") ?? "").toContain("id-token: write")
+  })
+
+  test("every actionlint download retries a transient failure, and still checks the published sums", () => {
+    const downloads = readdirSync(join(ROOT, ".github/workflows"))
+      .filter((name) => name.endsWith(".yml"))
+      .flatMap((name) =>
+        stepScripts(`.github/workflows/${name}`)
+          .flatMap((script) => script.split("\n"))
+          .map((line) => line.trim())
+          .filter((line) => line.startsWith("curl ") && line.includes("actionlint")),
+      )
+    expect(downloads.length).toBe(2)
+    expect(downloads.filter((line) => RETRY_FLAGS.some((flag) => !line.includes(flag)))).toEqual([])
+    // A retry is not a reason to stop checking what arrived: the pinned version and its published sums stay.
+    const step = stepScripts(".github/workflows/ci.yml").find((script) => script.includes("./actionlint -color")) ?? ""
+    expect(step).toContain("version=1.7.12")
+    expect(step).toContain("sha256sum -c -")
   })
 
   test("the Release's SHA256SUMS names bare files, so sha256sum -c passes on a download", () => {
