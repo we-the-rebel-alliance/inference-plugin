@@ -1,7 +1,7 @@
 // The conformance recording: the two synthetic accounts the kit replays, the status answer and account nudge the
 // plugin's own handlers produce, and the inputs the RPC door refuses without a confirmation. T0 and T1 are the kit's:
 // `npx plugin-kit check` runs them on the real 2.4.1 host and on an unsupported one.
-import { describe, expect, test } from "bun:test"
+import { describe, expect, setDefaultTimeout, test } from "bun:test"
 import { readFileSync } from "node:fs"
 import type { MethodCall } from "@we-the-rebel-alliance/plugin-contract/register"
 import { createHost } from "@we-the-rebel-alliance/plugin-contract/kit"
@@ -15,6 +15,9 @@ import type { OperationRuntime } from "../../src/runtime/operation.js"
 import { manifestOf, packageOf } from "../support/manifest.js"
 
 const fixture = JSON.parse(readFileSync(new URL("../../fixtures/conformance.json", import.meta.url), "utf8")) as Record<string, any>
+// The real-host test starts the embedded OpenCode 2.4.1 host inside the test, and that cold start takes longer than
+// bun's five-second default on a busy runner. Everything else in this file runs in milliseconds.
+setDefaultTimeout(60_000)
 const manifest = manifestOf()
 const { version } = packageOf()
 const ROOT = new URL("../../", import.meta.url).pathname
