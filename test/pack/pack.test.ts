@@ -109,7 +109,7 @@ describe("the install", () => {
       expect(run.definition?.id).toBe("inference")
       expect(run.tools.map((tool) => tool.name).sort()).toEqual(["capabilities", "decide", "extract", "plan", "probe", "status"])
       const status = await run.call("status", {})
-      expect(status.ok && (status.output as { version: string }).version).toBe("0.0.0")
+      expect(status.ok && (status.output as { version: string }).version).toBe("0.0.1")
     } finally {
       await run.close()
     }

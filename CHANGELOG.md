@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.1 (2026-12-01)
+
+The code is unchanged: this release carries the README that ships in the tarball.
+
+- **README.** It now reads with the repository style: what the plugin does, the highlights, a 30-second start and where
+  the rest of the documentation lives.
+- **Contract.** The README states the five contract lines: what the plugin is for and not for, what it publishes and
+  consumes, and who runs it.
+
 ## 0.0.0 (2026-11-25)
 
 The first release of `inference` on plugin-contract v0.0.0.
