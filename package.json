@@ -725,6 +725,9 @@
     "canary:decisions": "bun scripts/canary-decisions.ts",
     "evaluate": "bun scripts/evaluate-decisions.ts"
   },
+  "overrides": {
+    "cross-spawn": "7.1.2"
+  },
   "devDependencies": {
     "@babel/core": "7.29.7",
     "@babel/preset-typescript": "7.27.1",
