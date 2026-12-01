@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.0.2 (2026-12-01)
+
+Account events move to plugin-contract v0.1.1; the methods, options and their answers are unchanged.
+
+- **Events:** `status` records an account that signs in, signs out or newly needs a sign-in with the contract's account
+  telemetry. One event reaches the local log, and a repeated read writes none.
+- **Security:** the lockfile resolves `cross-spawn` 7.1.2, past GHSA-ghv9-86vm-4v8m. The plugin ships no runtime
+  dependency.
+- **Release:** each release's `SHA256SUMS` names its files by bare name, so `sha256sum -c SHA256SUMS` passes in the
+  folder a person downloads.
+
 ## 0.0.1 (2026-12-01)
 
 The code is unchanged: this release carries the README that ships in the tarball.
