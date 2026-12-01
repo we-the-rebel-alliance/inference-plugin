@@ -104,9 +104,9 @@ const LEGACY: [RegExp, string][] = [
 ]
 
 describe("the package", () => {
-  test("carries a valid capabilities manifest, version 0.0.0, the standard name and exports, and no runtime dependency", () => {
+  test("carries a valid capabilities manifest, version 0.0.1, the standard name and exports, and no runtime dependency", () => {
     const { version, capabilities } = packageOf()
-    expect(version).toBe("0.0.0")
+    expect(version).toBe("0.0.1")
     expect(checkManifest(capabilities)).toEqual({ ok: true, value: capabilities })
     const pkg = JSON.parse(read("package.json")) as Record<string, unknown> & { exports: Record<string, string>; files: string[]; devDependencies: Record<string, string> }
     expect(pkg["name"]).toBe("@we-the-rebel-alliance/inference-plugin")
@@ -224,20 +224,29 @@ describe("the docs and the install path", () => {
     expect(found).toEqual([])
   })
 
-  test("install from a release tag, and the first release is v0.0.0", () => {
+  test("install from a release tag, and the latest release is v0.0.1", () => {
     const readme = read("README.md")
     const installation = read("docs/getting-started/installation.md")
-    for (const page of [readme, installation]) expect(page).toContain("opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.0")
-    expect(installation).toContain("`v0.0.0` is the latest release.")
+    for (const page of [readme, installation]) expect(page).toContain("opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.1")
+    expect(installation).toContain("`v0.0.1` is the latest release.")
     expect(`${readme}\n${installation}`).not.toMatch(/opencode plugin add github:we-the-rebel-alliance\/inference-plugin\s*$/m)
   })
 
-  test("CHANGELOG has one 0.0.0 section and no older-version reference", () => {
+  test("every install line names the package's release tag", () => {
+    const { version } = packageOf()
+    const found = ["README.md", ...pages("docs")].flatMap((page) =>
+      [...read(page).matchAll(/github:we-the-rebel-alliance\/inference-plugin#(v\d+\.\d+\.\d+)/g)].map((match) => ({ page, tag: match[1] })),
+    )
+    expect(found.length).toBeGreaterThan(0)
+    expect(found.filter((entry) => entry.tag !== `v${version}`)).toEqual([])
+  })
+
+  test("CHANGELOG has one 0.0.1 section above 0.0.0 and no older-version reference", () => {
     const changelog = read("CHANGELOG.md")
-    expect(changelog.match(/^## .*$/gm)).toEqual(["## 0.0.0 (2026-11-25)"])
-    expect(changelog).not.toMatch(/^### .*v0\.0\.[1-9]\d*/m)
+    expect(changelog.match(/^## .*$/gm)).toEqual(["## 0.0.1 (2026-12-01)", "## 0.0.0 (2026-11-25)"])
+    expect(changelog).not.toMatch(/^### .*v0\.0\.[2-9]\d*/m)
     expect(changelog).not.toMatch(/Removed since v0\.0\./i)
-    expect(changelog).not.toMatch(/\bv0\.0\.[1-9]\d*\b/)
+    expect(changelog).not.toMatch(/\bv0\.0\.[2-9]\d*\b/)
     expect(changelog).not.toMatch(/earlier release/i)
   })
 })
