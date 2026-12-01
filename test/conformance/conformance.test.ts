@@ -74,20 +74,26 @@ describe("the recorded account nudge", () => {
 })
 
 describe("two accounts on the real host", () => {
-  test("a missing account is ACCOUNT_REQUIRED, an unknown one is ACCOUNT_UNKNOWN, and a known one needs its sign-in", async () => {
-    const run = await createHost({ directory: ROOT, version: "2.4.1", pluginId: "inference", options: { access: "all", accounts: { work: {}, personal: {} } } })
-    try {
-      expect(run.failure).toBeUndefined()
-      expect(run.refusal).toBeUndefined()
-      const missing = await run.call("probe", {})
-      expect(missing.ok ? undefined : missing.code).toBe("ACCOUNT_REQUIRED")
-      const unknown = await run.call("probe", { account: "nobodyhere" })
-      expect(unknown.ok ? undefined : unknown.code).toBe("ACCOUNT_UNKNOWN")
-      const known = await run.call("probe", { account: "work" })
-      expect(known.ok).toBe(false)
-      expect(known.ok === false ? known.code : undefined).toBe("NEEDS_SIGN_IN")
-    } finally {
-      await run.close()
-    }
-  })
+  // Starting the embedded OpenCode 2.4.1 host inside the test takes longer than bun's five-second default on a busy
+  // runner, and this is the only test in the file that starts it.
+  test(
+    "a missing account is ACCOUNT_REQUIRED, an unknown one is ACCOUNT_UNKNOWN, and a known one needs its sign-in",
+    async () => {
+      const run = await createHost({ directory: ROOT, version: "2.4.1", pluginId: "inference", options: { access: "all", accounts: { work: {}, personal: {} } } })
+      try {
+        expect(run.failure).toBeUndefined()
+        expect(run.refusal).toBeUndefined()
+        const missing = await run.call("probe", {})
+        expect(missing.ok ? undefined : missing.code).toBe("ACCOUNT_REQUIRED")
+        const unknown = await run.call("probe", { account: "nobodyhere" })
+        expect(unknown.ok ? undefined : unknown.code).toBe("ACCOUNT_UNKNOWN")
+        const known = await run.call("probe", { account: "work" })
+        expect(known.ok).toBe(false)
+        expect(known.ok === false ? known.code : undefined).toBe("NEEDS_SIGN_IN")
+      } finally {
+        await run.close()
+      }
+    },
+    60_000,
+  )
 })
