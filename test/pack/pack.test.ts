@@ -52,7 +52,9 @@ describe("the tarball", () => {
 
   test("declares no dependencies or lifecycle scripts, the exact host range, and the two standard exports", () => {
     const pkg = manifest()
-    for (const field of ["dependencies", "optionalDependencies", "peerDependencies", "peerDependenciesMeta", "bundleDependencies", "bundledDependencies", "overrides", "sources", "opencode"]) expect(pkg[field]).toBeUndefined()
+    // `overrides` is not a dependency: the one entry is the dev-only cross-spawn pin that keeps the lockfile past
+    // GHSA-ghv9-86vm-4v8m (checked in dependencies.test.ts), and npm ignores it in an installed package.
+    for (const field of ["dependencies", "optionalDependencies", "peerDependencies", "peerDependenciesMeta", "bundleDependencies", "bundledDependencies", "sources", "opencode"]) expect(pkg[field]).toBeUndefined()
     expect(Object.keys(pkg["scripts"] ?? {}).filter((script) => ["preinstall", "install", "postinstall", "prepare", "prepack"].includes(script))).toEqual([])
     expect(pkg["type"]).toBe("module")
     expect(pkg["capabilities"]["plugin"]["host"]).toEqual({ opencode: ">=2.4.1 <2.5.0", tested: ["2.4.1"] })

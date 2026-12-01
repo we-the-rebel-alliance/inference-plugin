@@ -138,7 +138,9 @@ describe("the package", () => {
     expect(pkg["repository"]).toBe("github:we-the-rebel-alliance/inference-plugin")
     expect(pkg["exports"]).toEqual({ "./server": "./dist/index.js", "./tui": "./dist/tui.js" })
     expect(pkg["files"]).toEqual(["dist", "skills", "assets", "README.md", "LICENSE", "NOTICE"])
-    for (const field of ["dependencies", "peerDependencies", "optionalDependencies", "overrides", "sources", "opencode"]) expect(pkg[field]).toBeUndefined()
+    // The one `overrides` entry is the dev-only cross-spawn pin that keeps the lockfile past GHSA-ghv9-86vm-4v8m,
+    // checked in dependencies.test.ts; nothing here is a runtime dependency.
+    for (const field of ["dependencies", "peerDependencies", "optionalDependencies", "sources", "opencode"]) expect(pkg[field]).toBeUndefined()
     expect(Object.keys(pkg.devDependencies).sort()).toContain("@we-the-rebel-alliance/plugin-contract")
     expect(pkg.devDependencies["@we-the-rebel-alliance/plugin-contract"]).toMatch(/^github:we-the-rebel-alliance\/plugin-contract#(?:v\d+\.\d+\.\d+|[0-9a-f]{40})$/)
   })
