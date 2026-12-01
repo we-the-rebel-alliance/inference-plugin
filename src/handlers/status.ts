@@ -1,4 +1,4 @@
-import { accountStatuses, NO_ACCOUNTS, STATUS_SCHEMA, statusAnswer } from "@we-the-rebel-alliance/plugin-contract/accounts"
+import { accountStatuses, createAccountTelemetry, NO_ACCOUNTS, STATUS_SCHEMA, statusAnswer } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import { accountSignals } from "../accounts.js"
 import type { MethodHandler } from "@we-the-rebel-alliance/plugin-contract/register"
 import type { HandlerDeps } from "./deps.js"
@@ -11,6 +11,9 @@ const DESCRIPTION =
   "Read Inference's state: the OpenCode range it runs on, every account alias and whether it is signed in, and which agents lack the generated access rules. It never reads a key and calls no provider."
 
 export function statusHandler(deps: HandlerDeps): MethodHandler {
+  // One recorder per registration (contract §19): it remembers each alias's last state, so a status that changes nothing
+  // writes nothing, and a sign-in, sign-out or needs-sign-in writes its one event.
+  const telemetry = createAccountTelemetry(deps.manifest, { version: deps.version })
   return {
     description: DESCRIPTION,
     input: EMPTY_INPUT,
@@ -25,6 +28,8 @@ export function statusHandler(deps: HandlerDeps): MethodHandler {
         // status says error and its next step names the alias.
         for (const account of accounts) if (account.state === "error" && account.reason !== undefined) problems.push(`${account.alias}: ${account.reason}`)
       }
+      // Every status list reaches the recorder, including the empty one: only a changed account writes an event.
+      telemetry.record(accounts)
       // The agent list is unknown, never zero, when it cannot be read: statusAnswer adds a failed result to problems.
       return statusAnswer({
         manifest: deps.manifest,
