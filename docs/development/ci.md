@@ -18,7 +18,8 @@ The gate is the same one a person runs locally with `npm ci --ignore-scripts && 
 ## The other workflows
 
 - `release` runs on a tag `v*`. It checks that the tag names `package.json`'s version, runs the gate, packs the tarball
-  with the conformance report and `SHA256SUMS`, and creates the GitHub Release. See [Release](release.md).
+  with the conformance report and `SHA256SUMS`, checks the files against the sums, and creates the GitHub Release. See
+  [Release](release.md).
 - `docs` runs on a push to `master`, and on a manual run. It builds the site strictly and publishes it to GitHub Pages.
   The deploy job runs only on a push to `master`, never in a pull request and never from a manual run on another
   branch.

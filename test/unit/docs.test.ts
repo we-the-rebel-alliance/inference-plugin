@@ -1,11 +1,13 @@
 // The package and the docs that a reader installs from: the manifest is the one the kit reads, the README and the site
-// carry the repository style, nothing legacy is left, the fixed-context text stays within budget, and every install line
-// names a release tag.
+// carry the repository style, nothing legacy is left, the fixed-context text stays within budget, every install line
+// names a release tag, and the Release's sums name bare files.
 import { describe, expect, test } from "bun:test"
-import { existsSync, readdirSync, readFileSync } from "node:fs"
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { checkManifest } from "@we-the-rebel-alliance/plugin-contract/manifest"
+import { parse as parseYaml } from "yaml"
 import { packageOf } from "../support/manifest.js"
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url))
@@ -54,6 +56,29 @@ function jobs(text: string): Map<string, string> {
     if (name !== undefined) found.set(name, `${found.get(name) ?? ""}${line}\n`)
   }
   return found
+}
+
+/** The `run` scripts of a workflow's steps, in order across its jobs. */
+function stepScripts(path: string): string[] {
+  const workflow = parseYaml(read(path)) as { jobs?: Record<string, { steps?: { run?: unknown }[] }> }
+  return Object.values(workflow.jobs ?? {}).flatMap((job) => (job.steps ?? []).map((step) => (typeof step.run === "string" ? step.run : "")))
+}
+
+/** The first line of a workflow's step scripts that a pattern matches, with its script's place in the workflow. */
+function workflowLine(path: string, pattern: RegExp): { at: number; line: string } {
+  const scripts = stepScripts(path)
+  for (const [at, script] of scripts.entries()) {
+    for (const line of script.split("\n")) {
+      if (pattern.test(line.trim())) return { at, line: line.trim() }
+    }
+  }
+  return { at: -1, line: "" }
+}
+
+/** A workflow's shell line, run in a folder as the runner runs it; a non-zero exit fails the test with its output. */
+function runScript(line: string, cwd: string): void {
+  const child = Bun.spawnSync(["bash", "-c", `set -euo pipefail\n${line}`], { cwd, stdout: "pipe", stderr: "pipe" })
+  expect({ line, exit: child.exitCode, stderr: child.stderr.toString() }).toEqual({ line, exit: 0, stderr: "" })
 }
 
 /** Every skills/<id>/SKILL.md and its front-matter description, read the way the kit reads it. */
@@ -214,6 +239,38 @@ describe("the docs and the install path", () => {
     expect(docs.get("build") ?? "").not.toContain("pages: write")
     expect(docs.get("deploy") ?? "").toContain("pages: write")
     expect(docs.get("deploy") ?? "").toContain("id-token: write")
+  })
+
+  test("the Release's SHA256SUMS names bare files, so sha256sum -c passes on a download", () => {
+    const workflow = ".github/workflows/release.yml"
+    const write = workflowLine(workflow, /sha256sum\b.*> .*SHA256SUMS\)?$/)
+    const check = workflowLine(workflow, /sha256sum -c SHA256SUMS\)?$/)
+    expect({ file: workflow, writes: write.line, checks: check.line }).toEqual({
+      file: workflow,
+      writes: "(cd release && sha256sum ./*.tgz ./conformance.json > SHA256SUMS)",
+      checks: "(cd release && sha256sum -c SHA256SUMS)",
+    })
+    expect(check.at).toBeGreaterThan(write.at)
+
+    const { name, version } = JSON.parse(read("package.json")) as { name: string; version: string }
+    const tarball = `${name.replace(/^@/, "").replace("/", "-")}-${version}.tgz`
+    const packed = mkdtempSync(join(tmpdir(), "release-sums-"))
+    const download = mkdtempSync(join(tmpdir(), "release-download-"))
+    try {
+      mkdirSync(join(packed, "release"))
+      writeFileSync(join(packed, "release", tarball), "the tarball")
+      writeFileSync(join(packed, "release", "conformance.json"), "{}\n")
+      runScript(write.line, packed)
+      runScript(check.line, packed)
+      const sums = readFileSync(join(packed, "release", "SHA256SUMS"), "utf8").trim().split("\n")
+      expect(sums.length).toBe(2)
+      for (const line of sums) expect(line.split(/\s+/).slice(1).join(" ")).toMatch(/^\.\/[^/]+$/)
+      for (const file of [tarball, "conformance.json", "SHA256SUMS"]) copyFileSync(join(packed, "release", file), join(download, file))
+      runScript("sha256sum -c SHA256SUMS", download)
+    } finally {
+      rmSync(packed, { recursive: true, force: true })
+      rmSync(download, { recursive: true, force: true })
+    }
   })
 
   test("no legacy word appears in the README, the docs, the site or the metadata files", () => {
