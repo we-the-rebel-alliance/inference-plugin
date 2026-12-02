@@ -1,13 +1,11 @@
 // The package and the docs that a reader installs from: the manifest is the one the kit reads, the README and the site
 // carry the repository style, nothing legacy is left, the fixed-context text stays within budget, every install line
-// names a release tag, and the Release's sums name bare files.
+// names a release tag, and every workflow calls the organisation's reusable workflows at the reviewed commit.
 import { describe, expect, test } from "bun:test"
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
+import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { checkManifest } from "@we-the-rebel-alliance/plugin-contract/manifest"
-import { parse as parseYaml } from "yaml"
 import { packageOf } from "../support/manifest.js"
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url))
@@ -58,29 +56,6 @@ function jobs(text: string): Map<string, string> {
   return found
 }
 
-/** The `run` scripts of a workflow's steps, in order across its jobs. */
-function stepScripts(path: string): string[] {
-  const workflow = parseYaml(read(path)) as { jobs?: Record<string, { steps?: { run?: unknown }[] }> }
-  return Object.values(workflow.jobs ?? {}).flatMap((job) => (job.steps ?? []).map((step) => (typeof step.run === "string" ? step.run : "")))
-}
-
-/** The first line of a workflow's step scripts that a pattern matches, with its script's place in the workflow. */
-function workflowLine(path: string, pattern: RegExp): { at: number; line: string } {
-  const scripts = stepScripts(path)
-  for (const [at, script] of scripts.entries()) {
-    for (const line of script.split("\n")) {
-      if (pattern.test(line.trim())) return { at, line: line.trim() }
-    }
-  }
-  return { at: -1, line: "" }
-}
-
-/** A workflow's shell line, run in a folder as the runner runs it; a non-zero exit fails the test with its output. */
-function runScript(line: string, cwd: string): void {
-  const child = Bun.spawnSync(["bash", "-c", `set -euo pipefail\n${line}`], { cwd, stdout: "pipe", stderr: "pipe" })
-  expect({ line, exit: child.exitCode, stderr: child.stderr.toString() }).toEqual({ line, exit: 0, stderr: "" })
-}
-
 /** Every skills/<id>/SKILL.md and its front-matter description, read the way the kit reads it. */
 function skillsOf(root: string): { file: string; name?: string; description?: string }[] {
   const found: { file: string; name?: string; description?: string }[] = []
@@ -102,8 +77,6 @@ function skillsOf(root: string): { file: string; name?: string; description?: st
 const SECTIONS = ["What it does", "Contract", "Highlights", "30-second start", "Documentation", "Development", "Release", "Licence"]
 // The contract's five labelled lines, in the standard's order, with their text.
 const CONTRACT = ["For", "Not for", "Publishes", "Consumes", "Run by"]
-// The flags every download of a released tool carries: one transient GitHub error must not fail the whole check.
-const RETRY_FLAGS = ["--retry 5", "--retry-delay 5", "--retry-all-errors", "--connect-timeout 20"]
 
 function contract(text: string): { label: string; text: string }[] {
   const section = /^#{1,6}\s+Contract\s*$([\s\S]*?)(?=^#{1,6}\s|(?![\s\S]))/m.exec(text)
@@ -113,7 +86,7 @@ function contract(text: string): { label: string; text: string }[] {
     return { label, text: line?.[1]?.trim() ?? "" }
   })
 }
-const METADATA = ["README.md", "mkdocs.yml", "AGENTS.md", "CONTRIBUTING.md", "SECURITY.md", "package.json"]
+const METADATA = ["README.md", "mkdocs.yml", "AGENTS.md", "CONTRIBUTING.md", "package.json"]
 // The standard's legacy words, matched in prose; CHANGELOG.md keeps the names it was written with. Two of them are built
 // from parts, so that this file does not itself carry the name the kit's forbidden scan refuses in every file.
 const OLD_A = ["jel", "ly"].join("")
@@ -131,9 +104,9 @@ const LEGACY: [RegExp, string][] = [
 ]
 
 describe("the package", () => {
-  test("carries a valid capabilities manifest, version 0.0.2, the standard name and exports, and no runtime dependency", () => {
+  test("carries a valid capabilities manifest, version 0.0.8, the standard name and exports, and no runtime dependency", () => {
     const { version, capabilities } = packageOf()
-    expect(version).toBe("0.0.2")
+    expect(version).toBe("0.0.8")
     expect(checkManifest(capabilities)).toEqual({ ok: true, value: capabilities })
     const pkg = JSON.parse(read("package.json")) as Record<string, unknown> & { exports: Record<string, string>; files: string[]; devDependencies: Record<string, string> }
     expect(pkg["name"]).toBe("@we-the-rebel-alliance/inference-plugin")
@@ -224,74 +197,66 @@ describe("the docs and the install path", () => {
     expect(requirements).toEqual(["mkdocs==1.6.1", "mkdocs-material==9.7.7", "mkdocs-minify-plugin==0.8.0", "pymdown-extensions==11.0"])
   })
 
-  test("CI builds the site strictly and fails closed without it, and Pages deploys only on a push to master", () => {
+  test("CI calls the reusable plugin CI, and the required ci aggregates it with the Bun suites", () => {
     const ci = jobs(read(".github/workflows/ci.yml"))
-    expect([...ci.keys()]).toContain("docs")
-    expect(ci.get("docs") ?? "").toContain("mkdocs build --strict")
-    expect(ci.get("docs") ?? "").toMatch(/runs-on:\s*boxd-public\s*$/m)
-    // A skipped required check counts as passed, so the gate runs whatever docs did and refuses anything but success.
+    expect([...ci.keys()]).toEqual(["plugin", "suite", "ci"])
+    const plugin = ci.get("plugin") ?? ""
+    expect(plugin).toContain(
+      "uses: we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-ci.yml@494b0603415be54b4028b4c33e4f64b1a3d98266",
+    )
+    expect(plugin).toContain("runner: boxd-public")
+    expect(plugin).toContain("install: true")
+    expect(ci.get("suite") ?? "").toContain("npm run test:unit")
+    // A skipped required check counts as passed, so the gate runs whatever the jobs did and refuses anything but
+    // success.
     const gate = ci.get("ci") ?? ""
-    expect(gate).toMatch(/needs:\s*docs\s*$/m)
+    expect(gate).toMatch(/needs:\s*\[plugin, suite\]\s*$/m)
     expect(gate).toMatch(/if:\s*always\(\)\s*$/m)
-    expect(gate).toContain("if: ${{ needs.docs.result != 'success' }}")
+    expect(gate).toContain("for result in $RESULTS")
     expect(gate).toContain("exit 1")
-    const docs = jobs(read(".github/workflows/docs.yml"))
-    expect(docs.get("build") ?? "").toContain("mkdocs build --strict")
-    expect(docs.get("deploy") ?? "").toContain("actions/deploy-pages@")
-    expect(docs.get("deploy") ?? "").toContain("if: github.event_name == 'push' && github.ref == 'refs/heads/master'")
-    // Only the deploy job holds the Pages permissions; the build job reads the repository only.
-    expect(docs.get("build") ?? "").not.toContain("pages: write")
-    expect(docs.get("deploy") ?? "").toContain("pages: write")
-    expect(docs.get("deploy") ?? "").toContain("id-token: write")
+    const workflow = read(".github/workflows/ci.yml")
+    expect(workflow).toContain("merge_group:")
+    expect(workflow).toMatch(/group: ci-\$\{\{ github\.workflow \}\}-\$\{\{ github\.ref \}\}/)
+    expect(workflow).toMatch(/cancel-in-progress: \$\{\{ github\.ref != 'refs\/heads\/master' \}\}/)
   })
 
-  test("every actionlint download retries a transient failure, and still checks the published sums", () => {
-    const downloads = readdirSync(join(ROOT, ".github/workflows"))
+  test("the docs and release workflows call the organisation's reusable workflows, pinned", () => {
+    const pages = jobs(read(".github/workflows/docs.yml")).get("pages") ?? ""
+    expect(pages).toContain(
+      "uses: we-the-rebel-alliance/.github/.github/workflows/reusable-docs-publish.yml@494b0603415be54b4028b4c33e4f64b1a3d98266",
+    )
+    expect(pages).toContain("pages: write")
+    expect(pages).toContain("id-token: write")
+    expect(read(".github/workflows/docs.yml")).toMatch(/branches:\s*\n\s+- master/)
+    const release = jobs(read(".github/workflows/release.yml")).get("release") ?? ""
+    expect(release).toContain(
+      "uses: we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml@494b0603415be54b4028b4c33e4f64b1a3d98266",
+    )
+    expect(release).toMatch(/permissions:\s*\n\s*contents: write/)
+    expect(release).toContain("runner: boxd-public")
+    // The reusable workflow publishes the committed dist/ and writes bare-filename SHA256SUMS; this repository neither
+    // rebuilds dist/ nor writes the sums at release time.
+    expect(release).not.toContain("npm run bundle")
+    expect(release).not.toContain("sha256sum")
+  })
+
+  test("every call of a reusable workflow is pinned to a 40-character commit", () => {
+    const calls = readdirSync(join(ROOT, ".github/workflows"))
       .filter((name) => name.endsWith(".yml"))
       .flatMap((name) =>
-        stepScripts(`.github/workflows/${name}`)
-          .flatMap((script) => script.split("\n"))
-          .map((line) => line.trim())
-          .filter((line) => line.startsWith("curl ") && line.includes("actionlint")),
+        [...read(`.github/workflows/${name}`).matchAll(/uses:\s*(we-the-rebel-alliance\/\.github\/[^@\s]+)@(\S+)/g)].map((match) => ({
+          name,
+          target: match[1] ?? "",
+          pin: match[2] ?? "",
+        })),
       )
-    expect(downloads.length).toBe(2)
-    expect(downloads.filter((line) => RETRY_FLAGS.some((flag) => !line.includes(flag)))).toEqual([])
-    // A retry is not a reason to stop checking what arrived: the pinned version and its published sums stay.
-    const step = stepScripts(".github/workflows/ci.yml").find((script) => script.includes("./actionlint -color")) ?? ""
-    expect(step).toContain("version=1.7.12")
-    expect(step).toContain("sha256sum -c -")
-  })
-
-  test("the Release's SHA256SUMS names bare files, so sha256sum -c passes on a download", () => {
-    const workflow = ".github/workflows/release.yml"
-    const write = workflowLine(workflow, /sha256sum\b.*> .*SHA256SUMS\)?$/)
-    const check = workflowLine(workflow, /sha256sum -c SHA256SUMS\)?$/)
-    expect({ file: workflow, writes: write.line, checks: check.line }).toEqual({
-      file: workflow,
-      writes: "(cd release && sha256sum ./*.tgz ./conformance.json > SHA256SUMS)",
-      checks: "(cd release && sha256sum -c SHA256SUMS)",
-    })
-    expect(check.at).toBeGreaterThan(write.at)
-
-    const { name, version } = JSON.parse(read("package.json")) as { name: string; version: string }
-    const tarball = `${name.replace(/^@/, "").replace("/", "-")}-${version}.tgz`
-    const packed = mkdtempSync(join(tmpdir(), "release-sums-"))
-    const download = mkdtempSync(join(tmpdir(), "release-download-"))
-    try {
-      mkdirSync(join(packed, "release"))
-      writeFileSync(join(packed, "release", tarball), "the tarball")
-      writeFileSync(join(packed, "release", "conformance.json"), "{}\n")
-      runScript(write.line, packed)
-      runScript(check.line, packed)
-      const sums = readFileSync(join(packed, "release", "SHA256SUMS"), "utf8").trim().split("\n")
-      expect(sums.length).toBe(2)
-      for (const line of sums) expect(line.split(/\s+/).slice(1).join(" ")).toMatch(/^\.\/[^/]+$/)
-      for (const file of [tarball, "conformance.json", "SHA256SUMS"]) copyFileSync(join(packed, "release", file), join(download, file))
-      runScript("sha256sum -c SHA256SUMS", download)
-    } finally {
-      rmSync(packed, { recursive: true, force: true })
-      rmSync(download, { recursive: true, force: true })
-    }
+    expect(calls.map((call) => call.target).sort()).toEqual([
+      "we-the-rebel-alliance/.github/.github/workflows/reusable-docs-publish.yml",
+      "we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-ci.yml",
+      "we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml",
+    ])
+    for (const call of calls) expect({ name: call.name, pinned: /^[0-9a-f]{40}$/.test(call.pin) }).toEqual({ name: call.name, pinned: true })
+    expect(read(".github/actionlint.yaml")).toContain("boxd-public")
   })
 
   test("no legacy word appears in the README, the docs, the site or the metadata files", () => {
@@ -302,11 +267,11 @@ describe("the docs and the install path", () => {
     expect(found).toEqual([])
   })
 
-  test("install from a release tag, and the latest release is v0.0.2", () => {
+  test("install from a release tag, and the latest release is v0.0.8", () => {
     const readme = read("README.md")
     const installation = read("docs/getting-started/installation.md")
-    for (const page of [readme, installation]) expect(page).toContain("opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.2")
-    expect(installation).toContain("`v0.0.2` is the latest release.")
+    for (const page of [readme, installation]) expect(page).toContain("opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.8")
+    expect(installation).toContain("`v0.0.8` is the latest release.")
     expect(`${readme}\n${installation}`).not.toMatch(/opencode plugin add github:we-the-rebel-alliance\/inference-plugin\s*$/m)
   })
 
@@ -319,9 +284,9 @@ describe("the docs and the install path", () => {
     expect(found.filter((entry) => entry.tag !== `v${version}`)).toEqual([])
   })
 
-  test("CHANGELOG has one 0.0.2 section above 0.0.1 and 0.0.0, and no older-version reference", () => {
+  test("CHANGELOG has one 0.0.8 section above 0.0.2, 0.0.1 and 0.0.0, and no older-version reference", () => {
     const changelog = read("CHANGELOG.md")
-    expect(changelog.match(/^## .*$/gm)).toEqual(["## 0.0.2 (2026-12-01)", "## 0.0.1 (2026-12-01)", "## 0.0.0 (2026-11-25)"])
+    expect(changelog.match(/^## .*$/gm)).toEqual(["## 0.0.8 (2026-12-02)", "## 0.0.2 (2026-12-01)", "## 0.0.1 (2026-12-01)", "## 0.0.0 (2026-11-25)"])
     expect(changelog).not.toMatch(/^### .*v0\.0\.[3-9]\d*/m)
     expect(changelog).not.toMatch(/Removed since v0\.0\./i)
     expect(changelog).not.toMatch(/\bv0\.0\.[3-9]\d*\b/)
