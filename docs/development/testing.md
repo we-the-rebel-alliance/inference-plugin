@@ -14,20 +14,23 @@ npm run check
 | `npm run lint` | Biome finds no lint error, with the formatter off and the recommended rules on |
 | `npm run typecheck` | the sources, tests and scripts typecheck under strict settings |
 | `npm run bundle` | `dist/index.js` and `dist/tui.js` are built, and the committed bundle is the built one |
-| `npm test` | the unit tests |
+| `npm run test:unit` | the unit tests on Bun |
 | `npm run test:conformance` | the recorded two-account behaviour, the status answer and the bus nudge |
 | `npm run test:host` | the built plugin in the real OpenCode 2.4.1 host |
 | `npm run test:pack` | `npm pack`, an offline install, and the installed package in the real host |
 | `npm run check:kit` | `npx plugin-kit check`: conformance T0 and T1, accounts, bus, status, docs, the forbidden scan and no bundled kit |
 | `npx plugin-kit docs --check` | every generated doc section is current |
 
-The `npm run check` line runs these in that order, and CI runs the same line in its `ci` job after the `docs` job has
-built the site with `mkdocs build --strict`.
+The `npm run check` line runs these in that order. In CI, the reusable `plugin` job runs lint, typecheck, the committed
+bundle, `npm test`, `npx plugin-kit check`, the generated docs check, the site build, actionlint and an install smoke
+test; the `suite` job runs the four Bun suites; and the required `ci` check needs both. `npm test` is the Node smoke
+test of both committed entries (`node --test "test/node/**/*.test.mjs"`), because the reusable plugin CI sets up no Bun.
 
 ## The suites
 
 | Suite | Proves |
 |---|---|
+| `test/node` | the committed bundle on Node alone: both entries are this version's build and import without the host |
 | `test/unit` | the manifest, the routes and their fixture, the two wire adapters, the operation pipeline, the budget and journal, planning, acceptance, status, accounts, the skills loader, and every refusal's shape |
 | `test/conformance` | the real handlers over a fake transport for the two synthetic aliases `work` and `personal`, and the fixture they record |
 | `test/host` | the built bundle in the real OpenCode 2.4.1 host: id, namespace, tools, RPC, status, the access rules and the skills |
@@ -52,9 +55,8 @@ fixture carries no credential and no person's data.
 
 `package.json` pins the contract to `github:we-the-rebel-alliance/plugin-contract#v0.1.1`, and `package-lock.json`
 resolves it to a commit. Move the pin to the contract's next release tag; never follow a branch, and never copy a
-contract module into this repository. The lock records the contract's repository over `git+ssh`, as npm writes a GitHub
-dependency; CI rewrites that URL to HTTPS because a runner has no SSH key, and the same rewrite is available locally
-with `git config --global url."https://github.com/".insteadOf "ssh://git@github.com/"`.
+contract module into this repository. The lock records the contract's repository over `git+https://`, which is public and
+needs no key on a runner or on a laptop.
 
 ## The canaries
 

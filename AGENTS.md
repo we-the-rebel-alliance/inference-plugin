@@ -1,8 +1,8 @@
 # AGENTS.md: Inference plugin (`inference`)
 
 For agents working in this repository. Read it fully before changing anything. The plugin follows
-[the plugin standard](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/plugin-standard.md) and
-[the contract](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/contract.md); where this file is
+[the plugin standard](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/reference/plugin-standard.md) and
+[the contract](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/reference/contract.md); where this file is
 silent, they decide.
 
 ## What this plugin is

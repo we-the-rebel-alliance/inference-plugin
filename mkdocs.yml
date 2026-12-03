@@ -2,8 +2,9 @@ site_name: inference-plugin
 site_description: Typed extraction and bounded decisions with evidence for an OpenCode agent, through OpenRouter
 site_url: https://we-the-rebel-alliance.github.io/inference-plugin/
 repo_url: https://github.com/we-the-rebel-alliance/inference-plugin
-repo_name: we-the-rebel-alliance/inference-plugin
+repo_name: inference-plugin
 edit_uri: edit/master/docs/
+strict: true
 
 theme:
   name: material

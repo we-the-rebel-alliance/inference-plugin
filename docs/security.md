@@ -3,7 +3,7 @@
 Unofficial plugin. Not affiliated with OpenCode or OpenRouter.
 
 Report a vulnerability privately through GitHub's security advisories for this repository, not in a public issue. See
-[SECURITY.md](https://github.com/we-the-rebel-alliance/inference-plugin/blob/master/SECURITY.md).
+[SECURITY.md](https://github.com/we-the-rebel-alliance/.github/blob/master/SECURITY.md).
 
 ## What leaves the machine
 

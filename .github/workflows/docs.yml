@@ -1,9 +1,8 @@
 name: docs
 
-# The site is published to GitHub Pages on a push to master, after the `docs` job in ci.yml has built it strictly for
-# the pull request. The deploy job runs only on a push to master, never in a pull request and never from a manual run on
-# another branch. Every job runs on the org's public runner, as decision 0025 requires, and every action is pinned by
-# commit.
+# Builds the documentation site on every push to master and every manual run, and deploys it to GitHub Pages only from
+# a push to master: the reusable workflow's deploy job carries that condition, so a manual run on another branch builds
+# and stops. Every job runs on the org's public runner, as decision 0025 requires.
 
 on:
   push:
@@ -19,37 +18,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
-    name: build
-    runs-on: boxd-public
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Build the site strictly
-        run: |
-          python3 -m venv "$RUNNER_TEMP/mkdocs"
-          "$RUNNER_TEMP/mkdocs/bin/pip" install -r docs/requirements.txt
-          "$RUNNER_TEMP/mkdocs/bin/python" -m mkdocs build --strict
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v4.0.0
-        with:
-          path: site
-
-  deploy:
-    name: deploy
-    needs: build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-    # The build job reads the repository only; the deploy job is the only one that may write Pages.
+  pages:
+    name: pages
     permissions:
+      contents: read
       pages: write
       id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: boxd-public
-    timeout-minutes: 15
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@cd2ce8fcbc39b97be8ca5fce6e763baed58fa128 # v4.0.5
+    uses: we-the-rebel-alliance/.github/.github/workflows/reusable-docs-publish.yml@494b0603415be54b4028b4c33e4f64b1a3d98266
+    with:
+      runner: boxd-public

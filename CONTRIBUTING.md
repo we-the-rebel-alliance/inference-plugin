@@ -2,8 +2,8 @@
 
 This repository builds `@we-the-rebel-alliance/inference-plugin`, an OpenCode plugin on
 [plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0. Read
-[the plugin standard](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/plugin-standard.md) and
-[the contract](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/contract.md) before changing
+[the plugin standard](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/reference/plugin-standard.md) and
+[the contract](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/reference/contract.md) before changing
 anything. The manifest in `package.json` is the source of truth; the plugin's code is written around it.
 
 ## Setup
@@ -15,15 +15,18 @@ npm ci --ignore-scripts
 npm run check
 ```
 
-`npm run check` is the whole gate. CI runs the same gate in the `ci` job, on Ubuntu 24.04 with Node 24 and Bun 1.4.4,
-after the `docs` job has built the site with `mkdocs build --strict`.
+`npm run check` is the whole gate. CI runs it as two jobs: the reusable `plugin` job runs lint, typecheck, the
+committed bundle, `npm test`, plugin-kit's checks, the docs site, actionlint and an install smoke test; the `suite` job
+runs the four Bun suites; and the required `ci` check needs both. `npm test` is the Node smoke test of both committed
+entries, because the reusable plugin CI sets up no Bun; the unit suite is `npm run test:unit`.
 
 1. `lint`: `biome check .` over the repository, with the formatter off and the recommended linter rules on.
 2. `typecheck`: `tsc --noEmit` over `src`, `test` and the scripts.
 3. `bundle`: esbuild writes exactly `dist/index.js` (server, with the plugin's own code, the contract modules it imports
    and zod bundled) and `dist/tui.js` (the TUI, no zod). `NOTICE` holds the licence of every package inlined; the build
    fails when it no longer matches, and `node scripts/build.mjs --notice` rewrites it.
-4. `test`: the unit tests (`bun test test/unit`).
+4. `test:unit`: the unit tests (`bun test test/unit`). `test` is the Node smoke test of the two committed entries
+   (`node --test "test/node/**/*.test.mjs"`).
 5. `test:conformance`: the recorded two-account behaviour and the recorded status and bus nudge
    (`bun test test/conformance`).
 6. `test:host`: the built plugin in the real embedded OpenCode 2.4.1 host (`bun test test/host`).
@@ -82,7 +85,7 @@ evidence for one adapter wire revision only.
 
 ## Releasing
 
-The owner cuts a release with `npx plugin-kit release 0.0.2` from a clean `master` whose `ci` check passed, then pushes
+The owner cuts a release with `npx plugin-kit release 0.0.8` from a clean `master` whose `ci` check passed, then pushes
 the tag. The release workflow publishes exactly three files: the package tarball (`release/*.tgz`), `release/conformance.json`
 and `release/SHA256SUMS` — never a bare `release/*` glob, since a directory there fails the upload. Agents never tag,
 push a tag, or publish a release on their own.

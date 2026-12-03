@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.0.8 (2026-12-02)
+
+The plugin's code is unchanged: this release brings the repository onto the organisation's reusable workflows and the
+template baseline.
+
+- **CI:** `ci.yml` calls the organisation's reusable plugin CI, which runs lint, typecheck, the committed bundle, the Node
+  smoke test of both entries, plugin-kit's checks, the docs site and actionlint. The unit, conformance, host and pack
+  suites run in the `suite` job, and the required `ci` check needs both.
+- **Release and docs:** the release and docs workflows call the reusable workflows, so the release publishes the committed
+  `dist/` instead of rebuilding it, and `SHA256SUMS` names its files by bare name.
+- **Organisation defaults:** the issue forms, the pull request template and the security policy live once in the
+  organisation's `.github` repository; the copies here are gone, and the docs link to the organisation's policy.
+- **Contract pin:** the lockfile resolves plugin-contract over `git+https://`, so a runner needs no SSH rewrite.
+- **Docs and version:** the contract links point at `docs/reference/`, the site builds with `strict: true`, and every
+  install line names this release's tag.
+
 ## 0.0.2 (2026-12-01)
 
 Account events move to plugin-contract v0.1.1; the methods, options and their answers are unchanged.

@@ -5,24 +5,31 @@ a GitHub-hosted runner, and every action is pinned by commit.
 
 ## The required check
 
-`ci` is the one required check. It needs the `docs` job, so a site that does not build fails `ci` as well.
+`ci` is the one required check. It needs both jobs above it, so a site that does not build, a failed suite or a skipped
+job fails `ci` as well.
 
 | Job | Runs |
 |---|---|
-| `docs` | `mkdocs build --strict` with the pinned requirements in `docs/requirements.txt` |
-| `ci` | actionlint, then the whole gate: lint, typecheck, bundle and the committed-dist freshness check, the unit, conformance, host and pack suites, `npx plugin-kit check` and the generated docs |
+| `plugin` | the organisation's reusable plugin CI: lint, typecheck, the committed bundle, `npm test` on Node, `npx plugin-kit check`, the generated docs check, `mkdocs build --strict`, actionlint and an OpenCode install smoke test |
+| `suite` | the Bun suites: `test:unit` (`bun test test/unit`), `test:conformance`, `test:host` and `test:pack` |
+| `ci` | the aggregate: it passes only when `plugin` and `suite` both succeeded |
+
+The reusable workflow's own jobs report as `plugin / check`, `plugin / docs`, `plugin / actionlint`, `plugin / install`
+and `plugin / ci`, so the calling job is not named `ci`: the branch rule needs a check named exactly `ci`, and the
+aggregate above is that check.
 
 The gate is the same one a person runs locally with `npm ci --ignore-scripts && npm run check`; see
 [Testing](testing.md). CI checks `master` and every pull request, and it never pushes to a branch.
 
 ## The other workflows
 
-- `release` runs on a tag `v*`. It checks that the tag names `package.json`'s version, runs the gate, packs the tarball
-  with the conformance report and `SHA256SUMS`, checks the files against the sums, and creates the GitHub Release. See
+- `release` runs on a tag `v*` and calls the organisation's reusable plugin release. It checks that the tag is on
+  `master` and names `package.json`'s version, runs `plugin-kit check` against the committed `dist/` without rebuilding
+  it, packs the tarball with the conformance report and bare-filename `SHA256SUMS`, and creates the GitHub Release. See
   [Release](release.md).
-- `docs` runs on a push to `master`, and on a manual run. It builds the site strictly and publishes it to GitHub Pages.
-  The deploy job runs only on a push to `master`, never in a pull request and never from a manual run on another
-  branch.
+- `docs` runs on a push to `master`, and on a manual run, and calls the organisation's reusable docs publish. It builds
+  the site strictly and publishes it to GitHub Pages; the deploy job runs only on a push to `master`, never in a pull
+  request and never from a manual run on another branch.
 
 ## Pull requests
 
