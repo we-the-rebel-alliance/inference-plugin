@@ -23,7 +23,7 @@ an invalid option is refused with `OPTIONS_INVALID` and every offending key name
 One account, the defaults:
 
 ```json
-{ "plugins": ["github:we-the-rebel-alliance/inference-plugin#v0.0.8"] }
+{ "plugins": ["github:we-the-rebel-alliance/inference-plugin#v0.0.0"] }
 ```
 
 Two accounts, asking before each send, with a per-call cap:
@@ -32,7 +32,7 @@ Two accounts, asking before each send, with a per-call cap:
 {
   "plugins": [
     [
-      "github:we-the-rebel-alliance/inference-plugin#v0.0.8",
+      "github:we-the-rebel-alliance/inference-plugin#v0.0.0",
       {
         "access": "ask-changes",
         "accounts": { "work": {}, "personal": {} },
@@ -57,7 +57,7 @@ A task profile of your own, replacing the built-in profiles:
 ## `access`
 
 `all` (the default) runs reads and sends without asking. `ask-changes` runs every read and asks before each send.
-`read-only` runs every read and refuses every send. The four reads — `status`, `probe`, `capabilities` and `plan` —
+`read-only` runs every read and refuses every send. The four reads (`status`, `probe`, `capabilities` and `plan`)
 always run; `extract` and `decide` follow the level. The rules are generated into every agent's own permissions after
 its base allow, so a later rule of your own still decides one method.
 

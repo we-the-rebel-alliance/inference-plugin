@@ -15,10 +15,11 @@ npm ci --ignore-scripts
 npm run check
 ```
 
-`npm run check` is the whole gate. CI runs it as two jobs: the reusable `plugin` job runs lint, typecheck, the
+`npm run check` is the whole gate. CI runs it as four jobs: the reusable `plugin` job runs lint, typecheck, the
 committed bundle, `npm test`, plugin-kit's checks, the docs site, actionlint and an install smoke test; the `suite` job
-runs the four Bun suites; and the required `ci` check needs both. `npm test` is the Node smoke test of both committed
-entries, because the reusable plugin CI sets up no Bun; the unit suite is `npm run test:unit`.
+runs the four Bun suites; the `docs` job builds the site strictly and proves its faces; the `brand` job runs the brand
+guard; and the required `ci` check needs all four. `npm test` is the Node smoke test of both committed entries, because
+the reusable plugin CI sets up no Bun; the unit suite is `npm run test:unit`.
 
 1. `lint`: `biome check .` over the repository, with the formatter off and the recommended linter rules on.
 2. `typecheck`: `tsc --noEmit` over `src`, `test` and the scripts.
@@ -31,7 +32,9 @@ entries, because the reusable plugin CI sets up no Bun; the unit suite is `npm r
    (`bun test test/conformance`).
 6. `test:host`: the built plugin in the real embedded OpenCode 2.4.1 host (`bun test test/host`).
 7. `test:pack`: `npm pack`, an offline install, and the installed package in the real host (`bun test test/pack`).
-8. `npx plugin-kit check`: T0 and T1 on the real 2.4.1 host, an unsupported host's refusal, the accounts, bus, status,
+8. `check:brand`: `bash ./scripts/check-brand.sh`, which proves no file names another product and that the guard fails
+   on a planted name.
+9. `npx plugin-kit check`: T0 and T1 on the real 2.4.1 host, an unsupported host's refusal, the accounts, bus, status,
    the required doc files, the generated sections, the forbidden scan and the bundled-kit check.
 
 `npx plugin-kit docs` regenerates the sections between `<!-- generated:… -->` markers from `package.json`; never edit a
@@ -49,18 +52,21 @@ python3 -m venv .venv
 ```
 
 `mkdocs.yml` names every page in its `nav`, and the `docs` job builds the site strictly on every pull request. A push
-to `master` publishes it to GitHub Pages.
+to `master` publishes it to GitHub Pages. Code is set in OpenMono 1.001 and normal text in Inter 4.1, both self-hosted
+in `docs/fonts/` with their licences and a SHA-256 pin for each face, so no page asks a font host. The `docs` job proves
+that the built site carries the faces and names no font host.
 
 ## Layout
 
-- `src/index.ts` — the one `Plugin.define`, the host gate, and one `register` call.
-- `src/handlers/` — one file per method. A handler returns its answer; the register checks it against the schema.
-- `src/provider/` — the one origin, the API paths and the two wire adapters. This is the only place a URL is named.
-- `src/runtime/` — the ordered operation pipeline, the budget, the journal, and source handling.
-- `src/domain/` — the pure rules: options, contracts, planning, capabilities, acceptance, money and errors.
-- `src/accounts.ts`, `src/authorize.ts` — the account wiring and the file-effect asserts.
-- `fixtures/conformance.json` — what the plugin's own tests recorded, replayed by the kit.
-- `skills/` — `inference` (always), and `inference-extract` and `inference-decide` while their module is on.
+- `src/index.ts`: the one `Plugin.define`, the host gate, and one `register` call.
+- `src/handlers/`: one file per method. A handler returns its answer; the register checks it against the schema.
+- `src/provider/`: the one origin, the API paths and the two wire adapters. This is the only place a URL is named.
+- `src/runtime/`: the ordered operation pipeline, the budget, the journal, and source handling.
+- `src/domain/`: the pure rules: options, contracts, planning, capabilities, acceptance, money and errors.
+- `src/accounts.ts`, `src/authorize.ts`: the account wiring and the file-effect asserts.
+- `fixtures/conformance.json`: what the plugin's own tests recorded, replayed by the kit.
+- `skills/`: `inference` (always), and `inference-extract` and `inference-decide` while their module is on.
+- `scripts/check-brand.sh`: the brand guard and its self-test, run by `npm run check` and CI.
 
 ## Adding or changing a method
 
@@ -85,7 +91,8 @@ evidence for one adapter wire revision only.
 
 ## Releasing
 
-The owner cuts a release with `npx plugin-kit release 0.0.8` from a clean `master` whose `ci` check passed, then pushes
+The owner cuts a release with `npx plugin-kit release 0.0.0` from a clean `master` whose `ci` check passed, then pushes
 the tag. The release workflow publishes exactly three files: the package tarball (`release/*.tgz`), `release/conformance.json`
-and `release/SHA256SUMS` — never a bare `release/*` glob, since a directory there fails the upload. Agents never tag,
-push a tag, or publish a release on their own.
+and `release/SHA256SUMS`, never a bare `release/*` glob, since a directory there fails the upload. Each sum names its
+file by bare name, so `sha256sum -c SHA256SUMS` passes in the folder a person downloads. Agents never tag, push a tag,
+or publish a release on their own. Nothing is published to npm: the package is private.

@@ -27,7 +27,8 @@ and only `extract` and `decide` send. The provider's API is reached over HTTPS; 
 | Command | Does |
 |---|---|
 | `npm ci --ignore-scripts` | installs dev tooling only; there are no runtime dependencies |
-| `npm run check` | typecheck, build, unit, conformance, host, pack, then `npx plugin-kit check` |
+| `npm run check` | typecheck, build, unit, conformance, host, pack, the brand guard, then `npx plugin-kit check` |
+| `npm run check:brand` | `bash ./scripts/check-brand.sh`: no file names another product, and the guard fails on a planted name |
 | `npx plugin-kit check` | T0 and T1, accounts, bus, status, docs, forbidden, no bundled kit |
 | `npx plugin-kit docs` | regenerates the generated doc sections from the manifest |
 | `npx plugin-kit record --account <alias>` | records and redacts a conformance fixture |
@@ -53,7 +54,9 @@ src/runtime/            the operation pipeline, budget, journal and source handl
 fixtures/conformance.json   the recorded two-account behaviour, status and account nudge
 skills/                 inference, inference-extract, inference-decide
 docs/                   the MkDocs site: index, getting started, guides, reference and development
-mkdocs.yml              the docs site, on the Material theme
+docs/fonts/             self-hosted OpenMono and Inter, each with its licence and SHA-256 pins
+mkdocs.yml              the docs site, on the Material theme with its font loader off
+scripts/check-brand.sh  the brand guard, with its self-test, run by `npm run check` and CI
 test/                   unit, conformance, host, pack
 ```
 
@@ -106,7 +109,8 @@ test/                   unit, conformance, host, pack
 
 Generated sections sit between `<!-- generated:<section> -->` and `<!-- /generated:<section> -->`; edit the manifest, not
 the section. Hand-written text is plain English: short sentences, one term per concept. Install docs name only a release
-tag.
+tag. Code is set in OpenMono and normal text in Inter, both self-hosted in `docs/fonts/`; `theme.font` stays false and no
+page names a font host.
 
 ## Forbidden
 

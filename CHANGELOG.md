@@ -1,48 +1,16 @@
 # Changelog
 
-## 0.0.8 (2026-12-02)
+The release line starts at `v0.0.0`. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-The plugin's code is unchanged: this release brings the repository onto the organisation's reusable workflows and the
-template baseline.
+## 0.0.0 (2026-12-06)
 
-- **CI:** `ci.yml` calls the organisation's reusable plugin CI, which runs lint, typecheck, the committed bundle, the Node
-  smoke test of both entries, plugin-kit's checks, the docs site and actionlint. The unit, conformance, host and pack
-  suites run in the `suite` job, and the required `ci` check needs both.
-- **Release and docs:** the release and docs workflows call the reusable workflows, so the release publishes the committed
-  `dist/` instead of rebuilding it, and `SHA256SUMS` names its files by bare name.
-- **Organisation defaults:** the issue forms, the pull request template and the security policy live once in the
-  organisation's `.github` repository; the copies here are gone, and the docs link to the organisation's policy.
-- **Contract pin:** the lockfile resolves plugin-contract over `git+https://`, so a runner needs no SSH rewrite.
-- **Docs and version:** the contract links point at `docs/reference/`, the site builds with `strict: true`, and every
-  install line names this release's tag.
-
-## 0.0.2 (2026-12-01)
-
-Account events move to plugin-contract v0.1.1; the methods, options and their answers are unchanged.
-
-- **Events:** `status` records an account that signs in, signs out or newly needs a sign-in with the contract's account
-  telemetry. One event reaches the local log, and a repeated read writes none.
-- **Security:** the lockfile resolves `cross-spawn` 7.1.2, past GHSA-ghv9-86vm-4v8m. The plugin ships no runtime
-  dependency.
-- **Release:** each release's `SHA256SUMS` names its files by bare name, so `sha256sum -c SHA256SUMS` passes in the
-  folder a person downloads.
-
-## 0.0.1 (2026-12-01)
-
-The code is unchanged: this release carries the README that ships in the tarball.
-
-- **README.** It now reads with the repository style: what the plugin does, the highlights, a 30-second start and where
-  the rest of the documentation lives.
-- **Contract.** The README states the five contract lines: what the plugin is for and not for, what it publishes and
-  consumes, and who runs it.
-
-## 0.0.0 (2026-11-25)
-
-The first release of `inference` on plugin-contract v0.0.0.
+The first release of `inference` on plugin-contract v0. It sends supplied text, a local file or an artifact to
+OpenRouter's alpha Extractions and Decisions APIs and keeps every nullable value, evidence span, probability, refusal,
+coverage and cost in the result.
 
 - **Capability manifest.** `status`, `probe`, `capabilities`, `plan`, `extract` and `decide`; one `account` bus event;
-  no sources, actions or pass-through MCP tools. The package has no runtime dependencies, and `dist/` is committed so
-  a release tag installs with no build.
+  no sources, actions or pass-through MCP tools. The package has no runtime dependency, and `dist/` is committed so a
+  release tag installs with no build.
 - **Accounts.** One OpenCode integration per alias (`inference` for the default, `inference-<alias>` otherwise), each
   with its own OpenRouter key, journal and permission resources. `extract`, `decide` and `probe` take `account`; the
   default is one account.
@@ -59,6 +27,10 @@ The first release of `inference` on plugin-contract v0.0.0.
   compatibility canary matches the adapter's wire revision.
 - **Spend and journal.** The operation-keyed reservation and the private journal are kept per account, and a call whose
   cost is unknown keeps its reservation instead of being treated as free.
-- **Documentation and tests.** README, AGENTS.md, the five docs, CONTRIBUTING, SECURITY, all three skills and the generated
-  sections are written for this release. Unit, conformance, host and pack suites cover the contract doors, two
-  synthetic accounts and the built package; `npx plugin-kit check` is the gate.
+- **Release and checks.** The release workflow calls the organisation's reusable plugin release and publishes the
+  committed `dist/` with bare-filename `SHA256SUMS`; nothing is published to npm. CI calls the reusable plugin CI and
+  the Bun suites, and its `ci` aggregate is the one required check. The docs site is built with self-hosted Inter and
+  OpenMono faces, so no page asks a font host.
+- **Documentation and tests.** README, AGENTS.md, the docs site, CONTRIBUTING, all three skills and the generated
+  sections are written for this release. Unit, conformance, host and pack suites cover the contract doors, two synthetic
+  accounts and the built package; `npx plugin-kit check` is the gate.

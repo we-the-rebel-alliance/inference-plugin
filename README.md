@@ -60,7 +60,7 @@ evidence and the price in front of them. Several OpenRouter accounts can be sign
 
 ```sh
 # install the plugin from its release tag
-opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.8
+opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.0
 
 # open OpenCode, run /connect, choose Inference, and paste a key from
 # https://openrouter.ai/settings/keys; then ask for a field, for example:
@@ -151,16 +151,18 @@ npm run check
 ```
 
 `npm run check` is the whole gate: lint, typecheck, build the committed bundle, the unit, conformance, host and pack
-suites, `npx plugin-kit check`, and the generated docs. CI runs the same gate in the `ci` job, after the `docs` job
-builds this site with `mkdocs build --strict`. [CONTRIBUTING.md](CONTRIBUTING.md) has the pull request rules, the
-manifest-first order for a new capability and the release steps.
+suites, the brand guard, `npx plugin-kit check`, and the generated docs. CI runs the gate in the `plugin` and `suite`
+jobs, a `docs` job builds this site strictly and proves it carries its self-hosted faces, and a `brand` job proves no
+file names another product; the required `ci` check needs all four. [CONTRIBUTING.md](CONTRIBUTING.md) has the pull
+request rules, the manifest-first order for a new capability and the release steps.
 
 ## Release
 
 Releases are tags, not npm packages. A release is prepared in one pull request with the version in `package.json`,
 `package-lock.json` and the `CHANGELOG.md` section; the owner pushes the tag after `master`'s CI passed. The release
-workflow checks that the tag names the version, runs the gate, and publishes a GitHub Release with the package tarball,
-`conformance.json` and `SHA256SUMS`. A consumer pins `github:we-the-rebel-alliance/inference-plugin#vX.Y.Z`.
+workflow checks that the tag names the version, writes the conformance report from the committed `dist/`, and publishes
+a GitHub Release with the package tarball, `conformance.json` and bare-filename `SHA256SUMS`. A consumer pins
+`github:we-the-rebel-alliance/inference-plugin#vX.Y.Z`.
 
 ## Licence
 
