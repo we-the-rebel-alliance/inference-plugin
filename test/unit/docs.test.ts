@@ -29,7 +29,7 @@ function pages(at: string): string[] {
 
 /** The generated and vendored trees a brand scan skips: they are not the plugin's own text. */
 const SKIPPED_TREES = new Set([".git", "node_modules", "dist", "site", "release", ".venv", "coverage"])
-const TEXT_FILE = /\.(?:md|ts|tsx|mjs|js|json|ya?ml|css|txt|toml|html)$/
+const TEXT_FILE = /\.(?:md|ts|tsx|mjs|js|json|ya?ml|css|txt|toml|html|sh)$/
 
 /** Every text file under a folder, as a path from the repository root, without the lockfile or a generated tree. */
 function textFiles(at: string): string[] {
@@ -298,10 +298,17 @@ describe("the docs and the install path", () => {
 
   test("the docs workflow publishes to Pages itself and the release calls the reusable workflow, both pinned", () => {
     const docs = read(".github/workflows/docs.yml")
+    const docsJobs = jobs(docs)
+    const build = docsJobs.get("build") ?? ""
+    const deploy = docsJobs.get("deploy") ?? ""
     expect(docs).toContain("actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d")
     expect(docs).toContain("actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9")
     expect(docs).toContain("actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346")
     expect(docs).toContain("mkdocs build --strict")
+    // configure-pages reads the repository's Pages configuration, so the build needs pages access of its own even
+    // though the workflow-level token is contents only.
+    expect(build).toMatch(/permissions:\s*\n\s+contents: read\s*\n\s+pages: (?:write|read)/)
+    expect(deploy).toMatch(/permissions:\s*\n\s+pages: write\s*\n\s+id-token: write/)
     expect(docs).toMatch(/if:\s*github\.event_name == 'push' && github\.ref == 'refs\/heads\/master'/)
     expect(docs).toMatch(/branches:\s*\n\s+- master/)
     const release = jobs(read(".github/workflows/release.yml")).get("release") ?? ""
