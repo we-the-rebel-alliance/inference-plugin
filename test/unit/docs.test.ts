@@ -2,6 +2,7 @@
 // carry the repository style, nothing legacy is left, the fixed-context text stays within budget, every install line
 // names a release tag, and every workflow calls the organisation's reusable workflows at the reviewed commit.
 import { describe, expect, test } from "bun:test"
+import { createHash } from "node:crypto"
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -25,6 +26,22 @@ function pages(at: string): string[] {
     return entry.isDirectory() ? pages(path) : entry.name.endsWith(".md") ? [path] : []
   })
 }
+
+/** The generated and vendored trees a brand scan skips: they are not the plugin's own text. */
+const SKIPPED_TREES = new Set([".git", "node_modules", "dist", "site", "release", ".venv", "coverage"])
+const TEXT_FILE = /\.(?:md|ts|tsx|mjs|js|json|ya?ml|css|txt|toml|html)$/
+
+/** Every text file under a folder, as a path from the repository root, without the lockfile or a generated tree. */
+function textFiles(at: string): string[] {
+  return readdirSync(join(ROOT, at), { withFileTypes: true }).flatMap((entry) => {
+    const path = at === "." ? entry.name : `${at}/${entry.name}`
+    if (entry.isDirectory()) return SKIPPED_TREES.has(entry.name) ? [] : textFiles(path)
+    return TEXT_FILE.test(entry.name) && entry.name !== "package-lock.json" ? [path] : []
+  })
+}
+
+/** The SHA-256 of a committed file, as the attribution tables print it. */
+const sha256 = (path: string) => createHash("sha256").update(readFileSync(join(ROOT, path))).digest("hex")
 
 /** Every relative link in a page, without its anchor. */
 function links(page: string): string[] {
@@ -104,15 +121,27 @@ const LEGACY: [RegExp, string][] = [
 ]
 
 describe("the package", () => {
-  test("carries a valid capabilities manifest, version 0.0.8, the standard name and exports, and no runtime dependency", () => {
+  test("carries a valid capabilities manifest, version 0.0.0, the standard name and exports, and no runtime dependency", () => {
     const { version, capabilities } = packageOf()
-    expect(version).toBe("0.0.8")
+    expect(version).toBe("0.0.0")
     expect(checkManifest(capabilities)).toEqual({ ok: true, value: capabilities })
-    const pkg = JSON.parse(read("package.json")) as Record<string, unknown> & { exports: Record<string, string>; files: string[]; devDependencies: Record<string, string> }
+    const pkg = JSON.parse(read("package.json")) as Record<string, unknown> & {
+      exports: Record<string, string>
+      files: string[]
+      devDependencies: Record<string, string>
+      scripts: Record<string, string>
+    }
     expect(pkg["name"]).toBe("@we-the-rebel-alliance/inference-plugin")
     expect(pkg["repository"]).toBe("github:we-the-rebel-alliance/inference-plugin")
     expect(pkg["exports"]).toEqual({ "./server": "./dist/index.js", "./tui": "./dist/tui.js" })
     expect(pkg["files"]).toEqual(["dist", "skills", "assets", "README.md", "LICENSE", "NOTICE"])
+    // Nothing is published to npm: the package is private, carries no publish config, and no workflow publishes it.
+    expect(pkg["private"]).toBe(true)
+    expect(pkg["publishConfig"]).toBeUndefined()
+    expect(existsSync(join(ROOT, ".npmrc"))).toBe(false)
+    for (const name of readdirSync(join(ROOT, ".github/workflows")).filter((file) => file.endsWith(".yml"))) {
+      expect(read(`.github/workflows/${name}`)).not.toMatch(/npm publish|NPM_TOKEN|registry\.npmjs\.org/)
+    }
     // The one `overrides` entry is the dev-only cross-spawn pin that keeps the lockfile past GHSA-ghv9-86vm-4v8m,
     // checked in dependencies.test.ts; nothing here is a runtime dependency.
     for (const field of ["dependencies", "peerDependencies", "optionalDependencies", "sources", "opencode"]) expect(pkg[field]).toBeUndefined()
@@ -144,6 +173,17 @@ describe("the package", () => {
     expect(capabilities.actions).toEqual([])
     expect(capabilities.events).toEqual({ account: {} })
     expect(Object.keys(capabilities.methods).filter((method) => method.startsWith("mcp:"))).toEqual([])
+  })
+
+  test("every write-capable method is covered by a declared action, and every action input property is titled", () => {
+    const { capabilities } = packageOf()
+    const writes = Object.entries(capabilities.methods).filter(([, method]) => method.class !== "read" && method.class !== "send")
+    const commits = new Set(capabilities.actions.map((action) => action.commit))
+    expect(writes.filter(([name]) => !commits.has(name)).map(([name]) => name)).toEqual([])
+    for (const action of capabilities.actions) {
+      const input = action.input as { properties?: Record<string, { title?: unknown }> }
+      for (const [name, property] of Object.entries(input.properties ?? {})) expect({ action: action.id, name, title: typeof property.title }).toEqual({ action: action.id, name, title: "string" })
+    }
   })
 })
 
@@ -189,7 +229,9 @@ describe("the docs and the install path", () => {
     for (const match of nav.matchAll(/:\s*([\w./-]+\.md)\s*$/gm)) inNav.push(match[1] ?? "")
     expect(inNav.length).toBeGreaterThan(0)
     expect(inNav.filter((page) => !existsSync(join(ROOT, "docs", page)))).toEqual([])
-    expect([...inNav].sort()).toEqual(pages("docs").map((page) => page.replace(/^docs\//, "")).sort())
+    // The faces' attribution pages travel with the site but sit outside the reader's nav, as in the references.
+    const navPages = pages("docs").filter((page) => !page.startsWith("docs/fonts/"))
+    expect([...inNav].sort()).toEqual(navPages.map((page) => page.replace(/^docs\//, "")).sort())
     const requirements = read("docs/requirements.txt")
       .split("\n")
       .map((line) => line.trim())
@@ -197,9 +239,35 @@ describe("the docs and the install path", () => {
     expect(requirements).toEqual(["mkdocs==1.6.1", "mkdocs-material==9.7.7", "mkdocs-minify-plugin==0.8.0", "pymdown-extensions==11.0"])
   })
 
-  test("CI calls the reusable plugin CI, and the required ci aggregates it with the Bun suites", () => {
+  test("the site sets code in OpenMono and text in Inter, self-hosted with their licences and SHA-256 pins", () => {
+    const config = read("mkdocs.yml")
+    expect(config).toMatch(/^\s*font:\s*false\s*$/m)
+    expect(config).not.toMatch(/fonts\.googleapis\.com|fonts\.gstatic\.com/)
+    const css = read("docs/stylesheets/extra.css")
+    expect(css).toContain('--md-code-font: "OpenMono"')
+    expect(css).toContain('--md-text-font: "Inter"')
+    const faces: readonly [string, string][] = [
+      ["openmono", "OpenMono-Regular.woff2"],
+      ["openmono", "OpenMono-Italic.woff2"],
+      ["openmono", "OpenMono-SemiBold.woff2"],
+      ["openmono", "OpenMono-Bold.woff2"],
+      ["inter", "InterVariable.woff2"],
+      ["inter", "InterVariable-Italic.woff2"],
+    ]
+    for (const [face, file] of faces) {
+      const path = `docs/fonts/${face}/${file}`
+      const attribution = read(`docs/fonts/${face}/ATTRIBUTION.md`)
+      expect(css).toContain(`url("../fonts/${face}/${file}")`)
+      expect(attribution).toContain(`\`${file}\``)
+      expect(attribution).toContain(sha256(path))
+    }
+    for (const face of ["openmono", "inter"]) expect(existsSync(join(ROOT, `docs/fonts/${face}/OFL.txt`))).toBe(true)
+    expect(pages("docs").map(read).join("\n")).not.toMatch(/fonts\.googleapis\.com|fonts\.gstatic\.com/)
+  })
+
+  test("CI calls the reusable plugin CI, and the required ci aggregates it with the Bun suites and the site", () => {
     const ci = jobs(read(".github/workflows/ci.yml"))
-    expect([...ci.keys()]).toEqual(["plugin", "suite", "ci"])
+    expect([...ci.keys()]).toEqual(["plugin", "suite", "docs", "ci"])
     const plugin = ci.get("plugin") ?? ""
     expect(plugin).toContain(
       "uses: we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-ci.yml@494b0603415be54b4028b4c33e4f64b1a3d98266",
@@ -207,10 +275,15 @@ describe("the docs and the install path", () => {
     expect(plugin).toContain("runner: boxd-public")
     expect(plugin).toContain("install: true")
     expect(ci.get("suite") ?? "").toContain("npm run test:unit")
+    const docs = ci.get("docs") ?? ""
+    expect(docs).toContain(".venv/bin/mkdocs build --strict")
+    expect(docs).toContain("site/fonts/openmono/")
+    expect(docs).toContain('--md-code-font: "OpenMono"')
+    expect(docs).toContain("fonts\\.googleapis\\.com")
     // A skipped required check counts as passed, so the gate runs whatever the jobs did and refuses anything but
     // success.
     const gate = ci.get("ci") ?? ""
-    expect(gate).toMatch(/needs:\s*\[plugin, suite\]\s*$/m)
+    expect(gate).toMatch(/needs:\s*\[plugin, suite, docs\]\s*$/m)
     expect(gate).toMatch(/if:\s*always\(\)\s*$/m)
     expect(gate).toContain("for result in $RESULTS")
     expect(gate).toContain("exit 1")
@@ -267,11 +340,20 @@ describe("the docs and the install path", () => {
     expect(found).toEqual([])
   })
 
-  test("install from a release tag, and the latest release is v0.0.8", () => {
+  test("no product brand word appears anywhere in the plugin's own committed text", () => {
+    // Built from parts, so this file does not itself carry a word the scan refuses.
+    const brand = new RegExp(`\\b(?:${[["jel", "ly"].join(""), ["to", "qan"].join(""), ["ru", "ne"].join("")].join("|")})\\b`, "i")
+    const found = textFiles(".").flatMap((file) => read(file).split("\n").flatMap((line, index) => (brand.test(line) ? [`${file}:${index + 1}`] : [])))
+    expect(found).toEqual([])
+    const allow = join(ROOT, ".plugin-kit/forbidden-allow")
+    if (existsSync(allow)) expect(readFileSync(allow, "utf8")).not.toMatch(brand)
+  })
+
+  test("install from a release tag, and the latest release is v0.0.0", () => {
     const readme = read("README.md")
     const installation = read("docs/getting-started/installation.md")
-    for (const page of [readme, installation]) expect(page).toContain("opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.8")
-    expect(installation).toContain("`v0.0.8` is the latest release.")
+    for (const page of [readme, installation]) expect(page).toContain("opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.0")
+    expect(installation).toContain("`v0.0.0` is the latest release.")
     expect(`${readme}\n${installation}`).not.toMatch(/opencode plugin add github:we-the-rebel-alliance\/inference-plugin\s*$/m)
   })
 
@@ -284,12 +366,11 @@ describe("the docs and the install path", () => {
     expect(found.filter((entry) => entry.tag !== `v${version}`)).toEqual([])
   })
 
-  test("CHANGELOG has one 0.0.8 section above 0.0.2, 0.0.1 and 0.0.0, and no older-version reference", () => {
+  test("CHANGELOG starts its release line at one dated 0.0.0 section and names no older release", () => {
     const changelog = read("CHANGELOG.md")
-    expect(changelog.match(/^## .*$/gm)).toEqual(["## 0.0.8 (2026-12-02)", "## 0.0.2 (2026-12-01)", "## 0.0.1 (2026-12-01)", "## 0.0.0 (2026-11-25)"])
-    expect(changelog).not.toMatch(/^### .*v0\.0\.[3-9]\d*/m)
+    expect(changelog.match(/^## .*$/gm)).toEqual(["## 0.0.0 (2026-12-06)"])
+    expect(changelog).not.toMatch(/^## 0\.0\.[1-9]\d*/m)
     expect(changelog).not.toMatch(/Removed since v0\.0\./i)
-    expect(changelog).not.toMatch(/\bv0\.0\.[3-9]\d*\b/)
     expect(changelog).not.toMatch(/earlier release/i)
   })
 })

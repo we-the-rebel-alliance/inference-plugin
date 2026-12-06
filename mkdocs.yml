@@ -39,9 +39,8 @@ theme:
     - toc.follow
   icon:
     repo: fontawesome/brands/github
-  font:
-    text: Inter
-    code: JetBrains Mono
+  # The site reads self-hosted Inter and OpenMono from docs/fonts/; Material's loader would ask Google Fonts.
+  font: false
 
 plugins:
   - search

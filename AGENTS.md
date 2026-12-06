@@ -53,7 +53,8 @@ src/runtime/            the operation pipeline, budget, journal and source handl
 fixtures/conformance.json   the recorded two-account behaviour, status and account nudge
 skills/                 inference, inference-extract, inference-decide
 docs/                   the MkDocs site: index, getting started, guides, reference and development
-mkdocs.yml              the docs site, on the Material theme
+docs/fonts/             self-hosted OpenMono and Inter, each with its licence and SHA-256 pins
+mkdocs.yml              the docs site, on the Material theme with its font loader off
 test/                   unit, conformance, host, pack
 ```
 
@@ -106,7 +107,8 @@ test/                   unit, conformance, host, pack
 
 Generated sections sit between `<!-- generated:<section> -->` and `<!-- /generated:<section> -->`; edit the manifest, not
 the section. Hand-written text is plain English: short sentences, one term per concept. Install docs name only a release
-tag.
+tag. Code is set in OpenMono and normal text in Inter, both self-hosted in `docs/fonts/`; `theme.font` stays false and no
+page names a font host.
 
 ## Forbidden
 

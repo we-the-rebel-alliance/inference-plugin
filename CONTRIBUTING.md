@@ -49,7 +49,9 @@ python3 -m venv .venv
 ```
 
 `mkdocs.yml` names every page in its `nav`, and the `docs` job builds the site strictly on every pull request. A push
-to `master` publishes it to GitHub Pages.
+to `master` publishes it to GitHub Pages. Code is set in OpenMono 1.001 and normal text in Inter 4.1, both self-hosted
+in `docs/fonts/` with their licences and a SHA-256 pin for each face, so no page asks a font host. The `docs` job proves
+that the built site carries the faces and names no font host.
 
 ## Layout
 
@@ -85,7 +87,8 @@ evidence for one adapter wire revision only.
 
 ## Releasing
 
-The owner cuts a release with `npx plugin-kit release 0.0.8` from a clean `master` whose `ci` check passed, then pushes
+The owner cuts a release with `npx plugin-kit release 0.0.0` from a clean `master` whose `ci` check passed, then pushes
 the tag. The release workflow publishes exactly three files: the package tarball (`release/*.tgz`), `release/conformance.json`
-and `release/SHA256SUMS` — never a bare `release/*` glob, since a directory there fails the upload. Agents never tag,
-push a tag, or publish a release on their own.
+and `release/SHA256SUMS`, never a bare `release/*` glob, since a directory there fails the upload. Each sum names its
+file by bare name, so `sha256sum -c SHA256SUMS` passes in the folder a person downloads. Agents never tag, push a tag,
+or publish a release on their own. Nothing is published to npm: the package is private.

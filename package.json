@@ -1,6 +1,6 @@
 {
   "name": "@we-the-rebel-alliance/inference-plugin",
-  "version": "0.0.8",
+  "version": "0.0.0",
   "private": true,
   "description": "Typed extraction and bounded decisions with evidence for an agent, planned locally and sent through OpenRouter",
   "keywords": [

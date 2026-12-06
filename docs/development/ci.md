@@ -5,14 +5,15 @@ a GitHub-hosted runner, and every action is pinned by commit.
 
 ## The required check
 
-`ci` is the one required check. It needs both jobs above it, so a site that does not build, a failed suite or a skipped
+`ci` is the one required check. It needs every job above it, so a site that does not build, a failed suite or a skipped
 job fails `ci` as well.
 
 | Job | Runs |
 |---|---|
 | `plugin` | the organisation's reusable plugin CI: lint, typecheck, the committed bundle, `npm test` on Node, `npx plugin-kit check`, the generated docs check, `mkdocs build --strict`, actionlint and an OpenCode install smoke test |
 | `suite` | the Bun suites: `test:unit` (`bun test test/unit`), `test:conformance`, `test:host` and `test:pack` |
-| `ci` | the aggregate: it passes only when `plugin` and `suite` both succeeded |
+| `docs` | builds the site strictly and proves it carries its self-hosted OpenMono and Inter faces, sets code in OpenMono, and asks no font host |
+| `ci` | the aggregate: it passes only when `plugin`, `suite` and `docs` all succeeded |
 
 The reusable workflow's own jobs report as `plugin / check`, `plugin / docs`, `plugin / actionlint`, `plugin / install`
 and `plugin / ci`, so the calling job is not named `ci`: the branch rule needs a check named exactly `ci`, and the

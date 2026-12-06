@@ -1,9 +1,10 @@
 name: CI
 
-# Two jobs above the required check. `plugin` calls the organisation's reusable plugin CI: lint, typecheck, the
+# Three jobs above the required check. `plugin` calls the organisation's reusable plugin CI: lint, typecheck, the
 # committed bundle, `npm test` on Node, plugin-kit's contract and generated-docs checks, the docs site, actionlint and
 # an OpenCode install smoke test. `suite` runs the suites that need Bun: the unit suite, the recorded conformance, the
-# real host and the packed package. `ci` is the one required check: it passes only when both jobs passed.
+# real host and the packed package. `docs` builds the site and proves it carries its own faces. `ci` is the one required
+# check: it passes only when every job passed.
 #
 # It runs locally too: npm ci --ignore-scripts && npm run check
 #
@@ -59,12 +60,47 @@ jobs:
       - run: npm run test:host
       - run: npm run test:pack
 
+  # The site carries its own faces and asks no font host, as decision 0040 asks. The reusable plugin CI builds the site
+  # too, but not this proof: the faces are in the built site, the stylesheet sets code in OpenMono and text in Inter,
+  # and no file under site/ names Google Fonts.
+  docs:
+    name: docs
+    runs-on: boxd-public
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned docs tools
+        run: |
+          set -euo pipefail
+          python3 -m venv .venv
+          .venv/bin/pip install --disable-pip-version-check -r docs/requirements.txt
+      - name: Build the site
+        run: .venv/bin/mkdocs build --strict
+      - name: The site carries its faces and asks no font host
+        run: |
+          set -euo pipefail
+          for file in OpenMono-Regular.woff2 OpenMono-Italic.woff2 OpenMono-SemiBold.woff2 OpenMono-Bold.woff2; do
+            test -f "site/fonts/openmono/${file}"
+          done
+          test -f site/fonts/openmono/OFL.txt
+          test -f site/fonts/inter/InterVariable.woff2
+          test -f site/fonts/inter/InterVariable-Italic.woff2
+          test -f site/fonts/inter/OFL.txt
+          grep -q -- '--md-code-font: "OpenMono"' site/stylesheets/extra.css
+          grep -q -- '--md-text-font: "Inter"' site/stylesheets/extra.css
+          if grep -rIlE 'fonts\.googleapis\.com|fonts\.gstatic\.com' site; then
+            echo "the built site asks a font host" >&2
+            exit 1
+          fi
+
   # The one check the branch rule requires (`ci`): it passes only when every job above passed, and a skipped job is
   # not a pass.
   ci:
     name: ci
     if: always()
-    needs: [plugin, suite]
+    needs: [plugin, suite, docs]
     runs-on: boxd-public
     timeout-minutes: 5
     steps:
