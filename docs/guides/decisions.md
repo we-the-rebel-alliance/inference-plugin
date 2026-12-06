@@ -56,7 +56,7 @@ Each answer holds:
 
 ## Acceptance
 
-`review-first-v1` is built in and accepts nothing: every judgment is reviewed. An `automatic` profile accepts an answer
+`review-first-v1` is built in and accepts nothing: every judgement is reviewed. An `automatic` profile accepts an answer
 only when it carries a held-out report for the same profile, model, question set (by digest), adapter wire revision and
 thresholds. Anything else turns the answer back to review, and a refusal is refused.
 

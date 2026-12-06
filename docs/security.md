@@ -9,10 +9,10 @@ Report a vulnerability privately through GitHub's security advisories for this r
 
 - `status`, `probe`, `capabilities` and `plan` send nothing and resolve no key. `probe` reads the connection's presence
   and status, never the key.
-- `extract` and `decide` send what the call supplies — text, a local file's bytes, or an artifact's file — to
+- `extract` and `decide` send what the call supplies (text, a local file's bytes, or an artifact's file) to
   `https://openrouter.ai`, on an enabled, verified route only. A route whose canary did not pass for the adapter's wire
   revision refuses before reading a file, resolving the key or sending.
-- Nothing else is sent: no telemetry, no catalog refresh, no update check, no per-request hook.
+- Nothing else is sent: no telemetry, no catalogue refresh, no update check, no per-request hook.
 
 ## Scopes and credentials
 
@@ -28,7 +28,7 @@ with a pointer to `/connect`, and the value is never echoed.
 ## Reading files
 
 Before reading a file the plugin asks the host, as the calling tool, for `read` on the file and `external_directory` on
-the folder outside the project — by the real folder, so a link cannot approve the folder it points at. No byte is read
+the folder outside the project, by the real folder, so a link cannot approve the folder it points at. No byte is read
 before that answer. A symbolic link, a `..` segment, a file that is not a regular file, and a file replaced, grown or
 touched between approval and reading are refused. The type comes from the bytes, not from the file name or a
 declaration.
@@ -44,7 +44,7 @@ URL. Status reasons are redacted and cut to 160 characters. The bus refuses any 
 No cap is set by default, and each result reports its own cost. `spend.requestUsd`, `spend.sessionUsd` and
 `spend.rolling24hUsd` are opt-in and reserve before a call is sent. A call that may have been charged keeps its
 reservation; it is never silently treated as free. The journal is private (a 0700 folder, a 0600 file) and holds hashes,
-ids, the route, timing, amounts and error codes — never a key, source text or a request or response body.
+ids, the route, timing, amounts and error codes, never a key, source text or a request or response body.
 
 ## Untrusted data
 

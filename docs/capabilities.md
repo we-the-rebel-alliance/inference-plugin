@@ -33,24 +33,24 @@ None.
 
 **Reads, which spend nothing and read no key**
 
-- `status` — the OpenCode release and its range, every account alias with its state, the agents whose rules no longer
+- `status`: the OpenCode release and its range, every account alias with its state, the agents whose rules no longer
   hold, and one next step. It never reads a key and calls no provider. `accounts: none`.
-- `probe` — one alias's sign-in: whether OpenCode holds a usable key, and the integration that holds it. It reads no
+- `probe`: one alias's sign-in: whether OpenCode holds a usable key, and the integration that holds it. It reads no
   content and never the key. `accounts: optional`. It emits `rpc.inference.account` with the alias's state.
-- `capabilities` — the implemented operations and the reviewed fixture: each route's inputs, field and question kinds,
+- `capabilities`: the implemented operations and the reviewed fixture: each route's inputs, field and question kinds,
   limits, price when known, profiles that name it, and why it cannot run now. It is a dated, documentation-derived
   fixture; nothing is refreshed or called.
-- `plan` — a local quote and review for an extract, decide or read call. It returns the route and its exclusions, the
+- `plan`: a local quote and review for an extract, decide or read call. It returns the route and its exclusions, the
   preparation execution would need, what would be sent and where, a quote, expected coverage, likely review and the
   unknowns. It never opens a file, uploads, calls a provider or spends. **A plan is not a permission** and it mints no
   plan id: `extract` and `decide` are plain sends that take their full input.
 
 **Sends, which reach the provider and can be charged**
 
-- `extract` — named typed fields from supplied text, a local file or an artifact, on an enabled Extractions route. Each
+- `extract`: named typed fields from supplied text, a local file or an artifact, on an enabled Extractions route. Each
   result keeps the nullable value (a guess never fills it), evidence as Unicode code-point spans of the exact source,
   the number exactly as written, review reasons, coverage, usage and cost. `operations: openrouter.extractions`.
-- `decide` — noul, choice and score answers with the probability or distribution exactly as reported (never
+- `decide`: noul, choice and score answers with the probability or distribution exactly as reported (never
   renormalised), per-question refusal, and a deterministic acceptance under `review-first-v1` or an evaluated
   automatic profile. `operations: openrouter.decisions`.
 

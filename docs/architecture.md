@@ -47,7 +47,7 @@ request can have been sent, which is what the journal records.
 
 `src/provider/capabilities.ts` is the reviewed fixture: each route's inputs, field and question kinds, limits, price and
 canary. A route runs only when it is enabled and its canary's wire revision is the adapter's own, so a changed adapter
-cannot keep a route enabled without a new canary. `catalog.ts` compares the fixture with OpenRouter's public catalog;
+cannot keep a route enabled without a new canary. `catalog.ts` compares the fixture with OpenRouter's public catalogue;
 `extractions.ts` and `decisions.ts` are the two wire adapters: a quote, the exact request, and a strict parse that never
 repairs a malformed answer into success.
 

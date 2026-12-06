@@ -27,7 +27,8 @@ and only `extract` and `decide` send. The provider's API is reached over HTTPS; 
 | Command | Does |
 |---|---|
 | `npm ci --ignore-scripts` | installs dev tooling only; there are no runtime dependencies |
-| `npm run check` | typecheck, build, unit, conformance, host, pack, then `npx plugin-kit check` |
+| `npm run check` | typecheck, build, unit, conformance, host, pack, the brand guard, then `npx plugin-kit check` |
+| `npm run check:brand` | `bash ./scripts/check-brand.sh`: no file names another product, and the guard fails on a planted name |
 | `npx plugin-kit check` | T0 and T1, accounts, bus, status, docs, forbidden, no bundled kit |
 | `npx plugin-kit docs` | regenerates the generated doc sections from the manifest |
 | `npx plugin-kit record --account <alias>` | records and redacts a conformance fixture |
@@ -55,6 +56,7 @@ skills/                 inference, inference-extract, inference-decide
 docs/                   the MkDocs site: index, getting started, guides, reference and development
 docs/fonts/             self-hosted OpenMono and Inter, each with its licence and SHA-256 pins
 mkdocs.yml              the docs site, on the Material theme with its font loader off
+scripts/check-brand.sh  the brand guard, with its self-test, run by `npm run check` and CI
 test/                   unit, conformance, host, pack
 ```
 

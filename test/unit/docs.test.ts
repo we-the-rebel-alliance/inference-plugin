@@ -265,9 +265,9 @@ describe("the docs and the install path", () => {
     expect(pages("docs").map(read).join("\n")).not.toMatch(/fonts\.googleapis\.com|fonts\.gstatic\.com/)
   })
 
-  test("CI calls the reusable plugin CI, and the required ci aggregates it with the Bun suites and the site", () => {
+  test("CI calls the reusable plugin CI, and the required ci aggregates it with the Bun suites, the site and the brand guard", () => {
     const ci = jobs(read(".github/workflows/ci.yml"))
-    expect([...ci.keys()]).toEqual(["plugin", "suite", "docs", "ci"])
+    expect([...ci.keys()]).toEqual(["plugin", "suite", "docs", "brand", "ci"])
     const plugin = ci.get("plugin") ?? ""
     expect(plugin).toContain(
       "uses: we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-ci.yml@494b0603415be54b4028b4c33e4f64b1a3d98266",
@@ -280,10 +280,13 @@ describe("the docs and the install path", () => {
     expect(docs).toContain("site/fonts/openmono/")
     expect(docs).toContain('--md-code-font: "OpenMono"')
     expect(docs).toContain("fonts\\.googleapis\\.com")
+    const brand = ci.get("brand") ?? ""
+    expect(brand).toContain("bash ./scripts/check-brand.sh --self-test")
+    expect(brand).toContain("bash ./scripts/check-brand.sh")
     // A skipped required check counts as passed, so the gate runs whatever the jobs did and refuses anything but
     // success.
     const gate = ci.get("ci") ?? ""
-    expect(gate).toMatch(/needs:\s*\[plugin, suite, docs\]\s*$/m)
+    expect(gate).toMatch(/needs:\s*\[plugin, suite, docs, brand\]\s*$/m)
     expect(gate).toMatch(/if:\s*always\(\)\s*$/m)
     expect(gate).toContain("for result in $RESULTS")
     expect(gate).toContain("exit 1")
@@ -293,14 +296,14 @@ describe("the docs and the install path", () => {
     expect(workflow).toMatch(/cancel-in-progress: \$\{\{ github\.ref != 'refs\/heads\/master' \}\}/)
   })
 
-  test("the docs and release workflows call the organisation's reusable workflows, pinned", () => {
-    const pages = jobs(read(".github/workflows/docs.yml")).get("pages") ?? ""
-    expect(pages).toContain(
-      "uses: we-the-rebel-alliance/.github/.github/workflows/reusable-docs-publish.yml@494b0603415be54b4028b4c33e4f64b1a3d98266",
-    )
-    expect(pages).toContain("pages: write")
-    expect(pages).toContain("id-token: write")
-    expect(read(".github/workflows/docs.yml")).toMatch(/branches:\s*\n\s+- master/)
+  test("the docs workflow publishes to Pages itself and the release calls the reusable workflow, both pinned", () => {
+    const docs = read(".github/workflows/docs.yml")
+    expect(docs).toContain("actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d")
+    expect(docs).toContain("actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9")
+    expect(docs).toContain("actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346")
+    expect(docs).toContain("mkdocs build --strict")
+    expect(docs).toMatch(/if:\s*github\.event_name == 'push' && github\.ref == 'refs\/heads\/master'/)
+    expect(docs).toMatch(/branches:\s*\n\s+- master/)
     const release = jobs(read(".github/workflows/release.yml")).get("release") ?? ""
     expect(release).toContain(
       "uses: we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml@494b0603415be54b4028b4c33e4f64b1a3d98266",
@@ -324,12 +327,11 @@ describe("the docs and the install path", () => {
         })),
       )
     expect(calls.map((call) => call.target).sort()).toEqual([
-      "we-the-rebel-alliance/.github/.github/workflows/reusable-docs-publish.yml",
       "we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-ci.yml",
       "we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml",
     ])
     for (const call of calls) expect({ name: call.name, pinned: /^[0-9a-f]{40}$/.test(call.pin) }).toEqual({ name: call.name, pinned: true })
-    expect(read(".github/actionlint.yaml")).toContain("boxd-public")
+    for (const label of ["boxd-public", "boxd-windows", "boxd-deploy"]) expect(read(".github/actionlint.yaml")).toContain(label)
   })
 
   test("no legacy word appears in the README, the docs, the site or the metadata files", () => {
@@ -347,6 +349,12 @@ describe("the docs and the install path", () => {
     expect(found).toEqual([])
     const allow = join(ROOT, ".plugin-kit/forbidden-allow")
     if (existsSync(allow)) expect(readFileSync(allow, "utf8")).not.toMatch(brand)
+  })
+
+  test("hand-written prose carries no em or en dash, while the generated sections wait on the contract", () => {
+    const generated = /<!-- generated:[^>]*-->[\s\S]*?<!-- \/generated:[^>]*-->/g
+    const found = ["README.md", ...pages("docs")].flatMap((file) => (/[—–]/.test(prose(read(file).replace(generated, ""))) ? [file] : []))
+    expect(found).toEqual([])
   })
 
   test("install from a release tag, and the latest release is v0.0.0", () => {

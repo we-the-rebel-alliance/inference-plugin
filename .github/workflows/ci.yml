@@ -1,10 +1,11 @@
 name: CI
 
-# Three jobs above the required check. `plugin` calls the organisation's reusable plugin CI: lint, typecheck, the
+# Four jobs above the required check. `plugin` calls the organisation's reusable plugin CI: lint, typecheck, the
 # committed bundle, `npm test` on Node, plugin-kit's contract and generated-docs checks, the docs site, actionlint and
 # an OpenCode install smoke test. `suite` runs the suites that need Bun: the unit suite, the recorded conformance, the
-# real host and the packed package. `docs` builds the site and proves it carries its own faces. `ci` is the one required
-# check: it passes only when every job passed.
+# real host and the packed package. `docs` builds the site and proves it carries its own faces. `brand` proves no file
+# names another product, and that the guard fails on a planted name. `ci` is the one required check: it passes only when
+# every job passed.
 #
 # It runs locally too: npm ci --ignore-scripts && npm run check
 #
@@ -95,12 +96,28 @@ jobs:
             exit 1
           fi
 
+  # The brand guard reads every tracked file and every file not yet added. The proof runs first: the guard must fail
+  # on a planted name and pass an ordinary word that ends in the same letters.
+  brand:
+    name: brand
+    runs-on: boxd-public
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: check:brand
+        run: |
+          set -euo pipefail
+          bash ./scripts/check-brand.sh --self-test
+          bash ./scripts/check-brand.sh
+
   # The one check the branch rule requires (`ci`): it passes only when every job above passed, and a skipped job is
   # not a pass.
   ci:
     name: ci
     if: always()
-    needs: [plugin, suite, docs]
+    needs: [plugin, suite, docs, brand]
     runs-on: boxd-public
     timeout-minutes: 5
     steps:

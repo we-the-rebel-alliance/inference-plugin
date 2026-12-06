@@ -151,10 +151,10 @@ npm run check
 ```
 
 `npm run check` is the whole gate: lint, typecheck, build the committed bundle, the unit, conformance, host and pack
-suites, `npx plugin-kit check`, and the generated docs. CI runs the gate in the `plugin` and `suite` jobs, and a `docs`
-job builds this site strictly and proves it carries its self-hosted faces; the required `ci` check needs all three.
-[CONTRIBUTING.md](CONTRIBUTING.md) has the pull request rules, the manifest-first order for a new capability and the
-release steps.
+suites, the brand guard, `npx plugin-kit check`, and the generated docs. CI runs the gate in the `plugin` and `suite`
+jobs, a `docs` job builds this site strictly and proves it carries its self-hosted faces, and a `brand` job proves no
+file names another product; the required `ci` check needs all four. [CONTRIBUTING.md](CONTRIBUTING.md) has the pull
+request rules, the manifest-first order for a new capability and the release steps.
 
 ## Release
 

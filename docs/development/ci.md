@@ -13,7 +13,8 @@ job fails `ci` as well.
 | `plugin` | the organisation's reusable plugin CI: lint, typecheck, the committed bundle, `npm test` on Node, `npx plugin-kit check`, the generated docs check, `mkdocs build --strict`, actionlint and an OpenCode install smoke test |
 | `suite` | the Bun suites: `test:unit` (`bun test test/unit`), `test:conformance`, `test:host` and `test:pack` |
 | `docs` | builds the site strictly and proves it carries its self-hosted OpenMono and Inter faces, sets code in OpenMono, and asks no font host |
-| `ci` | the aggregate: it passes only when `plugin`, `suite` and `docs` all succeeded |
+| `brand` | proves no file names another product, and that the guard fails on a planted name and passes an ordinary word that ends in the same letters |
+| `ci` | the aggregate: it passes only when `plugin`, `suite`, `docs` and `brand` all succeeded |
 
 The reusable workflow's own jobs report as `plugin / check`, `plugin / docs`, `plugin / actionlint`, `plugin / install`
 and `plugin / ci`, so the calling job is not named `ci`: the branch rule needs a check named exactly `ci`, and the
@@ -28,8 +29,9 @@ The gate is the same one a person runs locally with `npm ci --ignore-scripts && 
   `master` and names `package.json`'s version, runs `plugin-kit check` against the committed `dist/` without rebuilding
   it, packs the tarball with the conformance report and bare-filename `SHA256SUMS`, and creates the GitHub Release. See
   [Release](release.md).
-- `docs` runs on a push to `master`, and on a manual run, and calls the organisation's reusable docs publish. It builds
-  the site strictly and publishes it to GitHub Pages; the deploy job runs only on a push to `master`, never in a pull
+- `docs` runs on a push to `master`, and on a manual run. It builds the site strictly with `mkdocs build --strict`,
+  uploads it with `actions/upload-pages-artifact`, and publishes it to GitHub Pages with `actions/deploy-pages`; the
+  deploy job carries `if: github.event_name == 'push' && github.ref == 'refs/heads/master'`, so it never runs in a pull
   request and never from a manual run on another branch.
 
 ## Pull requests

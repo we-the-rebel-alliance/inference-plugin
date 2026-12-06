@@ -18,13 +18,15 @@ npm run check
 | `npm run test:conformance` | the recorded two-account behaviour, the status answer and the bus nudge |
 | `npm run test:host` | the built plugin in the real OpenCode 2.4.1 host |
 | `npm run test:pack` | `npm pack`, an offline install, and the installed package in the real host |
+| `npm run check:brand` | no file names another product, and the guard fails on a planted name and passes an ordinary word that ends in the same letters |
 | `npm run check:kit` | `npx plugin-kit check`: conformance T0 and T1, accounts, bus, status, docs, the forbidden scan and no bundled kit |
 | `npx plugin-kit docs --check` | every generated doc section is current |
 
 The `npm run check` line runs these in that order. In CI, the reusable `plugin` job runs lint, typecheck, the committed
 bundle, `npm test`, `npx plugin-kit check`, the generated docs check, the site build, actionlint and an install smoke
-test; the `suite` job runs the four Bun suites; and the required `ci` check needs both. `npm test` is the Node smoke
-test of both committed entries (`node --test "test/node/**/*.test.mjs"`), because the reusable plugin CI sets up no Bun.
+test; the `suite` job runs the four Bun suites; the `docs` job builds the site strictly and proves its faces; the `brand`
+job runs the brand guard; and the required `ci` check needs all four. `npm test` is the Node smoke test of both committed
+entries (`node --test "test/node/**/*.test.mjs"`), because the reusable plugin CI sets up no Bun.
 
 ## The suites
 

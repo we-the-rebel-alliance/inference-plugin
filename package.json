@@ -720,8 +720,9 @@
     "test:host": "bun test test/host",
     "test:pack": "bun test test/pack",
     "check:kit": "npx plugin-kit check",
+    "check:brand": "bash ./scripts/check-brand.sh",
     "docs": "npx plugin-kit docs",
-    "check": "npm run lint && npm run typecheck && npm run bundle && npm run test:unit && npm run test:conformance && npm run test:host && npm run test:pack && npx plugin-kit check && npx plugin-kit docs --check",
+    "check": "npm run lint && npm run typecheck && npm run bundle && npm run test:unit && npm run test:conformance && npm run test:host && npm run test:pack && npm run check:brand && npx plugin-kit check && npx plugin-kit docs --check",
     "canary:extractions": "bun scripts/canary-extractions.ts",
     "canary:decisions": "bun scripts/canary-decisions.ts",
     "evaluate": "bun scripts/evaluate-decisions.ts"
