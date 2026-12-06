@@ -331,7 +331,7 @@ describe("the docs and the install path", () => {
       "we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml",
     ])
     for (const call of calls) expect({ name: call.name, pinned: /^[0-9a-f]{40}$/.test(call.pin) }).toEqual({ name: call.name, pinned: true })
-    for (const label of ["boxd-public", "boxd-windows", "boxd-deploy"]) expect(read(".github/actionlint.yaml")).toContain(label)
+    for (const label of ["boxd", "boxd-public", "boxd-windows", "boxd-deploy"]) expect(read(".github/actionlint.yaml")).toContain(label)
   })
 
   test("no legacy word appears in the README, the docs, the site or the metadata files", () => {
@@ -342,10 +342,19 @@ describe("the docs and the install path", () => {
     expect(found).toEqual([])
   })
 
-  test("no product brand word appears anywhere in the plugin's own committed text", () => {
-    // Built from parts, so this file does not itself carry a word the scan refuses.
-    const brand = new RegExp(`\\b(?:${[["jel", "ly"].join(""), ["to", "qan"].join(""), ["ru", "ne"].join("")].join("|")})\\b`, "i")
-    const found = textFiles(".").flatMap((file) => read(file).split("\n").flatMap((line, index) => (brand.test(line) ? [`${file}:${index + 1}`] : [])))
+  test("no product brand word appears anywhere in the plugin's own committed text or paths", () => {
+    // Built from parts, so this file does not itself carry a word the scan refuses. The first two names are
+    // unanchored, so a concatenated or underscored name fails; the third is bounded, so an ordinary word such as
+    // prune passes.
+    const parts = [["jel", "ly"].join(""), ["to", "qan"].join(""), ["ru", "ne"].join("")]
+    const brand = new RegExp(`${parts[0]}|${parts[1]}|(?:^|[^a-z0-9])${parts[2]}s?(?:[^a-z0-9]|$)`, "i")
+    expect(brand.test(`docs/${parts[1]}_notes.md`)).toBe(true)
+    expect(brand.test(`${parts[0]}Host`)).toBe(true)
+    expect(brand.test("prune")).toBe(false)
+    const found = textFiles(".").flatMap((file) => {
+      const lines = read(file).split("\n").flatMap((line, index) => (brand.test(line) ? [`${file}:${index + 1}`] : []))
+      return brand.test(file) ? [file, ...lines] : lines
+    })
     expect(found).toEqual([])
     const allow = join(ROOT, ".plugin-kit/forbidden-allow")
     if (existsSync(allow)) expect(readFileSync(allow, "utf8")).not.toMatch(brand)

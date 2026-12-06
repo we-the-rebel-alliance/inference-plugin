@@ -21,9 +21,10 @@ plant=""
 v1="jel""ly"
 tq="to""qan"
 rn="ru""ne"
-# A name is banned at a word edge, where an edge is start or end of line, or any byte that is not a letter or a digit.
-# `prune` and its relatives therefore pass, while the name itself, its plural and its hyphenated spellings fail.
-banned="(^|[^[:alnum:]])(${v1}|${tq}|${rn}s?)([^[:alnum:]]|$)"
+# The first two names are banned wherever they appear, so a concatenated or underscored name fails. The third is banned
+# at a word edge, where an edge is start or end of line, or any byte that is not a letter or a digit, so `prune` and its
+# relatives pass while the name itself and its plural fail.
+banned="${v1}|${tq}|(^|[^[:alnum:]])${rn}s?([^[:alnum:]]|$)"
 
 files() {
   git -C "$repo_root" ls-files -z --cached --others --exclude-standard
@@ -64,9 +65,15 @@ self_test() {
   plant_file="$repo_root/$plant/name.txt"
   trap '[ -z "$plant" ] || rm -rf -- "$repo_root/$plant"' EXIT
   mkdir -p -- "$repo_root/$plant"
-  printf 'a name that must fail: %s\n' "$v1" >"$plant_file"
+  printf 'a name that must fail: %s\n' "${v1}host" >"$plant_file"
   if scan >/dev/null 2>&1; then
-    printf 'check-brand: the planted name passed the check\n' >&2
+    printf 'check-brand: the planted concatenated name passed the check\n' >&2
+    return 1
+  fi
+  rm -f -- "$plant_file"
+  printf 'a name that must fail: %s\n' "${tq}_notes" >"$plant_file"
+  if scan >/dev/null 2>&1; then
+    printf 'check-brand: the planted underscored name passed the check\n' >&2
     return 1
   fi
   rm -f -- "$plant_file"
@@ -75,7 +82,7 @@ self_test() {
     printf 'check-brand: an ordinary word ending in the same letters failed the check\n' >&2
     return 1
   fi
-  printf 'check-brand: --self-test failed on the planted name and passed the ordinary word, as it must\n'
+  printf 'check-brand: --self-test failed on the planted concatenated and underscored names and passed the ordinary word, as it must\n'
 }
 
 case "${1:-}" in
