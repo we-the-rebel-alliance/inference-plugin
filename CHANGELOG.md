@@ -2,6 +2,19 @@
 
 The release line starts at `v0.0.0`. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.0.8 (2026-12-07)
+
+The first tag above the `v0.0.0` line. It carries the `v0.0.0` wave and the `plugin-contract v0.4.1` pin; nothing the
+plugin declares changed.
+
+- **Contract pin.** `plugin-contract` moves to `v0.4.1`, commit `ae5b758c92cc6652d8738ce130b766026cfbbabd`, over
+  `git+https://`. It trusts an RPC method's output schema the way it already trusted the input envelope, so a method
+  answers over RPC on OpenCode 2.4.1 instead of failing with `rpc.invalid_output`, and it writes `none` rather than an em
+  dash in the generated tables. `dist/index.js` is rebuilt from it.
+- **The wave, unchanged.** The `status`, `probe`, `capabilities`, `plan`, `extract` and `decide` methods, the one
+  `account` bus event, the per-alias OpenCode integrations with their own OpenRouter keys, and the contract's generated
+  access rules all stay as `0.0.0` shipped them. The package is private and publishes nothing to npm.
+
 ## 0.0.0 (2026-12-06)
 
 The first release of `inference` on plugin-contract v0. It sends supplied text, a local file or an artifact to

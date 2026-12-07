@@ -60,7 +60,7 @@ evidence and the price in front of them. Several OpenRouter accounts can be sign
 
 ```sh
 # install the plugin from its release tag
-opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.0
+opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.8
 
 # open OpenCode, run /connect, choose Inference, and paste a key from
 # https://openrouter.ai/settings/keys; then ask for a field, for example:
