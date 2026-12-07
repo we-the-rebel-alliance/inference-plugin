@@ -105,13 +105,17 @@ describe("status", () => {
 
   test("the command wrapper turns a rejected agent list into a status problem, never zero", async () => {
     const status = createHandlers(deps({ integration: connection("ready") })).status!
-    const rules = rulesFor(deps().manifest, "all", ["work", "personal"])
+    const rules = rulesFor(deps().manifest, "read-only", ["work", "personal"])
     const failed = await commandStatus(status, async () => Promise.reject(new Error("agents unavailable for ana@example.com?token=abc")), rules)
     expect(failed.state).toBe("error")
     expect(failed.unguardedAgents).toEqual([])
     expect(failed.nextStep).not.toContain("abc")
+    // An agent holding none of the generated rules is judged by its own rules: under `read-only` it never denies a
+    // send the plugin denies, so it is unguarded; under `all` every generated rule allows and it is not.
     const listed = await commandStatus(status, async () => ({ data: [{ id: "reviewer", permissions: [] }] }), rules)
     expect(listed.unguardedAgents).toEqual(["reviewer"])
+    const allowing = await commandStatus(status, async () => ({ data: [{ id: "reviewer", permissions: [] }] }), rulesFor(deps().manifest, "all", ["work", "personal"]))
+    expect(allowing.unguardedAgents).toEqual([])
   })
 
   test("unguarded agents and registration problems are reported, and a plugin with no accounts lists none", async () => {

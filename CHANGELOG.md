@@ -27,6 +27,9 @@ coverage and cost in the result.
   compatibility canary matches the adapter's wire revision.
 - **Spend and journal.** The operation-keyed reservation and the private journal are kept per account, and a call whose
   cost is unknown keeps its reservation instead of being treated as free.
+- **Contract.** Pinned to `plugin-contract` v0.4.0, commit `842ab9885458dc39c6264066802e19542062bbd2`, over
+  `git+https://`. The manifest is unchanged: the plugin declares no action, so the additive action metadata needs no
+  field here.
 - **Release and checks.** The release workflow calls the organisation's reusable plugin release and publishes the
   committed `dist/` with bare-filename `SHA256SUMS`; nothing is published to npm. CI calls the reusable plugin CI and
   the Bun suites, and its `ci` aggregate is the one required check. The docs site is built with self-hosted Inter and
