@@ -2,6 +2,7 @@
 // carry the repository style, nothing legacy is left, the fixed-context text stays within budget, every install line
 // names a release tag, and every workflow calls the organisation's reusable workflows at the reviewed commit.
 import { describe, expect, test } from "bun:test"
+import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
@@ -370,6 +371,18 @@ describe("the docs and the install path", () => {
     expect(found).toEqual([])
     const allow = join(ROOT, ".plugin-kit/forbidden-allow")
     if (existsSync(allow)) expect(readFileSync(allow, "utf8")).not.toMatch(brand)
+  })
+
+  test("the brand guard's --help prints only its header comment", () => {
+    const help = execFileSync("bash", [join(ROOT, "scripts/check-brand.sh"), "--help"], { encoding: "utf8" }).trimEnd()
+    const header: string[] = []
+    for (const line of read("scripts/check-brand.sh").split("\n").slice(1)) {
+      if (!line.startsWith("#")) break
+      header.push(line.replace(/^# ?/, ""))
+    }
+    expect(help).toBe(header.join("\n").trimEnd())
+    expect(help).not.toContain("set -Eeuo pipefail")
+    expect(help).not.toContain("repo_root=")
   })
 
   test("no em or en dash appears in hand-written prose or the generated tables", () => {

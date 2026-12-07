@@ -97,7 +97,8 @@ case "${1:-}" in
     self_test
     ;;
   -h | --help)
-    sed -n '/^# The repository.s brand guard/,/^# request, not hidden here/p' "$0" | sed 's/^# \{0,1\}//'
+    # Print the header comment alone: the range ends at the first blank line, before `set -Eeuo pipefail`.
+    sed -n '/^# The repository.s brand guard/,/^$/{ /^$/d; s/^# \{0,1\}//p; }' "$0"
     ;;
   *)
     printf 'check-brand: unknown argument: %s (see --help)\n' "$1" >&2
