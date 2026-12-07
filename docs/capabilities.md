@@ -8,10 +8,10 @@ the agent tool, Code Mode and RPC are the same handler. The generated table belo
 
 | Method | Class | Accounts | Operations |
 |---|---|---|---|
-| `status` | read | none | — |
-| `probe` | read | optional | — |
-| `capabilities` | read | none | — |
-| `plan` | read | none | — |
+| `status` | read | none | none |
+| `probe` | read | optional | none |
+| `capabilities` | read | none | none |
+| `plan` | read | none | none |
 | `extract` | send | optional | `openrouter.extractions` |
 | `decide` | send | optional | `openrouter.decisions` |
 
