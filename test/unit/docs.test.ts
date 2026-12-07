@@ -2,6 +2,7 @@
 // carry the repository style, nothing legacy is left, the fixed-context text stays within budget, every install line
 // names a release tag, and every workflow calls the organisation's reusable workflows at the reviewed commit.
 import { describe, expect, test } from "bun:test"
+import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
@@ -27,8 +28,8 @@ function pages(at: string): string[] {
   })
 }
 
-/** The generated and vendored trees a brand scan skips: they are not the plugin's own text. */
-const SKIPPED_TREES = new Set([".git", "node_modules", "dist", "site", "release", ".venv", "coverage"])
+/** The vendored and built-site trees a brand scan skips: they are not the plugin's own text. `dist/` is scanned because it ships. */
+const SKIPPED_TREES = new Set([".git", "node_modules", "site", "release", ".venv", "coverage"])
 const TEXT_FILE = /\.(?:md|ts|tsx|mjs|js|json|ya?ml|css|txt|toml|html|sh)$/
 
 /** Every text file under a folder, as a path from the repository root, without the lockfile or a generated tree. */
@@ -358,6 +359,11 @@ describe("the docs and the install path", () => {
     expect(brand.test(`docs/${parts[1]}_notes.md`)).toBe(true)
     expect(brand.test(`${parts[0]}Host`)).toBe(true)
     expect(brand.test("prune")).toBe(false)
+    // The built bundle ships to people, so it carries no product brand either.
+    for (const file of ["dist/index.js", "dist/tui.js"]) {
+      expect({ file, path: brand.test(file) }).toEqual({ file, path: false })
+      expect({ file, lines: read(file).split("\n").flatMap((line, index) => (brand.test(line) ? [`${file}:${index + 1}`] : [])) }).toEqual({ file, lines: [] })
+    }
     const found = textFiles(".").flatMap((file) => {
       const lines = read(file).split("\n").flatMap((line, index) => (brand.test(line) ? [`${file}:${index + 1}`] : []))
       return brand.test(file) ? [file, ...lines] : lines
@@ -367,9 +373,20 @@ describe("the docs and the install path", () => {
     if (existsSync(allow)) expect(readFileSync(allow, "utf8")).not.toMatch(brand)
   })
 
-  test("hand-written prose carries no em or en dash, while the generated sections wait on the contract", () => {
-    const generated = /<!-- generated:[^>]*-->[\s\S]*?<!-- \/generated:[^>]*-->/g
-    const found = ["README.md", ...pages("docs")].flatMap((file) => (/[—–]/.test(prose(read(file).replace(generated, ""))) ? [file] : []))
+  test("the brand guard's --help prints only its header comment", () => {
+    const help = execFileSync("bash", [join(ROOT, "scripts/check-brand.sh"), "--help"], { encoding: "utf8" }).trimEnd()
+    const header: string[] = []
+    for (const line of read("scripts/check-brand.sh").split("\n").slice(1)) {
+      if (!line.startsWith("#")) break
+      header.push(line.replace(/^# ?/, ""))
+    }
+    expect(help).toBe(header.join("\n").trimEnd())
+    expect(help).not.toContain("set -Eeuo pipefail")
+    expect(help).not.toContain("repo_root=")
+  })
+
+  test("no em or en dash appears in hand-written prose or the generated tables", () => {
+    const found = ["README.md", ...pages("docs")].flatMap((file) => (/[—–]/.test(prose(read(file))) ? [file] : []))
     expect(found).toEqual([])
   })
 

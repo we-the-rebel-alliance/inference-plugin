@@ -24,6 +24,50 @@ function compareRelease(version: string, floor: readonly number[]): number {
   return version.includes("-") ? -1 : 0
 }
 
+const CONTRACT = "@we-the-rebel-alliance/plugin-contract"
+
+/** The tag in `package.json` and the 40-hex commit the lockfile resolves it to, read from the tree itself. */
+function contractPin(): { spec: string; tag: string; commit: string } {
+  const pkg = JSON.parse(read("package.json")) as { devDependencies: Record<string, string> }
+  const lock = JSON.parse(read("package-lock.json")) as {
+    packages: Record<string, { version?: string; resolved?: string }>
+  }
+  const spec = pkg.devDependencies[CONTRACT] ?? ""
+  const tag = spec.slice(spec.indexOf("#") + 1)
+  const resolved = lock.packages[`node_modules/${CONTRACT}`]?.resolved ?? ""
+  return { spec, tag, commit: resolved.split("#")[1] ?? "" }
+}
+
+describe("the contract pin", () => {
+  test("package.json names a release tag, and the lockfile resolves it over git+https at one commit", () => {
+    const { spec, tag, commit } = contractPin()
+    expect(spec).toMatch(/^github:we-the-rebel-alliance\/plugin-contract#v\d+\.\d+\.\d+$/)
+    expect(commit).toMatch(/^[0-9a-f]{40}$/)
+    const lock = JSON.parse(read("package-lock.json")) as {
+      packages: Record<string, { version?: string; resolved?: string; devDependencies?: Record<string, string> }>
+    }
+    expect(lock.packages[""]?.devDependencies?.[CONTRACT]).toBe(spec)
+    expect(lock.packages[`node_modules/${CONTRACT}`]?.version).toBe(tag.replace(/^v/, ""))
+    expect(lock.packages[`node_modules/${CONTRACT}`]?.resolved).toBe(
+      `git+https://github.com/we-the-rebel-alliance/plugin-contract.git#${commit}`,
+    )
+    expect(read("package-lock.json")).not.toContain("git+ssh://git@github.com/we-the-rebel-alliance/plugin-contract")
+  })
+
+  test("the README, the contract page, the testing page and the changelog name the same tag and commit", () => {
+    const { tag, commit } = contractPin()
+    expect(read("README.md")).toContain(`plugin-contract ${tag} at commit \`${commit}\``)
+    const contract = read("docs/reference/contract.md")
+    expect(contract).toContain(tag)
+    expect(contract).toContain(commit)
+    const testing = read("docs/development/testing.md")
+    expect(testing).toContain(`plugin-contract#${tag}\``)
+    expect(testing).toContain(commit)
+    const changelog = read("CHANGELOG.md")
+    expect(changelog).toContain(`plugin-contract\` ${tag}, commit \`${commit}\``)
+  })
+})
+
 describe("the lockfile", () => {
   test("resolves no cross-spawn below 7.1.2, so an install is past GHSA-ghv9-86vm-4v8m", () => {
     const lock = JSON.parse(read("package-lock.json")) as { packages: Record<string, { version?: string }> }

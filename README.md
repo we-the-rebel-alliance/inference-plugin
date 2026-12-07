@@ -34,7 +34,7 @@ evidence and the price in front of them. Several OpenRouter accounts can be sign
   `we-the-rebel-alliance-inference-plugin-X.Y.Z.tgz` for `@we-the-rebel-alliance/inference-plugin`, with capability
   manifest version 1 and result `schemaVersion` 1; `conformance.json`, the plugin-contract v0 conformance report; and
   `SHA256SUMS`, the checksums of both files.
-- **Consumes:** plugin-contract v0.4.0 at commit `842ab9885458dc39c6264066802e19542062bbd2`, pinned in
+- **Consumes:** plugin-contract v0.4.1 at commit `ae5b758c92cc6652d8738ce130b766026cfbbabd`, pinned in
   `package-lock.json`; the OpenCode 2.4.1 plugin API, tested at 2.4.1 within `>=2.4.1 <2.5.0`; and OpenRouter's
   alpha Extractions and Decisions APIs at wire revisions `openrouter-alpha-extractions-2026-11-12.2` and
   `openrouter-alpha-decisions-2026-11-12.2`.
@@ -91,10 +91,10 @@ send and can be charged. The table below is generated from the manifest.
 
 | Method | Class | Accounts | Operations |
 |---|---|---|---|
-| `status` | read | none | — |
-| `probe` | read | optional | — |
-| `capabilities` | read | none | — |
-| `plan` | read | none | — |
+| `status` | read | none | none |
+| `probe` | read | optional | none |
+| `capabilities` | read | none | none |
+| `plan` | read | none | none |
 | `extract` | send | optional | `openrouter.extractions` |
 | `decide` | send | optional | `openrouter.decisions` |
 

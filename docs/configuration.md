@@ -7,15 +7,15 @@ an invalid option is refused with `OPTIONS_INVALID` and every offending key name
 | Option | Type | Default | Description |
 |---|---|---|---|
 | `access` | `all` \| `ask-changes` \| `read-only` | `"all"` | How much the plugin's methods may do without asking. |
-| `accounts` | object | — | One profile per account alias; a sign-in holds the OpenRouter key for that alias. |
+| `accounts` | object | none | One profile per account alias; a sign-in holds the OpenRouter key for that alias. |
 | `allowUntestedHost` | boolean | `false` | Start outside the tested OpenCode range. |
-| `modules` | object | — | Which operations are on. understanding is reserved and has no method in this version. |
-| `profiles` | object | — | Task profiles, each naming a reviewed model. Setting it replaces the built-in profiles. |
-| `limits` | object | — | The trusted limits a method input can only lower. |
-| `spend` | object | — | The spend caps and the truthful-cost guards. |
-| `data` | object | — | Data-handling options. |
-| `questionSets` | object | — | Versioned question sets, by name, that decide may use instead of inline questions. |
-| `acceptanceProfiles` | object | — | Versioned acceptance profiles, by name. review-first-v1 is built in. |
+| `modules` | object | none | Which operations are on. understanding is reserved and has no method in this version. |
+| `profiles` | object | none | Task profiles, each naming a reviewed model. Setting it replaces the built-in profiles. |
+| `limits` | object | none | The trusted limits a method input can only lower. |
+| `spend` | object | none | The spend caps and the truthful-cost guards. |
+| `data` | object | none | Data-handling options. |
+| `questionSets` | object | none | Versioned question sets, by name, that decide may use instead of inline questions. |
+| `acceptanceProfiles` | object | none | Versioned acceptance profiles, by name. review-first-v1 is built in. |
 <!-- /generated:configuration -->
 
 ## Examples
