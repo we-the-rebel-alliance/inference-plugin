@@ -8,10 +8,9 @@
 #   scripts/check-brand.sh              check the tree
 #   scripts/check-brand.sh --self-test  prove the check fails on a planted name and passes a clean tree
 #
-# The generated and vendored trees are not the plugin's own text: `dist/` is built from the sources, `site/` is the
-# built docs, `node_modules/` is the dev toolchain, and the lockfile is the toolchain's own record. The contract's
-# default brand constant in `dist/` leaves when the contract stops exporting it; that wait is recorded in the pull
-# request, not hidden here.
+# The vendored and built-site trees are not the plugin's own text: `site/` is the built docs, `node_modules/` is the
+# dev toolchain, and the lockfile is the toolchain's own record. `dist/` is scanned because it ships to people, so the
+# built bundle must name no product.
 
 set -Eeuo pipefail
 
@@ -30,10 +29,10 @@ files() {
   git -C "$repo_root" ls-files -z --cached --others --exclude-standard
 }
 
-# A generated or vendored path is not the plugin's own text.
+# A vendored or built-site path is not the plugin's own text.
 skipped() {
   case "$1" in
-    dist/*|node_modules/*|site/*|release/*|coverage/*|.venv/*|package-lock.json) return 0 ;;
+    node_modules/*|site/*|release/*|coverage/*|.venv/*|package-lock.json) return 0 ;;
     *) return 1 ;;
   esac
 }
