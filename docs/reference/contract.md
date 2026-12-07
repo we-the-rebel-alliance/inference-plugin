@@ -24,7 +24,7 @@ asks every repository to state the same five lines; this page is the full versio
   - `conformance.json`, the plugin-contract v0 conformance report;
   - `SHA256SUMS`, the SHA-256 digest of both files.
 
-  A consumer pins the tag, as `github:we-the-rebel-alliance/inference-plugin#v0.0.0` does. The docs site is
+  A consumer pins the tag, as `github:we-the-rebel-alliance/inference-plugin#v0.0.8` does. The docs site is
   published separately to GitHub Pages from `master`, not as a release artefact.
 
 - **Consumes:** from other repositories and the vendor, each pinned as follows:
@@ -41,7 +41,7 @@ asks every repository to state the same five lines; this page is the full versio
 
 - **Run by:** the OpenCode hosts that install it. For the hosted product, `deploy` pins a release in its environment
   and the OpenCode host installs it; `deploy` does not run the plugin itself. A person installs a release tag in
-  their own OpenCode with `opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.0`.
+  their own OpenCode with `opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.8`.
 
 ## The line in code
 
