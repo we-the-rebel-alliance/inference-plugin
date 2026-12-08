@@ -429,14 +429,12 @@ describe("the docs and the install path", () => {
     expect(found.filter((entry) => entry.tag !== `v${version}`)).toEqual([])
   })
 
-  test("CHANGELOG keeps its release line clean: the newest release is the package version and no history is claimed", () => {
+  test("CHANGELOG keeps its release line clean: the newest section is the package version and no history is claimed", () => {
     const changelog = read("CHANGELOG.md")
     const { version } = packageOf()
-    // Keep a Changelog's `Unreleased` stands above the releases, and `plugin-kit release` empties it into the next;
-    // the newest *versioned* heading is still the package's own.
-    const releases = (changelog.match(/^## (?!#).*$/gm) ?? []).filter((heading) => !heading.includes("Unreleased"))
-    expect(releases[0]).toBe(`## ${version} (2026-12-08)`)
-    expect(releases.at(-1)).toBe("## 0.0.0 (2026-12-06)")
+    const headings = changelog.match(/^## .*$/gm) ?? []
+    expect(headings[0]).toBe(`## ${version} (2026-12-08)`)
+    expect(headings.at(-1)).toBe("## 0.0.0 (2026-12-06)")
     expect(changelog).not.toMatch(/Removed since v0\.0\./i)
     expect(changelog).not.toMatch(/earlier release/i)
   })
@@ -453,10 +451,16 @@ describe("the host range", () => {
     const stale = pages.flatMap((page) => [...read(page).matchAll(/>=(2\.\d+\.\d+) <(2\.\d+\.\d+)/g)].map((match) => ({ page, range: `>=${match[1]} <${match[2]}` })))
     expect(stale.filter((entry) => entry.range !== range)).toEqual([])
     expect(stale.length).toBe(pages.length)
-    // And every page that names a tested release names 2.4.5.
+    // And every page that names a tested release names 2.4.5, and every page that should say so still does.
     const testedInProse = ["README.md", "docs/getting-started/installation.md", "docs/reference/contract.md", "docs/reference/errors.md"].flatMap((page) =>
       [...read(page).matchAll(/tested (?:on|at) (\d+\.\d+\.\d+)/g)].map((match) => ({ page, release: match[1] })),
     )
     expect(testedInProse.filter((entry) => !tested.includes(entry.release ?? ""))).toEqual([])
+    expect([...new Set(testedInProse.map((entry) => entry.page))].sort()).toEqual([
+      "README.md",
+      "docs/getting-started/installation.md",
+      "docs/reference/contract.md",
+      "docs/reference/errors.md",
+    ])
   })
 })
