@@ -16,6 +16,12 @@ on:
 permissions:
   contents: read
 
+# The `boxd-public` runner intercepts TLS, and Node trusts only its bundled roots, so actions/configure-pages,
+# upload-pages-artifact and deploy-pages fail with SELF_SIGNED_CERT_IN_CHAIN. Ubuntu's CA bundle carries the
+# intercepting CA. Only an Ubuntu runner has that file; elsewhere Node ignores a path it cannot read.
+env:
+  NODE_EXTRA_CA_CERTS: /etc/ssl/certs/ca-certificates.crt
+
 concurrency:
   group: pages
   cancel-in-progress: false

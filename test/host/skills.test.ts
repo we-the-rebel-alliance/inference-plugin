@@ -1,4 +1,4 @@
-// The built plugin's skills on the real embedded OpenCode 2.4.1 host: setup registers every `skills/<name>/SKILL.md`
+// The built plugin's skills on the real embedded OpenCode 2.4.5 host: setup registers every `skills/<name>/SKILL.md`
 // through `ctx.skill.transform`, and the host's skill list answers the id, name, path, body and the description parsed
 // from the file's YAML front matter. The project is an empty temp directory, so a pass cannot come from OpenCode's own
 // `<project>/skills/` discovery.
@@ -33,7 +33,7 @@ interface Host {
   close(): Promise<void>
 }
 
-test("the real OpenCode 2.4.1 host registers every skills/<name>/SKILL.md after load", async () => {
+test("the real OpenCode 2.4.5 host registers every skills/<name>/SKILL.md after load", async () => {
   const entry = resolve({ directory: root }).server
   assert.ok(entry !== undefined, "the package has no server entry")
   const module = (await load(entry)) as { readonly default?: Plugin.Plugin }
@@ -53,7 +53,7 @@ test("the real OpenCode 2.4.1 host registers every skills/<name>/SKILL.md after 
     const host = (await OpenCode.create({
       plugins: [definition],
       config: { directory: project },
-      app: { name: "opencode", version: "2.4.1" },
+      app: { name: "opencode", version: "2.4.5" },
       log: { level: "error", emit: () => undefined },
     })) as unknown as Host
 

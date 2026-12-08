@@ -8,7 +8,7 @@ anything. The manifest in `package.json` is the source of truth; the plugin's co
 
 ## Setup
 
-You need Node.js 24 or later, npm, and [Bun](https://bun.sh) 1.4.4.
+You need Node.js 24 or later, npm, and [Bun](https://bun.sh) 1.4.4 or newer.
 
 ```sh
 npm ci --ignore-scripts
@@ -30,11 +30,11 @@ the reusable plugin CI sets up no Bun; the unit suite is `npm run test:unit`.
    (`node --test "test/node/**/*.test.mjs"`).
 5. `test:conformance`: the recorded two-account behaviour and the recorded status and bus nudge
    (`bun test test/conformance`).
-6. `test:host`: the built plugin in the real embedded OpenCode 2.4.1 host (`bun test test/host`).
+6. `test:host`: the built plugin in the real embedded OpenCode 2.4.5 host (`bun test test/host`).
 7. `test:pack`: `npm pack`, an offline install, and the installed package in the real host (`bun test test/pack`).
 8. `check:brand`: `bash ./scripts/check-brand.sh`, which proves no file names another product and that the guard fails
    on a planted name.
-9. `npx plugin-kit check`: T0 and T1 on the real 2.4.1 host, an unsupported host's refusal, the accounts, bus, status,
+9. `npx plugin-kit check`: T0 and T1 on the real 2.4.5 host, an unsupported host's refusal, the accounts, bus, status,
    the required doc files, the generated sections, the forbidden scan and the bundled-kit check.
 
 `npx plugin-kit docs` regenerates the sections between `<!-- generated:… -->` markers from `package.json`; never edit a

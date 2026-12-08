@@ -34,8 +34,8 @@ evidence and the price in front of them. Several OpenRouter accounts can be sign
   `we-the-rebel-alliance-inference-plugin-X.Y.Z.tgz` for `@we-the-rebel-alliance/inference-plugin`, with capability
   manifest version 1 and result `schemaVersion` 1; `conformance.json`, the plugin-contract v0 conformance report; and
   `SHA256SUMS`, the checksums of both files.
-- **Consumes:** plugin-contract v0.4.1 at commit `ae5b758c92cc6652d8738ce130b766026cfbbabd`, pinned in
-  `package-lock.json`; the OpenCode 2.4.1 plugin API, tested at 2.4.1 within `>=2.4.1 <2.5.0`; and OpenRouter's
+- **Consumes:** plugin-contract v0.4.3 at commit `a1c2ddc6f4337d061285081cb70a884ce8891f90`, pinned in
+  `package-lock.json`; the OpenCode 2.4.5 plugin API, tested at 2.4.5 within `>=2.4.1 <2.5.0`; and OpenRouter's
   alpha Extractions and Decisions APIs at wire revisions `openrouter-alpha-extractions-2026-11-12.2` and
   `openrouter-alpha-decisions-2026-11-12.2`.
 - **Run by:** the OpenCode hosts that install it: the hosted OpenCode that `deploy` provisions, and a person's
@@ -60,7 +60,7 @@ evidence and the price in front of them. Several OpenRouter accounts can be sign
 
 ```sh
 # install the plugin from its release tag
-opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.8
+opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.9
 
 # open OpenCode, run /connect, choose Inference, and paste a key from
 # https://openrouter.ai/settings/keys; then ask for a field, for example:
@@ -134,7 +134,7 @@ Every failure reads `CODE: What happened. Next step: What to do.` The codes are 
 | `INPUT_INVALID` | the input does not match the method's schema |
 | `SOURCE_UNKNOWN` | the plugin declares no such source |
 | `SCHEMA_VIOLATION` | an answer does not keep the contract's shape |
-| `PERMISSION_DENIED` | the person's grant does not cover the call |
+| `PERMISSION_DENIED` | the person's grant does not cover the call, or the person declined the change |
 | `PLAN_INVALID` | the plan is missing, or belongs to another method |
 | `PLAN_USED` | the plan was already used by an earlier commit |
 | `GRANT_INVALID` | the action grant did not verify, or was already spent |

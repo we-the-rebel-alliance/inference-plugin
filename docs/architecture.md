@@ -117,7 +117,7 @@ into a session for people who work in the terminal.
 
 ## OpenCode APIs used
 
-Public `@opencode/plugin` 2.4.1 only: `ctx.app.version` for the host gate, `ctx.tool`, `ctx.rpc`, `ctx.session`,
+Public `@opencode/plugin` 2.4.5 only: `ctx.app.version` for the host gate, `ctx.tool`, `ctx.rpc`, `ctx.session`,
 `ctx.agent`, `ctx.permission`, `ctx.integration`, `ctx.skill`, `ctx.command` and `ctx.location`. The contract's
 `register` narrows those types structurally, so the plugin's published declarations name no host type. No internal
 OpenCode module is imported.

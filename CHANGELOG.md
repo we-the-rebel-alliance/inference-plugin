@@ -2,6 +2,25 @@
 
 The release line starts at `v0.0.0`. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.0.9 (2026-12-08)
+
+The move to OpenCode 2.4.5 and `plugin-contract v0.4.3`; nothing the plugin declares changed.
+
+- **Tested host.** The tested OpenCode release moves to 2.4.5: `@opencode/client`, `@opencode/plugin` and
+  `@opencode/sdk` are `2.4.5`, and the manifest's tested list is `["2.4.5"]`. The supported range stays
+  `>=2.4.1 <2.5.0`, so a 2.4.5 host is tested and 2.4.2 to 2.4.4 stay in range but untested. The conformance, host and
+  pack suites run on 2.4.5.
+- **Contract pin.** The pin moves to `plugin-contract` v0.4.3, commit `a1c2ddc6f4337d061285081cb70a884ce8891f90`, over
+  `git+https://`. `dist/index.js`, `NOTICE`, `fixtures/conformance.json` and the generated docs are rebuilt from it.
+- **Reusable workflows.** `ci.yml` and `release.yml` call the organisation's workflows at the reviewed `.github` commit
+  `9845d9676dc7424f09171cec82ebefa97e77b88a`, whose install smoke test runs OpenCode 2.4.5.
+- **Runner trust.** `ci.yml` and `docs.yml` set `NODE_EXTRA_CA_CERTS` to the runner's CA bundle, so their own Node
+  steps and the Pages actions trust the `boxd-public` proxy. The `suite` job no longer runs the Bun setup action, whose
+  download that proxy's certificate breaks: it uses the runner's own Bun when that is 1.4.5 or newer, and installs
+  1.4.5 from `bun.sh` otherwise.
+- **Version.** `package.json`, `package-lock.json`, the bundle, the conformance fixture and the install pins in the
+  README and the docs move to `0.0.9`.
+
 ## 0.0.8 (2026-12-07)
 
 The first tag above the `v0.0.0` line. It carries the `v0.0.0` wave and the `plugin-contract v0.4.1` pin; nothing the
