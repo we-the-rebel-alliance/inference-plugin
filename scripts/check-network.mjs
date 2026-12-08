@@ -40,7 +40,7 @@
 // - a lookup by a wide `string` key: use a Map (`new Map(Object.entries(record)).get(key)`);
 // - `return self` or a variable named `global`, `window` or `self`: rename it;
 // - a builtin or package not listed: add it to BUILTINS or PACKAGES in this file, in its own reviewed change.
-import { dirname, isAbsolute, join, posix } from "node:path"
+import { join, posix } from "node:path"
 import ts from "typescript"
 
 export const TRANSPORT = /^src\/provider\/http\.ts$/
@@ -148,12 +148,6 @@ export function networkProblemsAll(root, files) {
     result[file] = problemsOf(file, program.getSourceFile(path), checker)
   }
   return result
-}
-
-/** Problems in one file, as [line, message]. Type-checks it alone, against the repository's options and packages. */
-export function networkProblems(file, text, root = join(dirname(new URL(import.meta.url).pathname), "..")) {
-  if (!checked(file)) return []
-  return networkProblemsAll(root, { [file]: text })[file] ?? []
 }
 
 /** True when every value a key's type admits is a number, or a string literal outside KEY_VALUES. */

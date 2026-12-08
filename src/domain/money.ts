@@ -59,12 +59,6 @@ export function add(a: Money, b: Money): Money {
   return { currency: a.currency, units: a.units + b.units }
 }
 
-/** a - b, never below zero. */
-export function subtract(a: Money, b: Money): Money {
-  same(a, b)
-  return { currency: a.currency, units: a.units > b.units ? a.units - b.units : 0n }
-}
-
 /** -1, 0 or 1. */
 export function compare(a: Money, b: Money): -1 | 0 | 1 {
   same(a, b)

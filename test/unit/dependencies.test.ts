@@ -1,7 +1,7 @@
 // The dependency tree the lockfile resolves and the advisory it must be past: cross-spawn, which @opencode/util pins to
 // 7.0.6 and which the dev toolchain also reaches through @modelcontextprotocol/client and foreground-child.
 import { describe, expect, test } from "bun:test"
-import { readFileSync } from "node:fs"
+import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -82,5 +82,70 @@ describe("the lockfile", () => {
     // One override, for the advisory: no dependency range of ours is changed by it.
     expect(Object.keys(pkg.overrides ?? {})).toEqual(["cross-spawn"])
     expect(compareRelease(pkg.overrides?.["cross-spawn"] ?? "", PATCHED)).toBeGreaterThanOrEqual(0)
+  })
+})
+
+/** Every source the dev toolchain runs, as a path from the repository root: the build scripts, src/ and test/. */
+function sources(at: string): string[] {
+  return readdirSync(join(ROOT, at), { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory() ? sources(`${at}/${entry.name}`) : /\.(?:ts|tsx|mjs|json)$/.test(entry.name) ? [`${at}/${entry.name}`] : [],
+  )
+}
+
+/**
+ * A module specifier in a source file: the string in `from "..."`, `import "..."`, `import("...")` or `require("...")`.
+ * An ordinary quoted name is no specifier, so `Rule["effect"]` names no module and `"effect"` there is not a use of the
+ * package of that name.
+ */
+const SPECIFIER = /(?:\bfrom\s*|\bimport\s*|\bimport\(\s*|\brequire\(\s*)["']([^"'\n]+)["']/g
+
+/** The package a specifier names: `@scope/name/subpath` is `@scope/name`, and `name/subpath` is `name`. */
+function packageOf(specifier: string): string {
+  const parts = specifier.split("/")
+  return specifier.startsWith("@") ? parts.slice(0, 2).join("/") : (parts[0] ?? "")
+}
+
+/**
+ * A package reached through a tool rather than a module: the linter is run from the `lint` script, and TypeScript reads
+ * its Bun types from `tsconfig.json`. Both are named here, so the list is a claim a reviewer can check, not a pattern
+ * that hides a dead dependency.
+ */
+const THROUGH_A_TOOL = new Set(["@biomejs/biome", "@types/bun"])
+
+/**
+ * A package reached through a config key rather than a module specifier: the build passes a Babel preset by name, and
+ * `jsxImportSource` and the pack test name the two OpenTUI packages. Each entry says where its name is, so the check
+ * cannot be widened by a false match such as `Rule["effect"]`.
+ */
+const THROUGH_A_KEY: Readonly<Record<string, string>> = {
+  "@babel/preset-typescript": "scripts/build.mjs, in the Babel `presets` list",
+  "babel-preset-solid": "scripts/build.mjs, in the Babel `presets` list",
+  "@opentui/solid": 'tsconfig.json `jsxImportSource` and scripts/build.mjs `moduleName`',
+  "@opentui/core": "test/pack/pack.test.ts, the host modules an installed package imports",
+}
+
+describe("the dev toolchain", () => {
+  test("names only a package the tree reaches, so no declared dependency is dead weight", () => {
+    // Every devDependency is named by a real module specifier in the build, a test or a script, or by one of the few a
+    // config file or a tool reaches by name. One that is not is a package the plugin no longer uses, and the sweep
+    // deletes it. A quoted identifier is no use: `Rule["effect"]` in test/support/operation-kit.ts does not reach the
+    // `effect` package, which is why that dependency left. `package.json` is not read, since it names the dependency it
+    // declares, and the lockfile is excluded because it names every transitive package, not what this repository asks
+    // for.
+    const pkg = JSON.parse(read("package.json")) as { devDependencies: Record<string, string> }
+    const texts = ["scripts", "src", "test"].flatMap(sources).map(read).join("\n")
+    const specified = new Set([...texts.matchAll(SPECIFIER)].map((match) => packageOf(match[1] ?? "")).filter((name) => !name.startsWith("node:") && !name.startsWith(".")))
+    const unused = Object.keys(pkg.devDependencies).filter((name) => !specified.has(name) && !THROUGH_A_TOOL.has(name) && THROUGH_A_KEY[name] === undefined)
+    expect(unused).toEqual([])
+  })
+
+  test("every package named as reached through a config key is really named there", () => {
+    // The list above is the one place a package may be excused a module specifier, so each excuse is proved: the name
+    // appears in the source file it claims, and no more names are excused than the toolchain needs.
+    for (const [name, where] of Object.entries(THROUGH_A_KEY)) {
+      const file = /^([\w./-]+\.(?:ts|tsx|mjs|json))/.exec(where)?.[1] ?? ""
+      expect({ name, file, named: read(file).includes(`"${name}"`) }).toEqual({ name, file, named: true })
+    }
+    expect(Object.keys(THROUGH_A_KEY).sort()).toEqual(["@babel/preset-typescript", "@opentui/core", "@opentui/solid", "babel-preset-solid"])
   })
 })

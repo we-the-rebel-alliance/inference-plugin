@@ -1,4 +1,4 @@
-import type { AccountProfile, AccountSignal } from "@we-the-rebel-alliance/plugin-contract/accounts"
+import type { AccountProfile } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import type { Manifest } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import type { ConnectionHost } from "../accounts.js"
 import type { Config } from "../domain/config.js"
@@ -21,6 +21,3 @@ export interface HandlerDeps {
   readonly operation: OperationRuntime
   readonly now?: (() => Date) | undefined
 }
-
-/** The state of every alias, for status. */
-export type Signals = () => Promise<Readonly<Record<string, AccountSignal>>>

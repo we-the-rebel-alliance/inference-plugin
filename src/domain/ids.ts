@@ -15,4 +15,3 @@ export const COMMAND_DESCRIPTION = "Inference status: OpenCode's host range, eve
  */
 export const MODULES = ["extractions", "decisions", "understanding"] as const
 export type Module = (typeof MODULES)[number]
-export const IMPLEMENTED_MODULES: readonly Module[] = ["extractions", "decisions"]

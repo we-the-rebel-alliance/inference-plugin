@@ -266,6 +266,17 @@ describe("the docs and the install path", () => {
     expect(pages("docs").map(read).join("\n")).not.toMatch(/fonts\.googleapis\.com|fonts\.gstatic\.com/)
   })
 
+  test("the site loads no remote script: no page or config asks a script host", () => {
+    const config = read("mkdocs.yml")
+    // Material's own bundle and the two self-hosted faces are the only assets, so no `extra_javascript` remains and no
+    // fence is rendered by a plugin the site does not carry.
+    expect(config).not.toMatch(/^extra_javascript:/m)
+    expect(config).not.toMatch(/https?:\/\/(?:unpkg|cdn|cdnjs|jsdelivr)\./)
+    expect(config).not.toContain("mermaid")
+    expect(existsSync(join(ROOT, "docs/javascripts"))).toBe(false)
+    expect(pages("docs").map(read).join("\n")).not.toMatch(/^```mermaid$/m)
+  })
+
   test("CI calls the reusable plugin CI, and the required ci aggregates it with the Bun suites, the site and the brand guard", () => {
     const ci = jobs(read(".github/workflows/ci.yml"))
     expect([...ci.keys()]).toEqual(["plugin", "suite", "docs", "brand", "ci"])
@@ -322,6 +333,17 @@ describe("the docs and the install path", () => {
     // rebuilds dist/ nor writes the sums at release time.
     expect(release).not.toContain("npm run bundle")
     expect(release).not.toContain("sha256sum")
+  })
+
+  test("the release workflow verifies the published files against SHA256SUMS, as a person does", () => {
+    const workflow = read(".github/workflows/release.yml")
+    const verify = jobs(workflow).get("verify") ?? ""
+    // The reusable workflow is a called job: `verify` waits for it, then fetches the published files back and checks
+    // them in the download folder.
+    expect(verify).toMatch(/needs:\s*release\s*$/m)
+    expect(verify).toContain('gh release download "$TAG" --repo "$REPO" --dir "$folder"')
+    expect(verify).toContain("sha256sum -c SHA256SUMS")
+    expect(verify).toContain("runs-on: boxd-public")
   })
 
   test("every call of a reusable workflow is pinned to a 40-character commit", () => {
@@ -415,5 +437,30 @@ describe("the docs and the install path", () => {
     expect(headings.at(-1)).toBe("## 0.0.0 (2026-12-06)")
     expect(changelog).not.toMatch(/Removed since v0\.0\./i)
     expect(changelog).not.toMatch(/earlier release/i)
+  })
+})
+
+describe("the host range", () => {
+  test("every page that names the range names the manifest's, and the tested release is the one CI runs", () => {
+    const { capabilities } = packageOf()
+    const range = capabilities.plugin.host.opencode
+    const tested = capabilities.plugin.host.tested
+    expect(tested).toEqual(["2.4.5"])
+    // The range appears in the prose a person reads, so it moves with the manifest and never drifts to another release.
+    const pages = ["README.md", "docs/getting-started/installation.md", "docs/reference/contract.md", "docs/reference/errors.md", "docs/architecture.md"]
+    const stale = pages.flatMap((page) => [...read(page).matchAll(/>=(2\.\d+\.\d+) <(2\.\d+\.\d+)/g)].map((match) => ({ page, range: `>=${match[1]} <${match[2]}` })))
+    expect(stale.filter((entry) => entry.range !== range)).toEqual([])
+    expect(stale.length).toBe(pages.length)
+    // And every page that names a tested release names 2.4.5, and every page that should say so still does.
+    const testedInProse = ["README.md", "docs/getting-started/installation.md", "docs/reference/contract.md", "docs/reference/errors.md"].flatMap((page) =>
+      [...read(page).matchAll(/tested (?:on|at) (\d+\.\d+\.\d+)/g)].map((match) => ({ page, release: match[1] })),
+    )
+    expect(testedInProse.filter((entry) => !tested.includes(entry.release ?? ""))).toEqual([])
+    expect([...new Set(testedInProse.map((entry) => entry.page))].sort()).toEqual([
+      "README.md",
+      "docs/getting-started/installation.md",
+      "docs/reference/contract.md",
+      "docs/reference/errors.md",
+    ])
   })
 })

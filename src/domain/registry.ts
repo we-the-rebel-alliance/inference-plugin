@@ -20,8 +20,5 @@ const IMPLEMENTED = new Set<Operation>(["extract", "decide"])
 /** Whether an operation's method is declared in this version: extract and decide are; read is not yet. */
 export const implemented = (operation: Operation) => IMPLEMENTED.has(operation)
 
-/** Reserved for later releases: described by capabilities and plan, never declared as a method. */
-export const PLANNED: readonly OperationInfo[] = OPERATION_INFO.filter((operation) => !implemented(operation.name))
-
 /** The method class contract §6 defines, for a capability's operation. */
 export type { MethodClass }

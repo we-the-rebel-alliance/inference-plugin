@@ -40,8 +40,9 @@ last line prints the version in use, so the log names the Bun that ran the suite
 
 - `release` runs on a tag `v*` and calls the organisation's reusable plugin release. It checks that the tag is on
   `master` and names `package.json`'s version, runs `plugin-kit check` against the committed `dist/` without rebuilding
-  it, packs the tarball with the conformance report and bare-filename `SHA256SUMS`, and creates the GitHub Release. See
-  [Release](release.md).
+  it, packs the tarball with the conformance report and bare-filename `SHA256SUMS`, and creates the GitHub Release. Its
+  `verify` job then downloads the published files back and checks them with `sha256sum -c SHA256SUMS`, exactly as a
+  person does. See [Release](release.md).
 - `docs` runs on a push to `master`, and on a manual run. It builds the site strictly with `mkdocs build --strict`,
   uploads it with `actions/upload-pages-artifact`, and publishes it to GitHub Pages with `actions/deploy-pages`; the
   deploy job carries `if: github.event_name == 'push' && github.ref == 'refs/heads/master'`, so it never runs in a pull

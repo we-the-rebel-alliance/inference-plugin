@@ -25,6 +25,9 @@ release, which:
 3. packs the tarball, writes bare-filename `SHA256SUMS` and checks the files against it;
 4. creates the non-draft GitHub Release with exactly the tarball, `conformance.json` and `SHA256SUMS`.
 
+The workflow's `verify` job then downloads the published files back and checks them a second time with
+`sha256sum -c SHA256SUMS`, so the release proves what a person will get, in the folder they download it into.
+
 Each sum names its file by bare name, so `sha256sum -c SHA256SUMS` passes in the folder a person downloads the Release
 into.
 
