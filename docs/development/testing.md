@@ -1,6 +1,7 @@
 # Testing
 
-You need Node 24 and [Bun](https://bun.sh) 1.4.4, the Bun inside stock OpenCode 2.4.1.
+You need Node 24 and [Bun](https://bun.sh): 1.4.4, the Bun inside stock OpenCode 2.4.5, or newer. CI uses the runner's
+own Bun, 1.4.5 or newer.
 
 ```sh
 npm ci --ignore-scripts
@@ -16,7 +17,7 @@ npm run check
 | `npm run bundle` | `dist/index.js` and `dist/tui.js` are built, and the committed bundle is the built one |
 | `npm run test:unit` | the unit tests on Bun |
 | `npm run test:conformance` | the recorded two-account behaviour, the status answer and the bus nudge |
-| `npm run test:host` | the built plugin in the real OpenCode 2.4.1 host |
+| `npm run test:host` | the built plugin in the real OpenCode 2.4.5 host |
 | `npm run test:pack` | `npm pack`, an offline install, and the installed package in the real host |
 | `npm run check:brand` | no file names another product, and the guard fails on a planted name and passes an ordinary word that ends in the same letters |
 | `npm run check:kit` | `npx plugin-kit check`: conformance T0 and T1, accounts, bus, status, docs, the forbidden scan and no bundled kit |
@@ -35,7 +36,7 @@ entries (`node --test "test/node/**/*.test.mjs"`), because the reusable plugin C
 | `test/node` | the committed bundle on Node alone: both entries are this version's build and import without the host |
 | `test/unit` | the manifest, the routes and their fixture, the two wire adapters, the operation pipeline, the budget and journal, planning, acceptance, status, accounts, the skills loader, and every refusal's shape |
 | `test/conformance` | the real handlers over a fake transport for the two synthetic aliases `work` and `personal`, and the fixture they record |
-| `test/host` | the built bundle in the real OpenCode 2.4.1 host: id, namespace, tools, RPC, status, the access rules and the skills |
+| `test/host` | the built bundle in the real OpenCode 2.4.5 host: id, namespace, tools, RPC, status, the access rules and the skills |
 | `test/pack` | the tarball `npm pack` builds, that it holds only the declared files, and that its entries load |
 
 The unit tests spy every fetch; the transport tests talk only to loopback servers they start; the host tests run the
@@ -55,8 +56,8 @@ fixture carries no credential and no person's data.
 
 ## The contract pin
 
-`package.json` pins the contract to `github:we-the-rebel-alliance/plugin-contract#v0.4.1`, and `package-lock.json`
-resolves it to commit `ae5b758c92cc6652d8738ce130b766026cfbbabd`. Move the pin to the contract's next release tag;
+`package.json` pins the contract to `github:we-the-rebel-alliance/plugin-contract#v0.4.3`, and `package-lock.json`
+resolves it to commit `a1c2ddc6f4337d061285081cb70a884ce8891f90`. Move the pin to the contract's next release tag;
 never follow a branch, and never copy a contract module into this repository. The lock records the contract's repository
 over `git+https://`, which is public and needs no key on a runner or on a laptop.
 

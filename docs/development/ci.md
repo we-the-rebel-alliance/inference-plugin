@@ -23,6 +23,19 @@ aggregate above is that check.
 The gate is the same one a person runs locally with `npm ci --ignore-scripts && npm run check`; see
 [Testing](testing.md). CI checks `master` and every pull request, and it never pushes to a branch.
 
+The workflow sets `NODE_EXTRA_CA_CERTS` to `/etc/ssl/certs/ca-certificates.crt`, so `actions/setup-node` and `npm ci`
+in the `suite` job trust the certificate of the `boxd-public` runner's egress proxy. The called workflow sets its own.
+
+## Bun on the runner
+
+Every `boxd-public` runner brings Bun already, first on `JOB_PATH` at `/opt/bun/bin/bun`, at 1.4.5 or newer. The
+`suite` job uses that copy, because the setup action downloads the release through GitHub Actions' Node HTTP client,
+which refuses the runner's proxy certificate and stops with `self-signed certificate in certificate chain`.
+
+The job reads `bun --version` and compares it with the pin, 1.4.5. A runner with no `bun` on `PATH`, or with one older
+than the pin, gets the pin from `https://bun.sh/install` instead, and `GITHUB_PATH` carries it to the later steps. The
+last line prints the version in use, so the log names the Bun that ran the suites.
+
 ## The other workflows
 
 - `release` runs on a tag `v*` and calls the organisation's reusable plugin release. It checks that the tag is on
@@ -32,7 +45,8 @@ The gate is the same one a person runs locally with `npm ci --ignore-scripts && 
 - `docs` runs on a push to `master`, and on a manual run. It builds the site strictly with `mkdocs build --strict`,
   uploads it with `actions/upload-pages-artifact`, and publishes it to GitHub Pages with `actions/deploy-pages`; the
   deploy job carries `if: github.event_name == 'push' && github.ref == 'refs/heads/master'`, so it never runs in a pull
-  request and never from a manual run on another branch.
+  request and never from a manual run on another branch. It sets the same `NODE_EXTRA_CA_CERTS`, so the Pages actions
+  trust the runner's proxy certificate.
 
 ## Pull requests
 

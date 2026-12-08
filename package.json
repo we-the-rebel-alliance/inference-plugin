@@ -1,6 +1,6 @@
 {
   "name": "@we-the-rebel-alliance/inference-plugin",
-  "version": "0.0.8",
+  "version": "0.0.9",
   "private": true,
   "description": "Typed extraction and bounded decisions with evidence for an agent, planned locally and sent through OpenRouter",
   "keywords": [
@@ -60,7 +60,7 @@
       "host": {
         "opencode": ">=2.4.1 <2.5.0",
         "tested": [
-          "2.4.1"
+          "2.4.5"
         ]
       }
     },
@@ -734,13 +734,13 @@
     "@babel/core": "7.29.7",
     "@babel/preset-typescript": "7.27.1",
     "@biomejs/biome": "2.6.9",
-    "@opencode/client": "2.4.1",
-    "@opencode/plugin": "2.4.1",
-    "@opencode/sdk": "2.4.1",
+    "@opencode/client": "2.4.5",
+    "@opencode/plugin": "2.4.5",
+    "@opencode/sdk": "2.4.5",
     "@opentui/core": "0.8.0",
     "@opentui/solid": "0.8.0",
     "@types/bun": "1.4.4",
-    "@we-the-rebel-alliance/plugin-contract": "github:we-the-rebel-alliance/plugin-contract#v0.4.1",
+    "@we-the-rebel-alliance/plugin-contract": "github:we-the-rebel-alliance/plugin-contract#v0.4.3",
     "babel-preset-solid": "1.9.16",
     "effect": "4.1.0",
     "esbuild": "0.28.2",

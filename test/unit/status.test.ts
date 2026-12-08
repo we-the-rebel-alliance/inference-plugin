@@ -31,8 +31,8 @@ function deps(overrides: Partial<HandlerDeps> = {}): HandlerDeps {
   const manifest = manifestOf()
   return {
     manifest,
-    version: "0.0.8",
-    hostVersion: "2.4.1",
+    version: "0.0.9",
+    hostVersion: "2.4.5",
     config: loadConfig({}),
     fixture: OPENROUTER_CAPABILITIES,
     profiles: [
@@ -70,8 +70,8 @@ describe("status", () => {
     expect(schema.safeParse(answer).success).toBe(true)
     expect(answer).toMatchObject({
       name: "inference",
-      version: "0.0.8",
-      host: { version: "2.4.1", range: ">=2.4.1 <2.5.0", tested: ["2.4.1"] },
+      version: "0.0.9",
+      host: { version: "2.4.5", range: ">=2.4.1 <2.5.0", tested: ["2.4.5"] },
       state: "needs_sign_in",
       accounts: [
         { alias: "work", state: "needs_sign_in" },
@@ -145,7 +145,7 @@ describe("status", () => {
       const first = events()
       expect(first.map((event) => event.type)).toEqual(["account.needs_sign_in.v1", "account.needs_sign_in.v1"])
       expect(first.map((event) => event.data["account"]?.value)).toEqual(["work", "personal"])
-      expect(first[0]?.source).toBe("plugin://inference/0.0.8/local")
+      expect(first[0]?.source).toBe("plugin://inference/0.0.9/local")
       for (const event of first) expect(validateEvent(event).ok).toBe(true)
 
       // The same list again changes nothing, so the log gains no line.

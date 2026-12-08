@@ -1,6 +1,6 @@
 // The conformance recording: the two synthetic accounts the kit replays, the status answer and account nudge the
 // plugin's own handlers produce, and the inputs the RPC door refuses without a confirmation. T0 and T1 are the kit's:
-// `npx plugin-kit check` runs them on the real 2.4.1 host and on an unsupported one.
+// `npx plugin-kit check` runs them on the real 2.4.5 host and on an unsupported one.
 import { describe, expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
 import type { MethodCall } from "@we-the-rebel-alliance/plugin-contract/register"
@@ -25,7 +25,7 @@ function deps(overrides: Partial<HandlerDeps> = {}): HandlerDeps {
   return {
     manifest,
     version,
-    hostVersion: "2.4.1",
+    hostVersion: "2.4.5",
     config: loadConfig({ accounts: { work: {}, personal: {} } }),
     fixture: OPENROUTER_CAPABILITIES,
     profiles: [
@@ -74,12 +74,12 @@ describe("the recorded account nudge", () => {
 })
 
 describe("two accounts on the real host", () => {
-  // Starting the embedded OpenCode 2.4.1 host inside the test takes longer than bun's five-second default on a busy
+  // Starting the embedded OpenCode 2.4.5 host inside the test takes longer than bun's five-second default on a busy
   // runner, and this is the only test in the file that starts it.
   test(
     "a missing account is ACCOUNT_REQUIRED, an unknown one is ACCOUNT_UNKNOWN, and a known one needs its sign-in",
     async () => {
-      const run = await createHost({ directory: ROOT, version: "2.4.1", pluginId: "inference", options: { access: "all", accounts: { work: {}, personal: {} } } })
+      const run = await createHost({ directory: ROOT, version: "2.4.5", pluginId: "inference", options: { access: "all", accounts: { work: {}, personal: {} } } })
       try {
         expect(run.failure).toBeUndefined()
         expect(run.refusal).toBeUndefined()

@@ -6,10 +6,10 @@ the built entry is committed, so the install needs no build step.
 ## Add the plugin
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.8
+opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.9
 ```
 
-The tag is the release you install. `v0.0.8` is the latest release. `master` builds nothing and is not an install
+The tag is the release you install. `v0.0.9` is the latest release. `master` builds nothing and is not an install
 target.
 
 ## Sign in
@@ -30,7 +30,7 @@ One alias per OpenRouter account or person, each signed in on its own:
 {
   "plugins": [
     {
-      "package": "github:we-the-rebel-alliance/inference-plugin#v0.0.8",
+      "package": "github:we-the-rebel-alliance/inference-plugin#v0.0.9",
       "options": {
         "accounts": {
           "work": {},
