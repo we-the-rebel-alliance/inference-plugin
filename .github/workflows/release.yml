@@ -5,6 +5,9 @@ name: Release
 # that tag installs, with no build. The reusable workflow checks that the tag is on the default branch and names the
 # package's version, then publishes the tarball, plugin-kit's conformance report and bare-filename SHA256SUMS. Only the
 # owner decides a release; an agent never pushes a tag on its own.
+#
+# `verify` is this repository's own proof of the published folder: it fetches the Release's files back and checks them
+# against the Release's own `SHA256SUMS`, exactly as a person would with `sha256sum -c SHA256SUMS`.
 
 on:
   push:
@@ -26,3 +29,22 @@ jobs:
     uses: we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml@9845d9676dc7424f09171cec82ebefa97e77b88a
     with:
       runner: boxd-public
+
+  verify:
+    name: verify
+    needs: release
+    runs-on: boxd-public
+    timeout-minutes: 10
+    steps:
+      - name: Download the Release's files and check them against SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          folder="$RUNNER_TEMP/download"
+          mkdir -p "$folder"
+          gh release download "$TAG" --repo "$REPO" --dir "$folder"
+          cd "$folder"
+          sha256sum -c SHA256SUMS

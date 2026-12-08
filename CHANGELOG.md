@@ -2,6 +2,27 @@
 
 The release line starts at `v0.0.0`. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+Docs freshening and a greenfield sweep of dead code, dead docs and bloat, on OpenCode 2.4.5 and `plugin-contract`
+v0.4.3. Nothing the plugin declares changes.
+
+- **The host range reads the same everywhere.** `docs/reference/contract.md` names `>=2.4.1 <2.5.0`, as the manifest
+  does, so no page drifts to another release; `installation.md` and the errors page say the range is supported and 2.4.5
+  is the tested release. A test holds every page that names the range to the manifest's.
+- **The release verifies its own sums.** `release.yml` gains a `verify` job that downloads the published files back and
+  checks them with `sha256sum -c SHA256SUMS`, as a person does; the reusable workflow already checks them before it
+  publishes. `docs/development/ci.md` and `release.md` say so.
+- **Dead code out.** Seven exports nothing named leave `src/`: `money.subtract`, `ids.IMPLEMENTED_MODULES`,
+  `registry.PLANNED`, `contracts.FieldType`, `contracts.StatusInput`, `journal.OperationState` and
+  `handlers.Signals`, and with them `check-network.mjs`'s unused one-file helper. `dist/index.js` is rebuilt without
+  the two it shipped.
+- **Dead docs and bloat out.** The site carries no remote script: the Mermaid loader, its `unpkg` URL, its custom fence
+  and its stylesheet rules are gone, because no page has a diagram. The `effect` and `@opencode/client` dev dependencies
+  leave `package.json`, as nothing imports either directly.
+- **Two guards, so a sweep stays swept.** A dead-export test names every `src/` export and proves each is named again,
+  and a dev-toolchain test proves every declared dev dependency is imported.
+
 ## 0.0.9 (2026-12-08)
 
 The move to OpenCode 2.4.5 and `plugin-contract v0.4.3`; nothing the plugin declares changed.

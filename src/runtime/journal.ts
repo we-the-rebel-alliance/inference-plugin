@@ -27,7 +27,6 @@ import { format, type Money } from "../domain/money.js"
 //   `dispatching` record becomes `submission_unknown` and keeps its reservation. An owner that may be alive is left alone.
 
 export const OPERATION_STATES = ["planned", "dispatching", "completed", "failed", "submission_unknown"] as const
-export type OperationState = (typeof OPERATION_STATES)[number]
 
 const Owner = z.strictObject({ pid: z.number().int().positive(), host: z.string().regex(/^[0-9a-f]{16}$/), instance: z.string().uuid() })
 export type Owner = z.infer<typeof Owner>

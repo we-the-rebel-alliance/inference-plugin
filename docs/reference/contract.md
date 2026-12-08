@@ -32,8 +32,8 @@ asks every repository to state the same five lines; this page is the full versio
   - [`@we-the-rebel-alliance/plugin-contract`](https://github.com/we-the-rebel-alliance/plugin-contract) v0.4.3,
     pinned in `package-lock.json` to commit `a1c2ddc6f4337d061285081cb70a884ce8891f90`. It is a development
     dependency; the modules the plugin uses are bundled into `dist/index.js`.
-  - OpenCode's `@opencode/plugin` 2.4.5 host API, pinned exactly in `devDependencies`; the plugin accepts hosts from
-    2.4.1 to below 2.5.0 and is tested on 2.4.5.
+  - OpenCode's `@opencode/plugin` 2.4.5 host API, pinned exactly in `devDependencies`; the plugin accepts hosts
+    `>=2.4.1 <2.5.0` and is tested on 2.4.5.
   - OpenRouter's alpha Extractions and Decisions APIs at `https://openrouter.ai/api/alpha/extractions` and
     `https://openrouter.ai/api/alpha/decisions`, at wire revisions
     `openrouter-alpha-extractions-2026-11-12.2` and `openrouter-alpha-decisions-2026-11-12.2`. The wire revision is

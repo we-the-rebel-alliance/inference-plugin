@@ -5,8 +5,8 @@ import * as z from "zod"
 // bounded, and descriptions say what Code Mode and scripts must preserve. `CONTRACT_JSON_SCHEMAS` exports each one as
 // plain JSON Schema for the tools RPC and the docs.
 //
-// PR 1 registers only status, capabilities and plan. The extract, decide and read inputs are defined here because
-// plan accepts them, and so that a later release registers the tools against a contract that is already reviewed.
+// The handlers register status, probe, capabilities, plan, extract and decide. The read input is defined here because
+// `plan` accepts it, and so that a later release registers its tool against a contract that is already reviewed.
 
 export const SCHEMA_VERSION = 1 as const
 
@@ -200,7 +200,6 @@ const nullThreshold = z
 
 /** The field kinds this version accepts. estimate and forecast stay out until they have their own result and evaluation. */
 export const FIELD_TYPES = ["text", "number", "date", "time", "datetime", "duration", "list"] as const
-export type FieldType = (typeof FIELD_TYPES)[number]
 
 export const ExtractField = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("text"), description, required, nullThreshold }),
@@ -431,9 +430,7 @@ export const DecideData = z
 
 export const DecideResult = InferenceResult(DecideData)
 
-// --- Registered tool inputs and outputs (PR 1) ---------------------------------------------------------------------
-
-export const StatusInput = z.strictObject({})
+// --- Registered tool inputs and outputs ------------------------------------------------------------------------------
 
 export const OPERATIONS = ["extract", "decide", "read"] as const
 export type Operation = (typeof OPERATIONS)[number]

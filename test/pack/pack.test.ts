@@ -1,7 +1,7 @@
 // The built package as users get it: `npm pack`, then `npm install --ignore-scripts --offline` of the tarball into an
 // empty project. The installed package then loads in the real embedded OpenCode 2.4.5 host, and its two entries import
 // with the host modules supplied. Run after `npm run bundle` (the full check does).
-import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test"
+import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs"
 import { dirname, join, relative } from "node:path"
 import { fileURLToPath } from "node:url"

@@ -1,7 +1,7 @@
 // The dependency tree the lockfile resolves and the advisory it must be past: cross-spawn, which @opencode/util pins to
 // 7.0.6 and which the dev toolchain also reaches through @modelcontextprotocol/client and foreground-child.
 import { describe, expect, test } from "bun:test"
-import { readFileSync } from "node:fs"
+import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -82,5 +82,33 @@ describe("the lockfile", () => {
     // One override, for the advisory: no dependency range of ours is changed by it.
     expect(Object.keys(pkg.overrides ?? {})).toEqual(["cross-spawn"])
     expect(compareRelease(pkg.overrides?.["cross-spawn"] ?? "", PATCHED)).toBeGreaterThanOrEqual(0)
+  })
+})
+
+/** Every source the dev toolchain runs, as a path from the repository root: the build scripts, src/ and test/. */
+function sources(at: string): string[] {
+  return readdirSync(join(ROOT, at), { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory() ? sources(`${at}/${entry.name}`) : /\.(?:ts|tsx|mjs|json)$/.test(entry.name) ? [`${at}/${entry.name}`] : [],
+  )
+}
+
+/**
+ * A package used through its tool rather than an import: the linter is run from `package.json` scripts, and TypeScript
+ * reads its Bun types from `tsconfig.json`, so neither name appears in a source file.
+ */
+const THROUGH_A_TOOL = new Set(["@biomejs/biome", "@types/bun"])
+
+describe("the dev toolchain", () => {
+  test("names only a package the tree reaches, so no declared dependency is dead weight", () => {
+    // Every devDependency is named by an import in the build, a test or a script, or by one of the two packages a config
+    // file reaches through its tool. One that is not is a package the plugin no longer uses, and the sweep deletes it.
+    // A name counts only as a module specifier, so a word in prose that happens to match is no use. `package.json` is
+    // not read: it names the dependency it declares. The lockfile is excluded because it names every transitive
+    // package, not what this repository asks for.
+    const pkg = JSON.parse(read("package.json")) as { devDependencies: Record<string, string> }
+    const texts = ["scripts", "src", "test"].flatMap(sources).map(read).join("\n")
+    const imported = (name: string) => new RegExp(`["']${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:/[^"']*)?["']`).test(texts)
+    const unused = Object.keys(pkg.devDependencies).filter((name) => !THROUGH_A_TOOL.has(name) && !imported(name))
+    expect(unused).toEqual([])
   })
 })

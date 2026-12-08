@@ -27533,7 +27533,6 @@ var DecideData = strictObject2({
   acceptanceProfile: strictObject2({ name: string4().max(64), mode: _enum2(["review", "automatic"]) })
 }).describe("data of a decide result: one answer per question, by its key.");
 var DecideResult = InferenceResult(DecideData);
-var StatusInput = strictObject2({});
 var OPERATIONS = ["extract", "decide", "read"];
 var CapabilitiesInput = strictObject2({
   operation: _enum2(OPERATIONS).optional().describe("Only routes for this operation."),
@@ -27946,7 +27945,6 @@ var OPERATION_INFO = [
 ];
 var IMPLEMENTED = /* @__PURE__ */ new Set(["extract", "decide"]);
 var implemented = (operation) => IMPLEMENTED.has(operation);
-var PLANNED = OPERATION_INFO.filter((operation) => !implemented(operation.name));
 
 // src/provider/capabilities.ts
 var MiB = 1024 * 1024;
