@@ -2,6 +2,8 @@
 
 The release line starts at `v0.0.0`. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+- Unreleased: `plugin-contract` v0.5.0, commit `998140ecede77730e394dbde4dbdbc5fdb253557`, over `git+https://`, passing `{ telemetry: { version: pkg.version } }` to `register(...)` and stripping trace headers in `src/provider/http.ts`.
+
 ## 0.0.9 (2026-12-08)
 
 The move to OpenCode 2.4.5 and `plugin-contract v0.4.3`; nothing the plugin declares changed.

@@ -47,7 +47,7 @@ function deps(overrides: Partial<HandlerDeps> = {}): HandlerDeps {
 }
 
 const call = (unguardedAgents: () => Promise<{ ok: true; agents: readonly string[] } | { ok: false; error: string }> = async () => ({ ok: true, agents: [] })): MethodCall =>
-  ({ account: "work", sessionID: "ses_1", agent: "build", messageID: "msg_1", id: "call_1", signal: new AbortController().signal, progress: async () => undefined, door: "rpc", unguardedAgents }) as unknown as MethodCall
+  ({ account: "work", sessionID: "ses_1", agent: "build", messageID: "msg_1", id: "call_1", signal: new AbortController().signal, progress: async () => undefined, door: "rpc", traceparent: "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01", unguardedAgents }) as unknown as MethodCall
 
 /** Run `body` with the plugin's default event log under a fresh data root, and hand it the events written there. */
 async function withDataHome(name: string, body: (events: () => readonly TelemetryEvent[]) => Promise<void>): Promise<void> {
@@ -143,9 +143,9 @@ describe("status", () => {
 
       await status.run({}, call())
       const first = events()
-      expect(first.map((event) => event.type)).toEqual(["account.needs_sign_in.v1", "account.needs_sign_in.v1"])
-      expect(first.map((event) => event.data["account"]?.value)).toEqual(["work", "personal"])
-      expect(first[0]?.source).toBe("plugin://inference/0.0.9/local")
+      expect(first.map((event) => event.type)).toEqual(["account.needs_sign_in@1", "account.needs_sign_in@1"])
+      expect(first.map((event) => event.data["account"])).toEqual(["work", "personal"])
+      expect(first[0]?.source).toBe("plugin://inference/0.0.9")
       for (const event of first) expect(validateEvent(event).ok).toBe(true)
 
       // The same list again changes nothing, so the log gains no line.
@@ -157,15 +157,15 @@ describe("status", () => {
       await status.run({}, call())
       await status.run({}, call())
       expect(events().map((event) => event.type)).toEqual([
-        "account.needs_sign_in.v1",
-        "account.needs_sign_in.v1",
-        "account.signed_in.v1",
-        "account.signed_in.v1",
+        "account.needs_sign_in@1",
+        "account.needs_sign_in@1",
+        "account.signed_in@1",
+        "account.signed_in@1",
       ])
 
       connected = false
       await status.run({}, call())
-      expect(events().map((event) => event.type).slice(4)).toEqual(["account.signed_out.v1", "account.signed_out.v1"])
+      expect(events().map((event) => event.type).slice(4)).toEqual(["account.signed_out@1", "account.signed_out@1"])
 
       // A plugin with no accounts has no state to report, so it writes nothing.
       await createHandlers(deps({ profiles: [] })).status!.run({}, call())

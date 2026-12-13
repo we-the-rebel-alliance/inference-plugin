@@ -34,7 +34,7 @@ evidence and the price in front of them. Several OpenRouter accounts can be sign
   `we-the-rebel-alliance-inference-plugin-X.Y.Z.tgz` for `@we-the-rebel-alliance/inference-plugin`, with capability
   manifest version 1 and result `schemaVersion` 1; `conformance.json`, the plugin-contract v0 conformance report; and
   `SHA256SUMS`, the checksums of both files.
-- **Consumes:** plugin-contract v0.4.3 at commit `a1c2ddc6f4337d061285081cb70a884ce8891f90`, pinned in
+- **Consumes:** plugin-contract v0.5.0 at commit `998140ecede77730e394dbde4dbdbc5fdb253557`, pinned in
   `package-lock.json`; the OpenCode 2.4.5 plugin API, tested at 2.4.5 within `>=2.4.1 <2.5.0`; and OpenRouter's
   alpha Extractions and Decisions APIs at wire revisions `openrouter-alpha-extractions-2026-11-12.2` and
   `openrouter-alpha-decisions-2026-11-12.2`.

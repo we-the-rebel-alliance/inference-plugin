@@ -65,7 +65,7 @@ describe("the recorded account nudge", () => {
   test("probe emits account/needs_sign_in, then refuses with NEEDS_SIGN_IN", async () => {
     const emitted: unknown[] = []
     const bus = { name: "inference", emit: async (event: string, data: unknown) => (emitted.push({ event, data }), { ok: true }) } as never
-    const call = { account: "work", bus, unguardedAgents: async () => ({ ok: true, agents: [] }) } as unknown as MethodCall
+    const call = { account: "work", bus, traceparent: "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01", unguardedAgents: async () => ({ ok: true, agents: [] }) } as unknown as MethodCall
     const probe = createHandlers(deps()).probe!
     await expect(probe.run({}, call)).rejects.toThrow(/^NEEDS_SIGN_IN:/)
     expect(emitted).toEqual([{ event: "account", data: { account: "work", state: "needs_sign_in" } }])

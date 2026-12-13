@@ -56,8 +56,8 @@ fixture carries no credential and no person's data.
 
 ## The contract pin
 
-`package.json` pins the contract to `github:we-the-rebel-alliance/plugin-contract#v0.4.3`, and `package-lock.json`
-resolves it to commit `a1c2ddc6f4337d061285081cb70a884ce8891f90`. Move the pin to the contract's next release tag;
+`package.json` pins the contract to `github:we-the-rebel-alliance/plugin-contract#v0.5.0`, and `package-lock.json`
+resolves it to commit `998140ecede77730e394dbde4dbdbc5fdb253557`. Move the pin to the contract's next release tag;
 never follow a branch, and never copy a contract module into this repository. The lock records the contract's repository
 over `git+https://`, which is public and needs no key on a runner or on a laptop.
 

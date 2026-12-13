@@ -80,7 +80,7 @@ export default Plugin.define({
       operation,
     })
 
-    const registration = await register(context, manifest, handlers)
+    const registration = await register(context, manifest, handlers, { telemetry: { version: pkg.version } })
 
     // The command posts the same answer the status method returns: one status answer, one place it is built. The rules
     // are the access module's pure function of the manifest and the options, because the registration no longer exposes
