@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
 import type { Plugin } from "@opencode/plugin"
 import { accountName } from "@we-the-rebel-alliance/plugin-contract/accounts"
+import { stripTraceHeaders } from "@we-the-rebel-alliance/plugin-contract/telemetry"
 import { PLUGIN_NAME } from "../domain/ids.js"
 
 // The transport boundary: the ONLY module allowed to call `fetch` or resolve an OpenRouter key. Everything that
@@ -155,9 +156,13 @@ export function createTransport(integration: Integration, origin: string = OPENR
     const started = Date.now()
     let response: Response
     try {
+      const headers: Record<string, string> = {}
+      stripTraceHeaders({ authorization: `Bearer ${secret}`, "content-type": "application/json", accept: "application/json" }).forEach((value, key) => {
+        headers[key] = value
+      })
       response = await fetch(url, {
         method: "POST",
-        headers: { authorization: `Bearer ${secret}`, "content-type": "application/json", accept: "application/json" },
+        headers,
         body: Uint8Array.from(request.body),
         // Never follow: a followed redirect could carry the key to another origin, and a POST must not be replayed.
         redirect: "manual",

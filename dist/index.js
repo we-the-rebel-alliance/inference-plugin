@@ -1008,14 +1008,14 @@ var require_foldFlowLines = __commonJS({
     var FOLD_FLOW = "flow";
     var FOLD_BLOCK = "block";
     var FOLD_QUOTED = "quoted";
-    function foldFlowLines(text5, indent, mode = "flow", { indentAtStart, lineWidth = 80, minContentWidth = 20, onFold, onOverflow } = {}) {
+    function foldFlowLines(text4, indent, mode = "flow", { indentAtStart, lineWidth = 80, minContentWidth = 20, onFold, onOverflow } = {}) {
       if (!lineWidth || lineWidth < 0)
-        return text5;
+        return text4;
       if (lineWidth < minContentWidth)
         minContentWidth = 0;
       const endStep = Math.max(1 + minContentWidth, 1 + lineWidth - indent.length);
-      if (text5.length <= endStep)
-        return text5;
+      if (text4.length <= endStep)
+        return text4;
       const folds = [];
       const escapedFolds = {};
       let end = lineWidth - indent.length;
@@ -1032,14 +1032,14 @@ var require_foldFlowLines = __commonJS({
       let escStart = -1;
       let escEnd = -1;
       if (mode === FOLD_BLOCK) {
-        i = consumeMoreIndentedLines(text5, i, indent.length);
+        i = consumeMoreIndentedLines(text4, i, indent.length);
         if (i !== -1)
           end = i + endStep;
       }
-      for (let ch; ch = text5[i += 1]; ) {
+      for (let ch; ch = text4[i += 1]; ) {
         if (mode === FOLD_QUOTED && ch === "\\") {
           escStart = i;
-          switch (text5[i + 1]) {
+          switch (text4[i + 1]) {
             case "x":
               i += 3;
               break;
@@ -1056,12 +1056,12 @@ var require_foldFlowLines = __commonJS({
         }
         if (ch === "\n") {
           if (mode === FOLD_BLOCK)
-            i = consumeMoreIndentedLines(text5, i, indent.length);
+            i = consumeMoreIndentedLines(text4, i, indent.length);
           end = i + indent.length + endStep;
           split = void 0;
         } else {
           if (ch === " " && prev && prev !== " " && prev !== "\n" && prev !== "	") {
-            const next = text5[i + 1];
+            const next = text4[i + 1];
             if (next && next !== " " && next !== "\n" && next !== "	")
               split = i;
           }
@@ -1073,12 +1073,12 @@ var require_foldFlowLines = __commonJS({
             } else if (mode === FOLD_QUOTED) {
               while (prev === " " || prev === "	") {
                 prev = ch;
-                ch = text5[i += 1];
+                ch = text4[i += 1];
                 overflow = true;
               }
               const j = i > escEnd + 1 ? i - 2 : escStart - 1;
               if (escapedFolds[j])
-                return text5;
+                return text4;
               folds.push(j);
               escapedFolds[j] = true;
               end = j + endStep;
@@ -1093,39 +1093,39 @@ var require_foldFlowLines = __commonJS({
       if (overflow && onOverflow)
         onOverflow();
       if (folds.length === 0)
-        return text5;
+        return text4;
       if (onFold)
         onFold();
-      let res = text5.slice(0, folds[0]);
+      let res = text4.slice(0, folds[0]);
       for (let i2 = 0; i2 < folds.length; ++i2) {
         const fold = folds[i2];
-        const end2 = folds[i2 + 1] || text5.length;
+        const end2 = folds[i2 + 1] || text4.length;
         if (fold === 0)
           res = `
-${indent}${text5.slice(0, end2)}`;
+${indent}${text4.slice(0, end2)}`;
         else {
           if (mode === FOLD_QUOTED && escapedFolds[fold])
-            res += `${text5[fold]}\\`;
+            res += `${text4[fold]}\\`;
           res += `
-${indent}${text5.slice(fold + 1, end2)}`;
+${indent}${text4.slice(fold + 1, end2)}`;
         }
       }
       return res;
     }
-    function consumeMoreIndentedLines(text5, i, indent) {
+    function consumeMoreIndentedLines(text4, i, indent) {
       let end = i;
       let start = i + 1;
-      let ch = text5[start];
+      let ch = text4[start];
       while (ch === " " || ch === "	") {
         if (i < start + indent) {
-          ch = text5[++i];
+          ch = text4[++i];
         } else {
           do {
-            ch = text5[++i];
+            ch = text4[++i];
           } while (ch && ch !== "\n");
           end = i;
           start = i + 1;
-          ch = text5[start];
+          ch = text4[start];
         }
       }
       return end;
@@ -5581,8 +5581,8 @@ var require_cst_visit = __commonJS({
     visit.REMOVE = REMOVE;
     visit.itemAtPath = (cst, path) => {
       let item2 = cst;
-      for (const [field2, index] of path) {
-        const tok = item2?.[field2];
+      for (const [field, index] of path) {
+        const tok = item2?.[field];
         if (tok && "items" in tok) {
           item2 = tok.items[index];
         } else
@@ -5592,8 +5592,8 @@ var require_cst_visit = __commonJS({
     };
     visit.parentCollection = (cst, path) => {
       const parent = visit.itemAtPath(cst, path.slice(0, -1));
-      const field2 = path[path.length - 1][0];
-      const coll = parent?.[field2];
+      const field = path[path.length - 1][0];
+      const coll = parent?.[field];
       if (coll && "items" in coll)
         return coll;
       throw new Error("Parent collection not found");
@@ -5602,11 +5602,11 @@ var require_cst_visit = __commonJS({
       let ctrl = visitor(item2, path);
       if (typeof ctrl === "symbol")
         return ctrl;
-      for (const field2 of ["key", "value"]) {
-        const token = item2[field2];
+      for (const field of ["key", "value"]) {
+        const token = item2[field];
         if (token && "items" in token) {
           for (let i = 0; i < token.items.length; ++i) {
-            const ci = _visit(Object.freeze(path.concat([[field2, i]])), token.items[i], visitor);
+            const ci = _visit(Object.freeze(path.concat([[field, i]])), token.items[i], visitor);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -5616,7 +5616,7 @@ var require_cst_visit = __commonJS({
               i -= 1;
             }
           }
-          if (typeof ctrl === "function" && field2 === "key")
+          if (typeof ctrl === "function" && field === "key")
             ctrl = ctrl(item2, path);
         }
       }
@@ -7375,14 +7375,63 @@ var require_dist = __commonJS({
 import { readFileSync as readFileSync4 } from "node:fs";
 import { Plugin } from "@opencode/plugin";
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-Z2HZIRBK.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-JENR6R2W.js
+import { randomBytes } from "node:crypto";
+var SUBJECT_KINDS = ["tenant", "acct", "org", "host", "agent", "session", "turn", "call", "routine", "device"];
+var PSEUDONYM_KINDS = ["tenant", "acct", "org", "host", "agent", "session", "turn", "call", "routine", "device", "ip", "ref"];
+var TRACEPARENT = /^([0-9a-f]{2})-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})$/;
+var ZERO_TRACE = /^0{32}$/;
+var ZERO_SPAN = /^0{16}$/;
+var TRACESTATE_TEXT = /^[\x21-\x7e](?:[\x20-\x7e]{0,510}[\x21-\x7e])?$/;
+function nonZeroHex(bytes) {
+  for (; ; ) {
+    const hex3 = randomBytes(bytes).toString("hex");
+    if (!/^0+$/.test(hex3)) return hex3;
+  }
+}
+function isTraceparent(value) {
+  if (typeof value !== "string") return false;
+  const match = TRACEPARENT.exec(value);
+  if (match === null) return false;
+  const [, version3, traceId, spanId] = match;
+  return version3 !== "ff" && !ZERO_TRACE.test(traceId) && !ZERO_SPAN.test(spanId);
+}
+function isTracestate(value) {
+  return typeof value === "string" && TRACESTATE_TEXT.test(value);
+}
+function parseTraceparent(value) {
+  if (!isTraceparent(value)) throw new TypeError(`telemetry: "${value}" is not a W3C traceparent`);
+  const [, , traceId = "", spanId = "", flags = "00"] = TRACEPARENT.exec(value) ?? [];
+  return { traceparent: value, traceId, spanId, flags: Number.parseInt(flags, 16) };
+}
+function formatTraceparent(traceId, spanId, flags) {
+  const flag = (flags & 255).toString(16).padStart(2, "0");
+  const value = `00-${traceId}-${spanId}-${flag}`;
+  if (!isTraceparent(value)) throw new TypeError("telemetry: traceId, spanId or flags are not valid");
+  return value;
+}
+function startTraceparent() {
+  return `00-${nonZeroHex(16)}-${nonZeroHex(8)}-01`;
+}
+function continueTraceparent(parent) {
+  const parsed2 = parseTraceparent(parent);
+  return formatTraceparent(parsed2.traceId, nonZeroHex(8), parsed2.flags);
+}
+var STRIPPED_EXTERNAL_HEADERS = ["traceparent", "tracestate", "baggage", "x-request-id"];
+function stripTraceHeaders(headers) {
+  const result = new Headers(headers);
+  for (const name of STRIPPED_EXTERNAL_HEADERS) result.delete(name);
+  return result;
+}
+
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-XHLKZLCA.js
 var __defProp2 = Object.defineProperty;
 var __export2 = (target, all) => {
   for (var name in all)
     __defProp2(target, name, { get: all[name], enumerable: true });
 };
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-WCYLXFXK.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-QRRIK3CO.js
 var schemas_exports2 = {};
 __export2(schemas_exports2, {
   ZodAny: () => ZodAny,
@@ -10423,14 +10472,14 @@ var $ZodObject = /* @__PURE__ */ $constructor("$ZodObject", (inst, def) => {
     const shape = zod.def.shape;
     const propValues = {};
     for (const key in shape) {
-      const field2 = shape[key]._zod;
-      if (field2.values) {
+      const field = shape[key]._zod;
+      if (field.values) {
         if (!Object.prototype.hasOwnProperty.call(propValues, key)) {
           assignProp(propValues, key, /* @__PURE__ */ new Set());
         }
-        for (const v of field2.values)
+        for (const v of field.values)
           propValues[key].add(v);
-        if (field2.optin !== void 0)
+        if (field.optin !== void 0)
           propValues[key].add(void 0);
       }
     }
@@ -14061,8 +14110,8 @@ var objectProcessor = (schema, ctx, _json, params) => {
   }
   const requiredKeys = [];
   for (const key of Object.keys(shape)) {
-    const field2 = def.shape[key];
-    if (ctx.io === "input" ? inputOptin(field2) === void 0 : field2._zod.optout === void 0) {
+    const field = def.shape[key];
+    if (ctx.io === "input" ? inputOptin(field) === void 0 : field._zod.optout === void 0) {
       requiredKeys.push(key);
     }
   }
@@ -16761,7 +16810,7 @@ function fromJSONSchema(schema, params) {
   return convertSchema(normalized, ctx);
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-4RNXXYWX.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-LWGPV2QF.js
 function pathText(path) {
   if (path.length === 0) return "the value";
   return path.map((part, index) => typeof part === "number" ? `[${part}]` : index === 0 ? String(part) : `.${String(part)}`).join("");
@@ -16791,7 +16840,7 @@ function validator(name, schema) {
   };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-PLIGXT35.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-QGBHBWMH.js
 var PRIVATE_KEY_BLOCK = /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?(?:-----END (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----|$)/g;
 var SHAPED = Object.freeze([
   // At a word start, with a key-like tail: 20 or more key characters, letters and digits.
@@ -16865,8 +16914,8 @@ function credentialValue(value, quoted, key, query) {
   if (v.length < (loose ? 8 : 6)) return false;
   return /\d/.test(v) || /[^A-Za-z0-9]/.test(v) || /.[A-Z]/.test(v);
 }
-function secretFindings(text5) {
-  const value = String(text5 ?? "");
+function secretFindings(text4) {
+  const value = String(text4 ?? "");
   const findings = [];
   const add2 = (kind, index, assignment) => {
     findings.push(assignment === void 0 ? { kind, index } : { kind, index, assignment });
@@ -16904,331 +16953,1053 @@ function secretFindings(text5) {
   }
   return findings;
 }
-function secretKinds(text5) {
-  return [...new Set(secretFindings(text5).map((finding) => finding.kind))];
+function secretKinds(text4) {
+  return [...new Set(secretFindings(text4).map((finding) => finding.kind))];
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-RYXFJ53Z.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-YSP4ZL22.js
+import { createHash } from "node:crypto";
+import { isIPv4, isIPv6 } from "node:net";
 import { randomUUID } from "node:crypto";
+import { randomUUID as randomUUID2 } from "node:crypto";
 import { closeSync, existsSync, fchmodSync, fstatSync, fsyncSync, ftruncateSync, mkdirSync, openSync, readFileSync, readSync, writeSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+function canonicalJson(value) {
+  return write(value, /* @__PURE__ */ new Set());
+}
+function write(value, seen) {
+  if (value === null) return "null";
+  switch (typeof value) {
+    case "string":
+      return JSON.stringify(value);
+    case "boolean":
+      return value ? "true" : "false";
+    case "number":
+      if (!Number.isFinite(value)) throw new TypeError(`telemetry: canonical JSON refuses non-finite number ${String(value)}`);
+      return Object.is(value, -0) ? "0" : JSON.stringify(value);
+    case "object":
+      break;
+    default:
+      throw new TypeError(`telemetry: canonical JSON refuses ${typeof value}`);
+  }
+  if (Array.isArray(value)) {
+    if (seen.has(value)) throw new TypeError("telemetry: canonical JSON refuses cycles");
+    seen.add(value);
+    const items = [];
+    for (let index = 0; index < value.length; index += 1) {
+      if (!(index in value)) throw new TypeError("telemetry: canonical JSON refuses sparse arrays");
+      items.push(write(value[index], seen));
+    }
+    seen.delete(value);
+    return `[${items.join(",")}]`;
+  }
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw new TypeError("telemetry: canonical JSON refuses class instances");
+  }
+  if (seen.has(value)) throw new TypeError("telemetry: canonical JSON refuses cycles");
+  seen.add(value);
+  const record22 = value;
+  const keys = Object.keys(record22).sort();
+  const entries2 = keys.map((key) => `${JSON.stringify(key)}:${write(record22[key], seen)}`);
+  seen.delete(value);
+  return `{${entries2.join(",")}}`;
+}
+var TIME = /^(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?(?:[Zz]|([+-])(\d{2}):(\d{2}))$/;
+var NANOS_PER_SECOND = 1000000000n;
+var SECONDS_PER_DAY = 86400n;
+var NANOS_PER_DAY = SECONDS_PER_DAY * NANOS_PER_SECOND;
+var INT64_MIN = -9223372036854775808n;
+var INT64_MAX = 9223372036854775807n;
+function daysFromCivil(year, month, day) {
+  const shifted = year - (month <= 2 ? 1 : 0);
+  const era = Math.floor(shifted / 400);
+  const yearOfEra = shifted - era * 400;
+  const dayOfYear = Math.floor((153 * (month + (month > 2 ? -3 : 9)) + 2) / 5) + day - 1;
+  const dayOfEra = yearOfEra * 365 + Math.floor(yearOfEra / 4) - Math.floor(yearOfEra / 100) + dayOfYear;
+  return era * 146097 + dayOfEra - 719468;
+}
+function isLeapYear(year) {
+  return year % 4 === 0 && year % 100 !== 0 || year % 400 === 0;
+}
+function daysInMonth(year, month) {
+  const lengths = [31, isLeapYear(year) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  return lengths[month - 1] ?? 0;
+}
+function isEventTime(time5) {
+  if (typeof time5 !== "string") return false;
+  try {
+    parseTimeToUnixNano(time5);
+    return true;
+  } catch {
+    return false;
+  }
+}
+function parseTimeToUnixNano(time5) {
+  if (typeof time5 !== "string") throw new TypeError("telemetry: time is not text");
+  const match = TIME.exec(time5);
+  if (match === null) throw new TypeError(`telemetry: "${time5}" is not an RFC 3339 instant`);
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = Number(match[6]);
+  const fraction = match[7] ?? "";
+  const sign2 = match[8];
+  const offsetHour = Number(match[9] ?? "0");
+  const offsetMinute = Number(match[10] ?? "0");
+  if (month < 1 || month > 12) throw new TypeError(`telemetry: "${time5}" names a month outside 1..12`);
+  if (day < 1 || day > daysInMonth(year, month)) throw new TypeError(`telemetry: "${time5}" names a non-existent calendar day`);
+  if (hour > 23 || minute > 59 || second > 59) throw new TypeError(`telemetry: "${time5}" names a non-existent time of day`);
+  if (offsetHour > 23 || offsetMinute > 59) throw new TypeError(`telemetry: "${time5}" names an invalid offset`);
+  const offsetSeconds = sign2 === void 0 ? 0 : (sign2 === "-" ? -1 : 1) * (offsetHour * 3600 + offsetMinute * 60);
+  const seconds = BigInt(daysFromCivil(year, month, day)) * SECONDS_PER_DAY + BigInt(hour * 3600 + minute * 60 + second - offsetSeconds);
+  const nanos = BigInt(fraction.padEnd(9, "0") || "0");
+  const total = seconds * NANOS_PER_SECOND + nanos;
+  if (total < INT64_MIN || total > INT64_MAX) throw new TypeError(`telemetry: "${time5}" exceeds the signed 64-bit nanosecond range`);
+  return total;
+}
+var GENESIS_PREV_HASH = "0".repeat(64);
+var AT_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/;
+var ACTION_PATTERN = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
+var REQUEST_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
+var HEX64_PATTERN = /^[0-9a-f]{64}$/;
+var principalSchema = strictObject({
+  kind: _enum(["person", "agent", "service", "operator"]),
+  id: string2().min(1)
+});
+var auditRecordZod = strictObject({
+  chain: string2().min(1),
+  seq: number2().int().min(1),
+  at: string2().regex(AT_PATTERN, { error: "must be an RFC 3339 UTC timestamp" }).refine(isEventTime, { error: "must be a valid instant" }),
+  actor: principalSchema,
+  on_behalf_of: principalSchema.nullable().optional(),
+  action: string2().regex(ACTION_PATTERN, { error: "must be a dotted lowercase action such as plugin.demo.send" }),
+  resource: strictObject({ type: string2().min(1), id: string2().min(1) }),
+  outcome: _enum(["allowed", "denied", "failed"]),
+  reason: string2().nullable().optional(),
+  request_id: string2().regex(REQUEST_ID_PATTERN, { error: "must be 8 to 64 request-id characters" }).nullable().optional(),
+  prev_hash: string2().regex(HEX64_PATTERN, { error: "must be 64 lower-case hex digits" }),
+  hash: string2().regex(HEX64_PATTERN, { error: "must be 64 lower-case hex digits" })
+});
+var AUDIT_RECORD_SCHEMA = validator("telemetry.audit-record", auditRecordZod);
+function auditHashInput(record22) {
+  const withoutHash = {};
+  for (const [key, value] of Object.entries(record22)) {
+    if (key === "hash" || value === void 0) continue;
+    withoutHash[key] = value;
+  }
+  return canonicalJson(withoutHash);
+}
+function computeAuditHash(record22) {
+  return createHash("sha256").update(auditHashInput(record22), "utf8").digest("hex");
+}
+function sealAuditRecord(record22) {
+  const hash2 = computeAuditHash(record22);
+  const sealed = { ...record22, hash: hash2 };
+  const result = validateAuditRecord(sealed);
+  if (!result.ok) throw new TypeError(`telemetry.audit: ${result.field}: ${result.message}`);
+  return sealed;
+}
+function validateAuditRecord(value) {
+  const checked = AUDIT_RECORD_SCHEMA.check(value);
+  if (!checked.ok) {
+    const first = checked.problems[0] ?? "the audit record does not match its schema";
+    const colon = first.indexOf(": ");
+    const field = colon > 0 ? first.slice(0, colon).split(".")[0].split("[")[0] : "(root)";
+    const message2 = colon > 0 ? first.slice(colon + 2) : first;
+    return { ok: false, field: field === "the value" ? "(root)" : field, message: message2 };
+  }
+  const record22 = checked.value;
+  if (record22.seq === 1 && record22.prev_hash !== GENESIS_PREV_HASH) {
+    return { ok: false, field: "prev_hash", message: "Sequence 1 must carry 64 zeros as prev_hash." };
+  }
+  const expected = computeAuditHash(record22);
+  if (record22.hash !== expected) {
+    return { ok: false, field: "hash", message: `hash mismatch: expected ${expected}, got ${record22.hash}.` };
+  }
+  return { ok: true };
+}
+var nonEmptyNullable = string2().min(1).nullable().optional();
+var costLineZod = strictObject({
+  payer: nonEmptyNullable,
+  org: nonEmptyNullable,
+  plan: nonEmptyNullable,
+  app: nonEmptyNullable,
+  service: string2().min(1),
+  meter: string2().min(1),
+  quantity: number2().finite(),
+  unit_price: number2().finite().nullable().optional(),
+  cost: number2().finite().min(0),
+  currency: string2().regex(/^[a-z]{3}$/, { error: "must be three lower-case letters such as usd" }),
+  provider: nonEmptyNullable,
+  sub_provider: nonEmptyNullable,
+  model: nonEmptyNullable,
+  price_version: string2().min(1),
+  request_id: nonEmptyNullable,
+  host: nonEmptyNullable,
+  agent: nonEmptyNullable,
+  session: nonEmptyNullable
+});
+var COST_LINE_SCHEMA = validator("telemetry.cost-line", costLineZod);
+function validateCostLine(value) {
+  const checked = COST_LINE_SCHEMA.check(value);
+  if (checked.ok) return { ok: true, line: checked.value };
+  const first = checked.problems[0] ?? "The cost line does not match the schema.";
+  const colon = first.indexOf(": ");
+  let field = colon > 0 ? first.slice(0, colon).split(".")[0].split("[")[0] : "(root)";
+  const message2 = colon > 0 ? first.slice(colon + 2) : first;
+  if (field === "the value") {
+    const reqMatch = /expected \S+, received undefined/.test(message2) ? void 0 : /Unrecognized key.*?"([^"]+)"/.exec(message2)?.[1];
+    field = reqMatch ?? "(root)";
+  }
+  return { ok: false, field, message: message2 };
+}
+var CONTRACT_RULES = Object.freeze({
+  version: 1,
+  scrub: Object.freeze({
+    denied_keys: Object.freeze([
+      "account",
+      "account_id",
+      "acct",
+      "person",
+      "user",
+      "user_id",
+      "end_user",
+      "payer",
+      "org",
+      "org_id",
+      "organisation_id",
+      "organization_id",
+      "tenant",
+      "tenant_id",
+      "workspace_id",
+      "key_id",
+      "host",
+      "host_id",
+      "email",
+      "name",
+      "ip",
+      "user_agent"
+    ]),
+    denied_suffix: "_id",
+    raw_id_patterns: Object.freeze(["^[a-z]{2,8}_[0-9A-Za-z]{16,}$"]),
+    alias_subjects: Object.freeze({
+      agent_id: "agent_p",
+      session_id: "session_p",
+      device_id: "device_p"
+    }),
+    correlation_keys: Object.freeze(["request_id", "trace_id", "span_id", "audit_id"]),
+    stripped_span_attributes: Object.freeze([
+      "gen_ai.prompt",
+      "gen_ai.completion",
+      "gen_ai.request.messages",
+      "gen_ai.response.text",
+      "gen_ai.input.messages",
+      "gen_ai.output.messages",
+      "gen_ai.system_instructions",
+      "gen_ai.tool.call.arguments",
+      "gen_ai.tool.call.result",
+      "url.full",
+      "url.query",
+      "http.url",
+      "http.target",
+      "client.address",
+      "net.peer.ip",
+      "network.peer.address",
+      "user_agent.original",
+      "http.user_agent"
+    ]),
+    stripped_span_prefixes: Object.freeze(["gen_ai.prompt.", "gen_ai.completion."]),
+    allowed_resource_attributes: Object.freeze([
+      "service.name",
+      "service.version",
+      "service.namespace",
+      "service.instance.id",
+      "deployment.environment.name",
+      "deployment.environment",
+      "telemetry.sdk.name",
+      "telemetry.sdk.version",
+      "telemetry.sdk.language"
+    ]),
+    redacted_placeholder: "[redacted]"
+  }),
+  reduced: Object.freeze({
+    max_body_bytes: 16384,
+    max_depth: 3,
+    max_members: 64,
+    max_array_items: 16,
+    key_pattern: "^[a-z][a-z0-9_]{0,47}$",
+    scalar_pattern: "^[a-z0-9][a-z0-9_.-]{0,47}$",
+    max_digit_part_length: 12,
+    max_part_length: 16,
+    redacted_placeholder: "[redacted]"
+  }),
+  collector_address: Object.freeze({
+    allowed_schemes: Object.freeze(["http", "https"]),
+    metadata_ips: Object.freeze(["169.254.169.254", "169.254.170.2", "100.100.100.200", "fd00:ec2::254"]),
+    link_local_cidrs: Object.freeze(["169.254.0.0/16", "fe80::/10"]),
+    private_cidrs: Object.freeze(["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "fc00::/7"]),
+    disallowed_cidrs: Object.freeze(["0.0.0.0/8", "224.0.0.0/4", "240.0.0.0/4", "::/128", "ff00::/8"]),
+    loopback_hosts: Object.freeze(["localhost", "127.0.0.1", "::1"])
+  })
+});
+var DENIED_KEYS = new Set(CONTRACT_RULES.scrub.denied_keys);
+var CORRELATION_KEYS = new Set(CONTRACT_RULES.scrub.correlation_keys);
+var ALIAS_SUBJECTS = CONTRACT_RULES.scrub.alias_subjects;
+var DEFAULT_RAW_ID_REGEXES = CONTRACT_RULES.scrub.raw_id_patterns.map((pattern) => new RegExp(pattern, "u"));
+var REDUCED_KEY_RE = new RegExp(CONTRACT_RULES.reduced.key_pattern, "u");
+var REDUCED_SCALAR_RE = new RegExp(CONTRACT_RULES.reduced.scalar_pattern, "u");
+function parseIpv4Int(ip) {
+  if (!isIPv4(ip)) return void 0;
+  const parts = ip.split(".").map(Number);
+  if (parts.length !== 4 || parts.some((n) => Number.isNaN(n) || n < 0 || n > 255)) return void 0;
+  return ((parts[0] ?? 0) << 24 | (parts[1] ?? 0) << 16 | (parts[2] ?? 0) << 8 | (parts[3] ?? 0)) >>> 0;
+}
+function parseIpv6Bytes(raw) {
+  const ip = raw.startsWith("[") && raw.endsWith("]") ? raw.slice(1, -1) : raw;
+  const zoneIdx = ip.indexOf("%");
+  const clean = zoneIdx >= 0 ? ip.slice(0, zoneIdx) : ip;
+  if (!isIPv6(clean)) return void 0;
+  const halves = clean.split("::");
+  if (halves.length > 2) return void 0;
+  const expandPart = (part) => {
+    if (part === "") return [];
+    const tokens = part.split(":");
+    const groups2 = [];
+    for (let i = 0; i < tokens.length; i += 1) {
+      const tok = tokens[i] ?? "";
+      if (tok.includes(".")) {
+        if (i !== tokens.length - 1) return void 0;
+        const v4 = parseIpv4Int(tok);
+        if (v4 === void 0) return void 0;
+        groups2.push(v4 >>> 16 & 65535, v4 & 65535);
+      } else {
+        const val = Number.parseInt(tok, 16);
+        if (Number.isNaN(val) || val < 0 || val > 65535) return void 0;
+        groups2.push(val);
+      }
+    }
+    return groups2;
+  };
+  const left = expandPart(halves[0] ?? "");
+  if (left === void 0) return void 0;
+  const right = halves.length === 2 ? expandPart(halves[1] ?? "") : [];
+  if (right === void 0) return void 0;
+  const missing2 = 8 - (left.length + right.length);
+  if (halves.length === 1 && missing2 !== 0 || halves.length === 2 && missing2 < 0) return void 0;
+  const groups = [...left, ...new Array(missing2).fill(0), ...right];
+  const bytes = new Uint8Array(16);
+  for (let i = 0; i < 8; i += 1) {
+    const g = groups[i] ?? 0;
+    bytes[i * 2] = g >>> 8 & 255;
+    bytes[i * 2 + 1] = g & 255;
+  }
+  return bytes;
+}
+function canonicalIpv6(bytes) {
+  const groups = [];
+  for (let i = 0; i < 16; i += 2) groups.push(((bytes[i] ?? 0) << 8 | (bytes[i + 1] ?? 0)).toString(16));
+  return groups.join(":");
+}
+var METADATA_V4 = new Set(CONTRACT_RULES.collector_address.metadata_ips.filter((ip) => isIPv4(ip)));
+var METADATA_V6_CANONICAL = new Set(
+  CONTRACT_RULES.collector_address.metadata_ips.filter((ip) => isIPv6(ip)).map((ip) => {
+    const bytes = parseIpv6Bytes(ip);
+    return bytes ? canonicalIpv6(bytes) : ip;
+  })
+);
 var TELEMETRY_FIELD_CLASSES = ["metadata", "personal", "content"];
-var TELEMETRY_EVENT_CLASSES = ["event", "audit"];
+var TELEMETRY_FIELD_TYPES = ["string", "number", "boolean", "object", "array"];
+var EVENT_STAGES = ["s1", "s2", "s3", "s4"];
+var CONTENT_LEVELS = ["none", "metadata", "content"];
+var EVENT_TYPE_PATTERN = /^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+@[1-9][0-9]*$/;
+var NAMESPACE_PATTERN = /^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*$/;
+var POINTER_PATTERN = /^(\/([^~/]|~[01])*)+$/;
+var ALIAS_NAME_PATTERN = /^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$/;
 function eventType(name, version3) {
-  return `${name}.v${version3}`;
+  const formatted = `${name}@${version3}`;
+  if (!isEventType(formatted)) throw new TypeError(`telemetry: "${formatted}" is not an event type of the form <name>@<version>`);
+  return formatted;
+}
+function isEventType(value) {
+  return typeof value === "string" && EVENT_TYPE_PATTERN.test(value);
+}
+function parseEventType(value) {
+  if (!isEventType(value)) throw new TypeError(`telemetry: "${value}" is not an event type of the form <name>@<version>`);
+  const at = value.lastIndexOf("@");
+  const version3 = Number(value.slice(at + 1));
+  if (!Number.isSafeInteger(version3) || version3 < 1) throw new TypeError(`telemetry: "${value}" has an invalid positive integer version`);
+  return { name: value.slice(0, at), version: version3 };
 }
 function catalogueEvents(catalogue) {
-  if ("events" in catalogue) return catalogue.events;
-  return catalogue;
-}
-function catalogueEvent(catalogue, type, version3) {
-  return catalogueEvents(catalogue).find((event) => event.type === type && event.version === version3);
-}
-function declared(event) {
-  return Object.freeze({ ...event, fields: Object.freeze({ ...event.fields }) });
-}
-var CALL_FIELDS = {
-  method: { class: "metadata" },
-  method_class: { class: "metadata" },
-  effect: { class: "metadata" },
-  account: { class: "metadata" },
-  consumer: { class: "metadata" },
-  allowed_by: { class: "metadata" },
-  outcome: { class: "metadata" },
-  duration_ms: { class: "metadata" }
-};
-var ACCOUNT_FIELDS = {
-  account: { class: "metadata" },
-  state: { class: "metadata" },
-  reason: { class: "metadata", optional: true }
-};
-var TELEMETRY_CATALOGUE = Object.freeze([
-  declared({
-    type: "plugin.read",
-    version: 1,
-    class: "audit",
-    note: "A read through a door returned, with the count of events and the provider's cost.",
-    fields: {
-      ...CALL_FIELDS,
-      count: { class: "metadata" },
-      cost_usd: { class: "metadata", optional: true }
+  if (Array.isArray(catalogue)) {
+    if (catalogue.length === 0) return [];
+    const first = catalogue[0];
+    if (typeof first === "object" && first !== null && "format" in first && "events" in first) {
+      return catalogue.flatMap((entry) => entry.events);
     }
-  }),
-  declared({
-    type: "plugin.plan",
-    version: 1,
-    class: "audit",
-    note: "A planning call returned a plan, without writing anything.",
-    fields: CALL_FIELDS
-  }),
-  declared({
-    type: "plugin.commit",
-    version: 1,
-    class: "audit",
-    note: "A commit ran the plan it was given.",
-    fields: CALL_FIELDS
-  }),
-  declared({
-    type: "plugin.refused",
-    version: 1,
-    class: "audit",
-    note: "A call was refused before it reached the provider; `outcome` is the contract's error-table code that explains why.",
-    fields: CALL_FIELDS
-  }),
-  declared({
-    type: "account.signed_in",
-    version: 1,
-    class: "audit",
-    note: "An account signed in and became ready.",
-    fields: ACCOUNT_FIELDS
-  }),
-  declared({
-    type: "account.signed_out",
-    version: 1,
-    class: "audit",
-    note: "An account signed out.",
-    fields: ACCOUNT_FIELDS
-  }),
-  declared({
-    type: "account.needs_sign_in",
-    version: 1,
-    class: "audit",
-    note: "An account needs a person to sign in again.",
-    fields: ACCOUNT_FIELDS
-  })
-]);
-var SUBJECT_KEYS = ["person", "agent", "session", "trace"];
-var TRACEPARENT = /^([0-9a-f]{2})-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})$/;
-var ZERO = /^0+$/;
-var TRACE_ID = /^[0-9a-f]{32}$/;
-function text(value, where) {
-  if (typeof value !== "string" || value.trim() === "") throw new TypeError(`${where} is not a non-empty string`);
-  if (/[\u0000-\u001f\u007f]/.test(value)) throw new TypeError(`${where} carries a control character`);
-  return value;
-}
-function isTraceparent(value) {
-  if (typeof value !== "string") return false;
-  const match = TRACEPARENT.exec(value);
-  if (match === null) return false;
-  const [, version3, traceId, spanId] = match;
-  return version3 !== "ff" && !ZERO.test(traceId) && !ZERO.test(spanId);
-}
-function traceIdOf(traceparent) {
-  return isTraceparent(traceparent) ? TRACEPARENT.exec(traceparent)?.[2] : void 0;
-}
-function subjectString(subject) {
-  if (subject === void 0) return void 0;
-  for (const key of Object.keys(subject)) {
-    if (!SUBJECT_KEYS.includes(key)) {
-      throw new TypeError(`subject.${key} is not person, agent, session or trace`);
-    }
+    return catalogue;
   }
-  const parts = [];
-  for (const key of SUBJECT_KEYS) {
-    const value = subject[key];
-    if (value === void 0) continue;
-    parts.push(`${key}=${encodeURIComponent(text(value, `subject.${key}`))}`);
-  }
-  return parts.length === 0 ? void 0 : parts.join(";");
+  return catalogue.events;
 }
-function parseSubject(subject) {
-  if (subject === void 0) return { ok: true, value: {} };
-  const value = {};
-  const problems = [];
-  for (const part of subject.split(";")) {
-    const at = part.indexOf("=");
-    if (at <= 0) {
-      problems.push(`subject: "${part}" is not key=value`);
-      continue;
-    }
-    const key = part.slice(0, at);
-    const raw = part.slice(at + 1);
-    if (!SUBJECT_KEYS.includes(key)) {
-      problems.push(`subject.${key}: is not person, agent, session or trace`);
-      continue;
-    }
-    if (Object.hasOwn(value, key)) {
-      problems.push(`subject.${key}: is named more than once`);
-      continue;
-    }
-    let decoded;
-    try {
-      decoded = decodeURIComponent(raw);
-    } catch {
-      problems.push(`subject.${key}: is not percent-encoded text`);
-      continue;
-    }
-    if (decoded === "" || /[\u0000-\u001f\u007f]/.test(decoded)) {
-      problems.push(`subject.${key}: is not a non-empty id`);
-      continue;
-    }
-    if (key !== "trace" && !new RegExp(`^${key}_[A-Za-z0-9_-]{8,128}$`).test(decoded)) {
-      problems.push(`subject.${key}: is not a pseudonym starting with ${key}_`);
-      continue;
-    }
-    value[key] = decoded;
-  }
-  if (problems.length > 0) return { ok: false, problems };
-  const trace = value["trace"];
-  if (trace !== void 0 && (!TRACE_ID.test(trace) || ZERO.test(trace))) {
-    return { ok: false, problems: ["subject.trace: is not a W3C trace id"] };
-  }
-  return { ok: true, value };
+function catalogueEvent(catalogue, typeOrName, version3) {
+  const targetType = typeOrName.includes("@") ? typeOrName : `${typeOrName}@${version3 ?? 1}`;
+  if (!isEventType(targetType)) return void 0;
+  const { name, version: targetVersion } = parseEventType(targetType);
+  const events2 = catalogueEvents(catalogue);
+  const direct = events2.find((entry) => entry.type === targetType);
+  if (direct !== void 0) return direct;
+  return events2.find((entry) => {
+    if (!entry.aliases?.includes(name)) return false;
+    return parseEventType(entry.type).version === targetVersion;
+  });
 }
-var EVENT_NAME = "[a-z][a-z0-9]*(?:[._-][a-z0-9]+)+";
-var EVENT_TYPE = new RegExp(`^${EVENT_NAME}\\.v[1-9][0-9]*$`);
-var SOURCE = /^plugin:\/\/[^/\s?#]+\/[^/\s?#]+\/[^/\s?#]+$/;
-var FIELD_NAME = /^[a-z][a-z0-9_]*$/;
-var TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
-var TRACEPARENT2 = /^[\da-f]{2}-[\da-f]{32}-[\da-f]{16}-[\da-f]{2}$/;
-var SUBJECT_PART = "(?:person|agent|session|trace)=[^;=\\s]+";
-var SUBJECT = new RegExp(`^${SUBJECT_PART}(?:;${SUBJECT_PART})*$`);
-var field = strictObject({
-  class: _enum([...TELEMETRY_FIELD_CLASSES]),
-  value: json()
+var fieldSchema = strictObject({
+  pointer: string2().regex(POINTER_PATTERN, { error: "must be a JSON Pointer starting with /" }),
+  type: _enum(TELEMETRY_FIELD_TYPES),
+  class: _enum(TELEMETRY_FIELD_CLASSES),
+  pseudonym: _enum(PSEUDONYM_KINDS).optional()
+}).superRefine((field, context) => {
+  if (field.class !== "personal" && field.pseudonym !== void 0) {
+    context.addIssue({ code: "custom", path: ["pseudonym"], message: "pseudonym may only be set on a personal field" });
+  }
 });
+var catalogueEventZod = strictObject({
+  type: string2().regex(EVENT_TYPE_PATTERN, { error: "must be <name>@<version>" }),
+  stage: _enum(EVENT_STAGES),
+  public: boolean2().optional(),
+  summary: string2().min(1).optional(),
+  aliases: array(string2().regex(ALIAS_NAME_PATTERN, { error: "must be a dotted lowercase event name" })).optional(),
+  fields: array(fieldSchema)
+});
+var brickCatalogueZod = strictObject({
+  format: literal(1),
+  namespace: string2().regex(NAMESPACE_PATTERN, { error: "must be a dotted lowercase namespace such as plugin.demo" }),
+  events: array(catalogueEventZod).min(1)
+});
+var BRICK_CATALOGUE_SCHEMA = validator("telemetry.catalogue", brickCatalogueZod);
+var BRAND_PARTS = [
+  ["jel", "ly"],
+  ["to", "qan"]
+];
+var VENDOR_WORDS = [
+  ...BRAND_PARTS.map((parts) => parts.join("")),
+  "metal",
+  "opencode",
+  "boxd",
+  "prosus",
+  "nova",
+  "bigquery",
+  "clickhouse",
+  "duckdb",
+  "sqlite",
+  "postgres",
+  "mysql",
+  "aws",
+  "gcp",
+  "azure",
+  "google",
+  "amazon",
+  "microsoft",
+  "openai",
+  "anthropic",
+  "minio",
+  "gcs",
+  "s3"
+];
+var VENDOR_PATTERN = new RegExp(`\\b(?:${VENDOR_WORDS.join("|")})\\b`, "iu");
+function freezeCatalogue(catalogue) {
+  return Object.freeze({
+    ...catalogue,
+    events: Object.freeze(catalogue.events.map((event) => Object.freeze({ ...event, fields: Object.freeze(event.fields.map((f) => Object.freeze({ ...f }))) })))
+  });
+}
+var CALL_FIELDS = [
+  { pointer: "/method", type: "string", class: "metadata" },
+  { pointer: "/method_class", type: "string", class: "metadata" },
+  { pointer: "/effect", type: "string", class: "metadata" },
+  { pointer: "/account", type: "string", class: "personal", pseudonym: "ref" },
+  { pointer: "/consumer", type: "string", class: "metadata" },
+  { pointer: "/allowed_by", type: "string", class: "metadata" },
+  { pointer: "/outcome", type: "string", class: "metadata" },
+  { pointer: "/duration_ms", type: "number", class: "metadata" }
+];
+var ACCOUNT_FIELDS = [
+  { pointer: "/account", type: "string", class: "personal", pseudonym: "ref" },
+  { pointer: "/state", type: "string", class: "metadata" },
+  { pointer: "/reason", type: "string", class: "metadata" }
+];
+var PLUGIN_CATALOGUE = freezeCatalogue({
+  format: 1,
+  namespace: "plugin",
+  events: [
+    {
+      type: "plugin.read@1",
+      stage: "s1",
+      summary: "One read through a plugin door returned, with the count of events and call metadata.",
+      fields: [...CALL_FIELDS, { pointer: "/count", type: "number", class: "metadata" }]
+    },
+    {
+      type: "plugin.plan@1",
+      stage: "s1",
+      summary: "One planning call through a plugin door returned a plan without writing anything.",
+      fields: CALL_FIELDS
+    },
+    {
+      type: "plugin.commit@1",
+      stage: "s1",
+      summary: "One act or commit through a plugin door completed.",
+      fields: CALL_FIELDS
+    },
+    {
+      type: "plugin.refused@1",
+      stage: "s1",
+      summary: "One plugin call was refused with a contract error code.",
+      fields: CALL_FIELDS
+    }
+  ]
+});
+var ACCOUNT_CATALOGUE = freezeCatalogue({
+  format: 1,
+  namespace: "account",
+  events: [
+    {
+      type: "account.signed_in@1",
+      stage: "s1",
+      summary: "One plugin account became ready.",
+      fields: ACCOUNT_FIELDS
+    },
+    {
+      type: "account.signed_out@1",
+      stage: "s1",
+      summary: "One plugin account signed out.",
+      fields: ACCOUNT_FIELDS
+    },
+    {
+      type: "account.needs_sign_in@1",
+      stage: "s1",
+      summary: "One plugin account needs a person to sign in again.",
+      fields: ACCOUNT_FIELDS
+    }
+  ]
+});
+var CORE_CATALOGUE = freezeCatalogue({
+  format: 1,
+  namespace: "core",
+  events: [
+    {
+      type: "agent.turn@1",
+      stage: "s2",
+      public: false,
+      aliases: ["turn.used"],
+      summary: "One agent turn: the provider and model, the token counts, the latency and the outcome.",
+      fields: [
+        { pointer: "/provider", type: "string", class: "metadata" },
+        { pointer: "/sub_provider", type: "string", class: "metadata" },
+        { pointer: "/model", type: "string", class: "metadata" },
+        { pointer: "/surface", type: "string", class: "metadata" },
+        { pointer: "/outcome", type: "string", class: "metadata" },
+        { pointer: "/error_code", type: "string", class: "metadata" },
+        { pointer: "/error_class", type: "string", class: "metadata" },
+        { pointer: "/duration_ms", type: "number", class: "metadata" },
+        { pointer: "/ttft_ms", type: "number", class: "metadata" },
+        { pointer: "/tokens", type: "object", class: "metadata" },
+        { pointer: "/tokens/input", type: "number", class: "metadata" },
+        { pointer: "/tokens/output", type: "number", class: "metadata" },
+        { pointer: "/tokens/reasoning", type: "number", class: "metadata" },
+        { pointer: "/tokens/cached", type: "number", class: "metadata" },
+        { pointer: "/prompt", type: "string", class: "content" },
+        { pointer: "/completion", type: "string", class: "content" }
+      ]
+    },
+    {
+      type: "audit.record@1",
+      stage: "s1",
+      public: false,
+      summary: "One hash-chained audit record committed with a mutation and stored write-once.",
+      fields: [
+        { pointer: "/chain", type: "string", class: "metadata" },
+        { pointer: "/seq", type: "number", class: "metadata" },
+        { pointer: "/at", type: "string", class: "metadata" },
+        { pointer: "/actor", type: "object", class: "metadata" },
+        { pointer: "/on_behalf_of", type: "object", class: "metadata" },
+        { pointer: "/action", type: "string", class: "metadata" },
+        { pointer: "/resource", type: "object", class: "metadata" },
+        { pointer: "/outcome", type: "string", class: "metadata" },
+        { pointer: "/reason", type: "string", class: "metadata" },
+        { pointer: "/request_id", type: "string", class: "metadata" },
+        { pointer: "/prev_hash", type: "string", class: "metadata" },
+        { pointer: "/hash", type: "string", class: "metadata" }
+      ]
+    },
+    {
+      type: "audit.recorded@1",
+      stage: "s1",
+      public: false,
+      summary: "One collector-derived audit shadow with pseudonymised actor and no resource identifier.",
+      fields: [
+        { pointer: "/chain", type: "string", class: "metadata" },
+        { pointer: "/seq", type: "number", class: "metadata" },
+        { pointer: "/at", type: "string", class: "metadata" },
+        { pointer: "/actor_kind", type: "string", class: "metadata" },
+        { pointer: "/actor_p", type: "string", class: "metadata" },
+        { pointer: "/on_behalf_of_kind", type: "string", class: "metadata" },
+        { pointer: "/on_behalf_of_p", type: "string", class: "metadata" },
+        { pointer: "/action", type: "string", class: "metadata" },
+        { pointer: "/resource_type", type: "string", class: "metadata" },
+        { pointer: "/outcome", type: "string", class: "metadata" },
+        { pointer: "/reason", type: "string", class: "metadata" },
+        { pointer: "/request_id", type: "string", class: "metadata" }
+      ]
+    },
+    {
+      type: "auth.pkce_failed@1",
+      stage: "s1",
+      public: true,
+      summary: "One failed PKCE sign-in attempt before a person receives a session.",
+      fields: [
+        { pointer: "/reason", type: "string", class: "metadata" },
+        { pointer: "/surface", type: "string", class: "metadata" }
+      ]
+    },
+    {
+      type: "client.boot_failed@1",
+      stage: "s1",
+      public: true,
+      summary: "One client boot failure before authentication or telemetry preferences load.",
+      fields: [
+        { pointer: "/stage", type: "string", class: "metadata" },
+        { pointer: "/error_class", type: "string", class: "metadata" },
+        { pointer: "/error_code", type: "string", class: "metadata" },
+        { pointer: "/surface", type: "string", class: "metadata" }
+      ]
+    },
+    {
+      type: "client.error@1",
+      stage: "s1",
+      public: true,
+      summary: "One client crash or unhandled error report.",
+      fields: [
+        { pointer: "/error_class", type: "string", class: "metadata" },
+        { pointer: "/error_code", type: "string", class: "metadata" },
+        { pointer: "/fatal", type: "boolean", class: "metadata" },
+        { pointer: "/surface", type: "string", class: "metadata" }
+      ]
+    },
+    {
+      type: "client.started@1",
+      stage: "s2",
+      public: true,
+      summary: "One client launch reporting app surface, release, platform and architecture.",
+      fields: [
+        { pointer: "/app", type: "string", class: "metadata" },
+        { pointer: "/surface", type: "string", class: "metadata" },
+        { pointer: "/release", type: "string", class: "metadata" },
+        { pointer: "/platform", type: "string", class: "metadata" },
+        { pointer: "/arch", type: "string", class: "metadata" }
+      ]
+    },
+    {
+      type: "client.vitals@1",
+      stage: "s3",
+      public: true,
+      summary: "One client performance measurement such as frame timing or web vital.",
+      fields: [
+        { pointer: "/metric", type: "string", class: "metadata" },
+        { pointer: "/value", type: "number", class: "metadata" },
+        { pointer: "/rating", type: "string", class: "metadata" }
+      ]
+    },
+    {
+      type: "cost.line@2",
+      stage: "s2",
+      public: false,
+      aliases: ["models.cost"],
+      summary: "One cost line: the quantity of one meter, priced once, in one currency, by one provider, under one version of the price list.",
+      fields: [
+        { pointer: "/payer", type: "string", class: "personal", pseudonym: "acct" },
+        { pointer: "/org", type: "string", class: "personal", pseudonym: "org" },
+        { pointer: "/plan", type: "string", class: "metadata" },
+        { pointer: "/app", type: "string", class: "metadata" },
+        { pointer: "/service", type: "string", class: "metadata" },
+        { pointer: "/meter", type: "string", class: "metadata" },
+        { pointer: "/quantity", type: "number", class: "metadata" },
+        { pointer: "/unit_price", type: "number", class: "metadata" },
+        { pointer: "/cost", type: "number", class: "metadata" },
+        { pointer: "/currency", type: "string", class: "metadata" },
+        { pointer: "/provider", type: "string", class: "metadata" },
+        { pointer: "/sub_provider", type: "string", class: "metadata" },
+        { pointer: "/model", type: "string", class: "metadata" },
+        { pointer: "/price_version", type: "string", class: "metadata" },
+        { pointer: "/request_id", type: "string", class: "metadata" },
+        { pointer: "/host", type: "string", class: "personal", pseudonym: "host" },
+        { pointer: "/agent", type: "string", class: "personal", pseudonym: "agent" },
+        { pointer: "/session", type: "string", class: "personal", pseudonym: "session" }
+      ]
+    },
+    {
+      type: "host.health@1",
+      stage: "s1",
+      public: false,
+      summary: "One periodic host health reading: resource buckets, awake engines, telemetry queue depth and failed flushes.",
+      fields: [
+        { pointer: "/calls_open", type: "number", class: "metadata" },
+        { pointer: "/cpu_pct_bucket", type: "number", class: "metadata" },
+        { pointer: "/disk_free_pct_bucket", type: "number", class: "metadata" },
+        { pointer: "/engines_awake", type: "number", class: "metadata" },
+        { pointer: "/engines_limit", type: "number", class: "metadata" },
+        { pointer: "/memory_state", type: "string", class: "metadata" },
+        { pointer: "/rss_mb_bucket", type: "number", class: "metadata" },
+        { pointer: "/sse_streams", type: "number", class: "metadata" },
+        { pointer: "/telemetry_failed_flushes", type: "number", class: "metadata" },
+        { pointer: "/telemetry_oldest_s", type: "number", class: "metadata" },
+        { pointer: "/telemetry_queue", type: "number", class: "metadata" },
+        { pointer: "/turns_without_trace", type: "number", class: "metadata" }
+      ]
+    },
+    {
+      type: "host.loop_measured@1",
+      stage: "s1",
+      public: false,
+      summary: "One host event-loop measurement window: the longest block duration and the count of slow blocks.",
+      fields: [
+        { pointer: "/blocks", type: "object", class: "metadata" },
+        { pointer: "/blocks/over_10", type: "number", class: "metadata" },
+        { pointer: "/max_ms", type: "number", class: "metadata" }
+      ]
+    },
+    {
+      type: "rpc.call@1",
+      stage: "s1",
+      public: false,
+      aliases: ["rpc.called"],
+      summary: "One remote procedure call: the method, the arguments and result, the duration, retries and the outcome.",
+      fields: [
+        { pointer: "/service", type: "string", class: "metadata" },
+        { pointer: "/kind", type: "string", class: "metadata" },
+        { pointer: "/tool", type: "string", class: "metadata" },
+        { pointer: "/method", type: "string", class: "metadata" },
+        { pointer: "/outcome", type: "string", class: "metadata" },
+        { pointer: "/error_code", type: "string", class: "metadata" },
+        { pointer: "/error_class", type: "string", class: "metadata" },
+        { pointer: "/duration_ms", type: "number", class: "metadata" },
+        { pointer: "/confirmed", type: "boolean", class: "metadata" },
+        { pointer: "/retry", type: "boolean", class: "metadata" },
+        { pointer: "/retries", type: "number", class: "metadata" },
+        { pointer: "/arguments", type: "array", class: "content" },
+        { pointer: "/result", type: "object", class: "content" }
+      ]
+    },
+    {
+      type: "session.started@1",
+      stage: "s2",
+      public: false,
+      summary: "A person started a session in a product surface.",
+      fields: [
+        { pointer: "/surface", type: "string", class: "metadata" },
+        { pointer: "/platform", type: "string", class: "metadata" },
+        { pointer: "/arch", type: "string", class: "metadata" },
+        { pointer: "/device_class", type: "string", class: "metadata" }
+      ]
+    },
+    {
+      type: "slo.check@1",
+      stage: "s1",
+      public: false,
+      summary: "One service-objective check: the objective, the measured value and whether it was met.",
+      fields: [
+        { pointer: "/slo", type: "string", class: "metadata" },
+        { pointer: "/objective", type: "number", class: "metadata" },
+        { pointer: "/value", type: "number", class: "metadata" },
+        { pointer: "/good", type: "boolean", class: "metadata" },
+        { pointer: "/service", type: "string", class: "metadata" },
+        { pointer: "/release", type: "string", class: "metadata" },
+        { pointer: "/check_p", type: "string", class: "metadata" }
+      ]
+    },
+    {
+      type: "slo.missed@1",
+      stage: "s1",
+      public: false,
+      summary: "One service-objective miss: the objective and the measured value that missed it.",
+      fields: [
+        { pointer: "/slo", type: "string", class: "metadata" },
+        { pointer: "/objective", type: "number", class: "metadata" },
+        { pointer: "/value", type: "number", class: "metadata" },
+        { pointer: "/service", type: "string", class: "metadata" }
+      ]
+    },
+    {
+      type: "telemetry.dropped@1",
+      stage: "s1",
+      public: false,
+      summary: "One drop report: the number of telemetry events dropped before reaching the collector.",
+      fields: [
+        { pointer: "/count", type: "number", class: "metadata" },
+        { pointer: "/reason", type: "string", class: "metadata" }
+      ]
+    },
+    {
+      type: "tool.call@1",
+      stage: "s1",
+      public: false,
+      aliases: ["tool.called"],
+      summary: "One tool call: the tool, the arguments and result, the duration, confirmations, retries and the outcome.",
+      fields: [
+        { pointer: "/service", type: "string", class: "metadata" },
+        { pointer: "/kind", type: "string", class: "metadata" },
+        { pointer: "/tool", type: "string", class: "metadata" },
+        { pointer: "/plugin", type: "string", class: "metadata" },
+        { pointer: "/outcome", type: "string", class: "metadata" },
+        { pointer: "/error_code", type: "string", class: "metadata" },
+        { pointer: "/error_class", type: "string", class: "metadata" },
+        { pointer: "/duration_ms", type: "number", class: "metadata" },
+        { pointer: "/confirmed", type: "boolean", class: "metadata" },
+        { pointer: "/retry", type: "boolean", class: "metadata" },
+        { pointer: "/retries", type: "number", class: "metadata" },
+        { pointer: "/confirmations", type: "number", class: "metadata" },
+        { pointer: "/arguments", type: "object", class: "content" },
+        { pointer: "/result", type: "string", class: "content" }
+      ]
+    }
+  ]
+});
+var TELEMETRY_CATALOGUE = Object.freeze([
+  ...PLUGIN_CATALOGUE.events,
+  ...ACCOUNT_CATALOGUE.events
+]);
+var CONTRACT_CATALOGUES = Object.freeze([
+  PLUGIN_CATALOGUE,
+  ACCOUNT_CATALOGUE,
+  CORE_CATALOGUE
+]);
+var SOURCE = /^(?:plugin|host|service|client):\/\/[^/\s?#]+\/[^/\s?#]+(?:\/[^/\s?#]+)?$/;
+var TRACEPARENT2 = /^[\da-f]{2}-[\da-f]{32}-[\da-f]{16}-[\da-f]{2}$/;
+var subjectsSchema = strictObject(
+  Object.fromEntries(SUBJECT_KINDS.map((kind) => [kind, string2().min(1).refine((v) => !/[\u0000-\u001f\u007f]/.test(v), { error: "must not carry a control character" }).optional()]))
+);
 var envelope = strictObject({
   specversion: literal("1.0"),
   id: string2().min(1).max(200).refine((value) => !/[\u0000-\u001f\u007f]/.test(value), { error: "must not carry a control character" }),
-  time: string2().regex(TIME, { error: "must be an ISO 8601 UTC time, such as 2026-11-28T10:00:00.000Z" }),
-  type: string2().regex(EVENT_TYPE, { error: "must be an event name and version, such as plugin.read.v1" }),
-  source: string2().regex(SOURCE, { error: "must be plugin://<component>/<version>/<deployment>" }),
-  subject: string2().regex(SUBJECT, { error: "must be person=\u2026;agent=\u2026;session=\u2026;trace=\u2026" }).optional(),
+  time: string2().refine(isEventTime, { error: "must be an RFC 3339 instant inside the signed 64-bit nanosecond range, such as 2026-12-03T16:12:00.123456789Z" }),
+  type: string2().regex(EVENT_TYPE_PATTERN, { error: "must be <name>@<version>, such as plugin.read@1" }),
+  source: string2().regex(SOURCE, { error: "must be plugin://<component>/<version>[/<deployment>]" }),
+  subjects: subjectsSchema.optional(),
   traceparent: string2().regex(TRACEPARENT2, { error: "must be a W3C traceparent" }).refine(isTraceparent, { error: "must name a real trace and span" }).optional(),
-  datacontenttype: literal("application/json"),
-  data: record(string2().regex(FIELD_NAME, { error: "must be a lowercase field name" }), field)
+  tracestate: string2().refine(isTracestate, { error: "must be a valid W3C tracestate string" }).optional(),
+  content: _enum(CONTENT_LEVELS).optional(),
+  data: record(string2(), json())
+}).superRefine((value, context) => {
+  if (value.tracestate !== void 0 && value.traceparent === void 0) {
+    context.addIssue({ code: "custom", path: ["tracestate"], message: "tracestate requires traceparent" });
+  }
 });
 var TELEMETRY_EVENT_SCHEMA = validator("telemetry.event", envelope);
 var SECRET_NAME = /^(?:(?:api|access|secret|private|signing|session)[_-]?key|apikey|secret|client[_-]?secret|password|passwd|passphrase|access[_-]?token|refresh[_-]?token|auth[_-]?token|bearer|authorization|cookie|set[_-]?cookie|credentials?|private[_-]?key)$/i;
+var REQUIRED_FIELDS = {
+  "plugin.read@1": ["method", "method_class", "effect", "account", "consumer", "allowed_by", "outcome", "duration_ms", "count"],
+  "plugin.plan@1": ["method", "method_class", "effect", "account", "consumer", "allowed_by", "outcome", "duration_ms"],
+  "plugin.commit@1": ["method", "method_class", "effect", "account", "consumer", "allowed_by", "outcome", "duration_ms"],
+  "plugin.refused@1": ["method", "method_class", "effect", "account", "consumer", "allowed_by", "outcome", "duration_ms"],
+  "account.signed_in@1": ["account", "state"],
+  "account.signed_out@1": ["account", "state"],
+  "account.needs_sign_in@1": ["account", "state"]
+};
+function matchesJsonType(value, expected) {
+  switch (expected) {
+    case "string":
+      return typeof value === "string";
+    case "number":
+      return typeof value === "number" && Number.isFinite(value);
+    case "boolean":
+      return typeof value === "boolean";
+    case "array":
+      return Array.isArray(value);
+    case "object":
+      return typeof value === "object" && value !== null && !Array.isArray(value);
+  }
+}
+function escapePointer(segment) {
+  return segment.replaceAll("~", "~0").replaceAll("/", "~1");
+}
+function validateDeclaredFields(data, declared, problems) {
+  const required4 = REQUIRED_FIELDS[declared.type] ?? [];
+  for (const fieldName of required4) {
+    if (!Object.hasOwn(data, fieldName) || data[fieldName] === void 0) {
+      problems.push(`data.${fieldName}: is missing, and ${declared.type} requires it`);
+    }
+  }
+  const byPointer = /* @__PURE__ */ new Map();
+  const hasChildren = /* @__PURE__ */ new Set();
+  for (const field of declared.fields) {
+    byPointer.set(field.pointer, field);
+    const parts = field.pointer.slice(1).split("/");
+    let prefix = "";
+    hasChildren.add("");
+    for (let i = 0; i < parts.length - 1; i += 1) {
+      prefix += `/${parts[i]}`;
+      hasChildren.add(prefix);
+    }
+  }
+  function walk(node3, pointer, dotPath) {
+    if (pointer !== "") {
+      const field = byPointer.get(pointer);
+      if (field === void 0) {
+        if (!hasChildren.has(pointer)) {
+          problems.push(`${dotPath}: is not declared in ${declared.type}`);
+          return;
+        }
+        if (typeof node3 !== "object" || node3 === null || Array.isArray(node3)) {
+          problems.push(`${dotPath}: must be an object`);
+          return;
+        }
+      } else {
+        const isRequired = (REQUIRED_FIELDS[declared.type] ?? []).includes(pointer.slice(1));
+        if (node3 === null && !isRequired && (!hasChildren.has(pointer) || field.type === "object")) return;
+        if (!matchesJsonType(node3, field.type)) {
+          problems.push(`${dotPath}: must be ${field.type}`);
+          return;
+        }
+        if (!hasChildren.has(pointer) || field.type !== "object") return;
+      }
+    }
+    if (typeof node3 === "object" && node3 !== null && !Array.isArray(node3)) {
+      for (const [key, val] of Object.entries(node3)) {
+        walk(val, `${pointer}/${escapePointer(key)}`, `${dotPath}.${key}`);
+      }
+    }
+  }
+  walk(data, "", "data");
+}
 function secretProblems(event) {
   const problems = [];
   const check2 = (value, where) => {
-    let text32;
+    let text22;
     try {
-      text32 = JSON.stringify(value);
+      text22 = JSON.stringify(value);
     } catch {
       problems.push(`${where}: is not JSON`);
       return;
     }
-    const kind = secretKinds(text32)[0];
+    const kind = secretKinds(text22)[0];
     if (kind !== void 0) problems.push(`${where}: holds a ${kind}, and a secret is never captured`);
   };
-  for (const [name, entry] of Object.entries(event.data)) {
-    if (SECRET_NAME.test(name)) problems.push(`data.${name}: the field name is secret-shaped`);
-    check2(entry.value, `data.${name}`);
-  }
+  const scanObjectKeys = (node3, where) => {
+    if (typeof node3 !== "object" || node3 === null) return;
+    if (Array.isArray(node3)) {
+      node3.forEach((item2, index) => scanObjectKeys(item2, `${where}[${index}]`));
+      return;
+    }
+    for (const [key, val] of Object.entries(node3)) {
+      if (SECRET_NAME.test(key)) problems.push(`${where}.${key}: the field name is secret-shaped`);
+      scanObjectKeys(val, `${where}.${key}`);
+    }
+  };
+  scanObjectKeys(event.data, "data");
+  check2(event.data, "data");
   check2(event.id, "id");
   check2(event.source, "source");
-  if (event.subject !== void 0) check2(event.subject, "subject");
+  if (event.subjects !== void 0) {
+    for (const [kind, value] of Object.entries(event.subjects)) {
+      if (value !== void 0) check2(value, `subjects.${kind}`);
+    }
+  }
   return problems;
 }
-function validateEvent(event, catalogue = TELEMETRY_CATALOGUE) {
+function validateEvent(event, catalogue = CONTRACT_CATALOGUES) {
   const envelope2 = TELEMETRY_EVENT_SCHEMA.check(event);
   if (!envelope2.ok) return envelope2;
   const parsed2 = envelope2.value;
   const problems = [];
-  const declared2 = catalogueEvents(catalogue).find((candidate) => `${candidate.type}.v${candidate.version}` === parsed2.type);
-  if (declared2 === void 0) {
+  const declared = catalogueEvent(catalogue, parsed2.type);
+  if (declared === void 0) {
     return { ok: false, problems: [`type: "${parsed2.type}" is not in the catalogue`] };
   }
-  if (!TELEMETRY_EVENT_CLASSES.includes(declared2.class)) {
-    problems.push(`catalogue.${declared2.type}: "${String(declared2.class)}" is not an event class`);
-  }
-  const fieldNames = new Set(Object.keys(declared2.fields));
-  for (const [name, field2] of Object.entries(declared2.fields)) {
-    if (!TELEMETRY_FIELD_CLASSES.includes(field2.class)) {
-      problems.push(`catalogue.${declared2.type}.${name}: "${String(field2.class)}" is not a field class`);
-    }
-    if (!Object.hasOwn(parsed2.data, name) && field2.optional !== true) {
-      problems.push(`data.${name}: is missing, and ${parsed2.type} declares it`);
-    }
-  }
-  for (const [name, entry] of Object.entries(parsed2.data)) {
-    const field2 = declared2.fields[name];
-    if (field2 === void 0 || !fieldNames.has(name)) {
-      problems.push(`data.${name}: is not declared in ${parsed2.type}, so it has no class`);
-      continue;
-    }
-    if (entry.class !== field2.class) {
-      problems.push(`data.${name}: has class ${entry.class}, not ${field2.class}`);
-    }
-  }
-  const subject = parseSubject(parsed2.subject);
-  if (!subject.ok) {
-    problems.push(...subject.problems);
-  } else if (subject.value.trace !== void 0 && parsed2.traceparent !== void 0 && subject.value.trace !== traceIdOf(parsed2.traceparent)) {
-    problems.push("subject.trace: names a different trace from traceparent");
+  if (declared.type === "audit.record@1") {
+    const audit = validateAuditRecord(parsed2.data);
+    if (!audit.ok) problems.push(`data.${audit.field}: ${audit.message}`);
+  } else if (declared.type === "cost.line@2") {
+    const cost2 = validateCostLine(parsed2.data);
+    if (!cost2.ok) problems.push(`data.${cost2.field}: ${cost2.message}`);
+  } else {
+    validateDeclaredFields(parsed2.data, declared, problems);
   }
   problems.push(...secretProblems(parsed2));
   return problems.length === 0 ? { ok: true, value: parsed2 } : { ok: false, problems };
 }
-function text2(value, where) {
+function text(value, where) {
   if (typeof value !== "string" || value.trim() === "") throw new TypeError(`telemetry: ${where} is not a non-empty string`);
   if (/[\u0000-\u001f\u007f]/.test(value)) throw new TypeError(`telemetry: ${where} carries a control character`);
   return value;
 }
 function sourceString(source2) {
-  if (typeof source2 !== "object" || source2 === null) throw new TypeError("telemetry: source names the component, version and deployment");
-  const component = encodeURIComponent(text2(source2.component, "source.component"));
-  const version3 = encodeURIComponent(text2(source2.version, "source.version"));
-  const deployment = encodeURIComponent(text2(source2.deployment, "source.deployment"));
-  return `plugin://${component}/${version3}/${deployment}`;
+  if (typeof source2 !== "object" || source2 === null) throw new TypeError("telemetry: source names the component and version");
+  const component = encodeURIComponent(text(source2.component, "source.component"));
+  const version3 = encodeURIComponent(text(source2.version, "source.version"));
+  if (source2.deployment !== void 0 && source2.deployment.trim() !== "") {
+    return `plugin://${component}/${version3}/${encodeURIComponent(text(source2.deployment, "source.deployment"))}`;
+  }
+  return `plugin://${component}/${version3}`;
 }
 function eventTime(value) {
   if (value === void 0) return (/* @__PURE__ */ new Date()).toISOString();
+  if (typeof value === "string") {
+    if (!isEventTime(value)) throw new TypeError(`telemetry: time "${value}" is not an RFC 3339 instant`);
+    return value;
+  }
   const date7 = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date7.getTime())) throw new TypeError("telemetry: time is not a date");
   return date7.toISOString();
 }
+function cleanSubjects(subjects) {
+  if (subjects === void 0) return void 0;
+  const allowed = new Set(SUBJECT_KINDS);
+  const out = {};
+  let count2 = 0;
+  for (const [key, value] of Object.entries(subjects)) {
+    if (!allowed.has(key)) throw new TypeError(`telemetry: subjects.${key} is not a valid subject kind`);
+    if (value === void 0) continue;
+    out[key] = text(value, `subjects.${key}`);
+    count2 += 1;
+  }
+  return count2 === 0 ? void 0 : out;
+}
 function createEvent(input) {
-  const catalogue = input.catalogue ?? TELEMETRY_CATALOGUE;
-  const version3 = input.version ?? 1;
-  const declared2 = catalogueEvent(catalogue, input.type, version3);
-  if (declared2 === void 0) throw new TypeError(`telemetry: ${eventType(input.type, version3)} is not in the catalogue`);
+  const catalogue = input.catalogue ?? CONTRACT_CATALOGUES;
+  const fullType = input.type.includes("@") ? input.type : eventType(input.type, input.version ?? 1);
+  const declared = catalogueEvent(catalogue, fullType);
+  if (declared === void 0) throw new TypeError(`telemetry: ${fullType} is not in the catalogue`);
   if (typeof input.fields !== "object" || input.fields === null || Array.isArray(input.fields)) {
-    throw new TypeError(`telemetry: ${eventType(input.type, version3)} fields is not an object`);
+    throw new TypeError(`telemetry: ${fullType} fields is not an object`);
   }
-  const fields = input.fields;
-  for (const [name, field2] of Object.entries(declared2.fields)) {
-    if (!Object.hasOwn(fields, name) && field2.optional !== true) {
-      throw new TypeError(`telemetry: ${eventType(input.type, version3)} declares ${name} and the event leaves it out`);
-    }
-    if (Object.hasOwn(fields, name) && fields[name] === void 0 && field2.optional !== true) {
-      throw new TypeError(`telemetry: ${eventType(input.type, version3)}.${name} has no value`);
-    }
+  if (input.traceparent !== void 0 && !isTraceparent(input.traceparent)) {
+    throw new TypeError("telemetry: traceparent is not a W3C traceparent");
   }
-  for (const name of Object.keys(fields)) {
-    if (!Object.hasOwn(declared2.fields, name)) {
-      throw new TypeError(`telemetry: ${eventType(input.type, version3)} does not declare ${name}`);
-    }
+  if (input.tracestate !== void 0) {
+    if (input.traceparent === void 0) throw new TypeError("telemetry: tracestate requires traceparent");
+    if (!isTracestate(input.tracestate)) throw new TypeError("telemetry: tracestate is not a valid W3C tracestate");
   }
   const data = {};
-  for (const [name, field2] of Object.entries(declared2.fields)) {
-    if (!Object.hasOwn(fields, name)) continue;
-    const value = fields[name];
-    if (value === void 0 && field2.optional === true) continue;
-    data[name] = { class: field2.class, value };
+  for (const [key, value] of Object.entries(input.fields)) {
+    if (value !== void 0) data[key] = value;
   }
-  let subject = input.subject;
-  if (input.traceparent !== void 0) {
-    if (!isTraceparent(input.traceparent)) throw new TypeError("telemetry: traceparent is not a W3C traceparent");
-    const trace = traceIdOf(input.traceparent);
-    if (subject?.trace === void 0 && trace !== void 0) subject = { ...subject, trace };
-  }
-  const subjectText = subjectString(subject);
+  const subjects = cleanSubjects(input.subjects);
   const event = {
     specversion: "1.0",
-    id: input.id === void 0 ? randomUUID() : text2(input.id, "id"),
+    id: input.id === void 0 ? randomUUID() : text(input.id, "id"),
     time: eventTime(input.time),
-    type: eventType(declared2.type, declared2.version),
+    type: declared.type,
     source: sourceString(input.source),
-    ...subjectText === void 0 ? {} : { subject: subjectText },
+    ...subjects === void 0 ? {} : { subjects },
     ...input.traceparent === void 0 ? {} : { traceparent: input.traceparent },
-    datacontenttype: "application/json",
+    ...input.tracestate === void 0 ? {} : { tracestate: input.tracestate },
+    ...input.content === void 0 ? {} : { content: input.content },
     data
   };
   const checked = validateEvent(event, catalogue);
-  if (!checked.ok) throw new TypeError(`telemetry: ${eventType(declared2.type, declared2.version)} is not valid:
+  if (!checked.ok) throw new TypeError(`telemetry: ${declared.type} is not valid:
 - ${checked.problems.join("\n- ")}`);
   return checked.value;
 }
@@ -17282,9 +18053,77 @@ function repairTornTail(path) {
 function createEventLog(options) {
   if (typeof options?.path !== "string" || options.path.trim() === "") throw new TypeError("telemetry: the event log needs a path");
   const path = resolve(options.path);
-  const catalogue = options.catalogue ?? TELEMETRY_CATALOGUE;
+  const catalogue = options.catalogue ?? CONTRACT_CATALOGUES;
+  const chains = /* @__PURE__ */ new Map();
+  let chainsLoaded = false;
+  function readAll() {
+    try {
+      const text22 = readFileSync(path, "utf8");
+      const lines = text22.split("\n");
+      if (lines.at(-1) === "") lines.pop();
+      const events2 = [];
+      for (const line of lines) {
+        if (line === "") continue;
+        try {
+          const value = JSON.parse(line);
+          const checked = validateEvent(value, catalogue);
+          if (checked.ok) events2.push(checked.value);
+        } catch {
+        }
+      }
+      return events2;
+    } catch {
+      return [];
+    }
+  }
+  function loadChains() {
+    if (chainsLoaded) return;
+    chainsLoaded = true;
+    for (const event of readAll()) {
+      if (event.type !== "audit.record@1") continue;
+      const row = event.data;
+      const tip = chains.get(row.chain);
+      if (tip === void 0 || row.seq > tip.seq) {
+        chains.set(row.chain, { seq: row.seq, hash: row.hash });
+      }
+    }
+  }
+  function writeLine(line) {
+    try {
+      mkdirSync(dirname(path), { recursive: true, mode: 448 });
+      repairTornTail(path);
+      const created = !existsSync(path);
+      const fd = openSync(path, "a", 384);
+      try {
+        try {
+          fchmodSync(fd, 384);
+        } catch {
+        }
+        const bytes = Buffer.from(line);
+        let offset = 0;
+        while (offset < bytes.length) offset += writeSync(fd, bytes, offset, bytes.length - offset);
+        fsyncSync(fd);
+      } finally {
+        closeSync(fd);
+      }
+      if (created) syncDirectory(dirname(path));
+      return true;
+    } catch {
+      return false;
+    }
+  }
   return {
     path,
+    checkWritable() {
+      try {
+        mkdirSync(dirname(path), { recursive: true, mode: 448 });
+        const fd = openSync(path, "a", 384);
+        closeSync(fd);
+        return true;
+      } catch {
+        return false;
+      }
+    },
     append(event) {
       let checked;
       try {
@@ -17300,57 +18139,58 @@ function createEventLog(options) {
       } catch {
         return { ok: false, reason: "invalid", problems: ["the event is not JSON"] };
       }
-      try {
-        mkdirSync(dirname(path), { recursive: true, mode: 448 });
-        repairTornTail(path);
-        const created = !existsSync(path);
-        const fd = openSync(path, "a", 384);
-        try {
-          try {
-            fchmodSync(fd, 384);
-          } catch {
-          }
-          const bytes = Buffer.from(line);
-          let offset = 0;
-          while (offset < bytes.length) offset += writeSync(fd, bytes, offset, bytes.length - offset);
-          fsyncSync(fd);
-        } finally {
-          closeSync(fd);
-        }
-        if (created) syncDirectory(dirname(path));
-        return { ok: true, id: checked.value.id };
-      } catch {
-        return { ok: false, reason: "unavailable" };
+      if (!writeLine(line)) return { ok: false, reason: "unavailable" };
+      if (checked.value.type === "audit.record@1") {
+        loadChains();
+        const row = checked.value.data;
+        chains.set(row.chain, { seq: row.seq, hash: row.hash });
       }
+      return { ok: true, id: checked.value.id };
     },
-    read() {
+    appendAudit(input) {
+      loadChains();
+      const tip = chains.get(input.record.chain);
+      const seq = tip === void 0 ? 1 : tip.seq + 1;
+      const prevHash = tip === void 0 ? GENESIS_PREV_HASH : tip.hash;
+      let sealed;
+      let event;
       try {
-        const text32 = readFileSync(path, "utf8");
-        const lines = text32.split("\n");
-        if (lines.at(-1) === "") lines.pop();
-        const events2 = [];
-        for (const line of lines) {
-          if (line === "") continue;
-          try {
-            const value = JSON.parse(line);
-            const checked = validateEvent(value, catalogue);
-            if (checked.ok) events2.push(checked.value);
-          } catch {
-          }
-        }
-        return events2;
-      } catch {
-        return [];
+        sealed = sealAuditRecord({ ...input.record, seq, prev_hash: prevHash });
+        event = createEvent({
+          type: "audit.record@1",
+          source: input.source,
+          ...input.subjects === void 0 ? {} : { subjects: input.subjects },
+          ...input.traceparent === void 0 ? {} : { traceparent: input.traceparent },
+          ...input.tracestate === void 0 ? {} : { tracestate: input.tracestate },
+          ...input.content === void 0 ? {} : { content: input.content },
+          id: input.id ?? randomUUID2(),
+          time: sealed.at,
+          fields: sealed,
+          catalogue
+        });
+      } catch (error3) {
+        return { ok: false, reason: "invalid", problems: [error3 instanceof Error ? error3.message : String(error3)] };
       }
-    }
+      let line;
+      try {
+        line = `${JSON.stringify(event)}
+`;
+      } catch {
+        return { ok: false, reason: "invalid", problems: ["the audit event is not JSON"] };
+      }
+      if (!writeLine(line)) return { ok: false, reason: "unavailable" };
+      chains.set(sealed.chain, { seq: sealed.seq, hash: sealed.hash });
+      return { ok: true, id: event.id, record: sealed };
+    },
+    read: readAll
   };
 }
+var SUBJECT_SET = new Set(SUBJECT_KINDS);
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-5T6HLVLS.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-F7CDJPSS.js
 import { hostname as hostname3, userInfo } from "node:os";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { createHash } from "node:crypto";
 var DEFAULT_ALIAS = "default";
 var ALIAS_PATTERN = /^[a-z][a-z0-9]{0,31}$/;
 function isAlias(value) {
@@ -17416,18 +18256,18 @@ function profileProblems(schema, profile, alias) {
   });
 }
 function accountsOf(manifest2, options = {}) {
-  const declared2 = manifest2.accounts;
-  if (declared2 === void 0) return { ok: true, value: { plugin: manifest2.plugin.name, mechanism: void 0, accounts: [] } };
+  const declared = manifest2.accounts;
+  if (declared === void 0) return { ok: true, value: { plugin: manifest2.plugin.name, mechanism: void 0, accounts: [] } };
   const problems = [];
   const raw = options["accounts"];
   if (raw !== void 0 && !plain(raw)) return { ok: false, problems: ["options.accounts: must be a map of alias to profile"] };
   const entries2 = raw === void 0 ? [] : Object.entries(raw);
-  if (declared2.via === "local" && entries2.some(([alias]) => alias !== DEFAULT_ALIAS)) {
+  if (declared.via === "local" && entries2.some(([alias]) => alias !== DEFAULT_ALIAS)) {
     problems.push("options.accounts: a local plugin has one account, named default");
   }
   const profiles = [];
   if (entries2.length === 0) {
-    profiles.push({ alias: DEFAULT_ALIAS, ...declared2.via === "local" ? { identity: localIdentity() } : {} });
+    profiles.push({ alias: DEFAULT_ALIAS, ...declared.via === "local" ? { identity: localIdentity() } : {} });
   } else {
     const schema = profileSchema(manifest2);
     for (const [alias, value] of entries2) {
@@ -17441,10 +18281,10 @@ function accountsOf(manifest2, options = {}) {
         continue;
       }
       problems.push(...profileProblems(schema, value, alias));
-      profiles.push({ alias, profile: value, ...declared2.via === "local" ? { identity: localIdentity() } : {} });
+      profiles.push({ alias, profile: value, ...declared.via === "local" ? { identity: localIdentity() } : {} });
     }
   }
-  return problems.length === 0 ? { ok: true, value: { plugin: manifest2.plugin.name, mechanism: declared2.via, accounts: profiles } } : { ok: false, problems };
+  return problems.length === 0 ? { ok: true, value: { plugin: manifest2.plugin.name, mechanism: declared.via, accounts: profiles } } : { ok: false, problems };
 }
 var message = (error3) => error3 instanceof Error ? error3.message : String(error3);
 async function registerAccounts(context, request3) {
@@ -17530,15 +18370,15 @@ var IDENTITY_MAX = 320;
 var REASON_MAX = 160;
 function redactReason(reason) {
   if (typeof reason !== "string" || reason.length === 0) return "No reason was given.";
-  let text5 = reason.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().replace(/([?&][^=\s&]+)=[^&\s]*/g, "$1=\u2026").replace(/\b(Bearer|Basic)\s+\S+/gi, "$1 \u2026").replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*/g, "\u2026").replace(/\b(?:sk|pk|rk|ghp|gho|ghs|xox[abp])[-_][A-Za-z0-9_-]{12,}\b/g, "\u2026").replace(/\b[A-Za-z0-9_-]{40,}\b/g, "\u2026");
-  if (text5.length === 0) text5 = "No reason was given.";
-  if (text5.length > REASON_MAX) {
+  let text4 = reason.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().replace(/([?&][^=\s&]+)=[^&\s]*/g, "$1=\u2026").replace(/\b(Bearer|Basic)\s+\S+/gi, "$1 \u2026").replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*/g, "\u2026").replace(/\b(?:sk|pk|rk|ghp|gho|ghs|xox[abp])[-_][A-Za-z0-9_-]{12,}\b/g, "\u2026").replace(/\b[A-Za-z0-9_-]{40,}\b/g, "\u2026");
+  if (text4.length === 0) text4 = "No reason was given.";
+  if (text4.length > REASON_MAX) {
     let end = REASON_MAX - 1;
-    const code = text5.charCodeAt(end - 1);
+    const code = text4.charCodeAt(end - 1);
     if (end > 0 && code >= 55296 && code <= 56319) end--;
-    text5 = `${text5.slice(0, end)}\u2026`;
+    text4 = `${text4.slice(0, end)}\u2026`;
   }
-  return text5;
+  return text4;
 }
 function statusShortfall(shortfall) {
   return {
@@ -17661,15 +18501,11 @@ function defaultEventLogPath(name) {
   const data = process.env["XDG_DATA_HOME"] || join(homedir(), ".local", "share");
   return join(data, "opencode", "plugin-data", name, "events.jsonl");
 }
-function pseudonym(kind, value) {
-  const text5 = value.trim() === "" ? "unknown" : value;
-  return `${kind}_${createHash("sha256").update(`${kind}\0${text5}`).digest("hex").slice(0, 32)}`;
-}
 var SAFE_TEXT_MAX = 128;
 function safeText(value, fallback) {
-  const text5 = value.trim() === "" ? fallback : value;
-  if (secretKinds(text5).length > 0) return "redacted";
-  const plain23 = text5.replace(/[\u0000-\u001f\u007f]+/g, " ").trim();
+  const text4 = value.trim() === "" ? fallback : value;
+  if (secretKinds(text4).length > 0) return "redacted";
+  const plain23 = text4.replace(/[\u0000-\u001f\u007f]+/g, " ").trim();
   if (plain23 === "") return fallback;
   return plain23.length > SAFE_TEXT_MAX ? plain23.slice(0, SAFE_TEXT_MAX) : plain23;
 }
@@ -17679,7 +18515,7 @@ function reasonOf(status) {
   if (reason === "No reason was given.") return void 0;
   return secretKinds(reason).length > 0 ? "redacted" : reason;
 }
-function eventType2(previous, state) {
+function eventNameOf(previous, state) {
   if (state === "ready") return previous === "ready" ? void 0 : "account.signed_in";
   if (state === "needs_sign_in") {
     if (previous === "needs_sign_in") return void 0;
@@ -17688,10 +18524,11 @@ function eventType2(previous, state) {
   return void 0;
 }
 function createAccountTelemetry(manifest2, wiring) {
+  const deployment = wiring?.deployment !== void 0 && wiring.deployment.trim() !== "" ? safeText(wiring.deployment, "") : void 0;
   const source2 = {
     component: manifest2.plugin.name,
     version: safeText(wiring?.version ?? "", "unknown"),
-    deployment: safeText(wiring?.deployment ?? "", "local")
+    ...deployment === void 0 || deployment === "" ? {} : { deployment }
   };
   let log;
   try {
@@ -17701,22 +18538,27 @@ function createAccountTelemetry(manifest2, wiring) {
   }
   const seen = /* @__PURE__ */ new Map();
   return {
-    record(statuses) {
+    record(statuses, trace) {
       if (log === void 0) return;
+      const traceparent = trace?.traceparent !== void 0 && isTraceparent(trace.traceparent) ? trace.traceparent : void 0;
+      const tracestate = traceparent !== void 0 && trace?.tracestate !== void 0 && isTracestate(trace.tracestate) ? trace.tracestate : void 0;
       for (const status of statuses) {
         if (!isAlias(status.alias)) continue;
         const previous = seen.get(status.alias);
         if (previous === status.state) continue;
         seen.set(status.alias, status.state);
-        const type = eventType2(previous, status.state);
+        const type = eventNameOf(previous, status.state);
         if (type === void 0) continue;
         try {
           const reason = reasonOf(status);
           const owner = status.owner?.id;
           const event = createEvent({
             type,
+            version: 1,
             source: source2,
-            ...typeof owner === "string" && owner.trim() !== "" ? { subject: { person: pseudonym("person", owner) } } : {},
+            ...typeof owner === "string" && owner.trim() !== "" ? { subjects: { acct: owner.trim() } } : {},
+            ...traceparent === void 0 ? {} : { traceparent },
+            ...tracestate === void 0 ? {} : { tracestate },
             fields: {
               account: status.alias,
               state: status.state,
@@ -17731,10 +18573,10 @@ function createAccountTelemetry(manifest2, wiring) {
   };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-23XGCXP4.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-CCZIVGZL.js
 var MAX_CURSOR_LENGTH = 1024;
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-2QQ36JYW.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-SLGW2JRE.js
 var MANIFEST_VERSION = 1;
 var OPENCODE_RANGE = ">=2.4.1 <2.5.0";
 var TESTED_OPENCODE = "2.4.5";
@@ -17758,6 +18600,7 @@ var MAX_BYTES_LIMIT = 1048576;
 var MAX_BYTES_DEFAULT = 65536;
 var SERVICE_ID_MAX = 128;
 var SERVICE_LABEL_MAX = 64;
+var SERVICE_NAME_MAX = 64;
 var OWNER_ORGS_LIMIT = 5;
 var THUMBNAIL_URL_MAX = 2048;
 var DETAIL_FIELDS = ["external_id", "kind", "occurred_at", "url", "thread", "actors", "labels", "hash"];
@@ -18094,8 +18937,8 @@ function probeResult(identity, extras = {}) {
   };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-PQKRJJSL.js
-var text3 = (max) => string2().max(max);
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-VWCUGZ54.js
+var text2 = (max) => string2().max(max);
 var httpsUrl = string2().max(2048).refine((value) => {
   try {
     return new URL(value).protocol === "https:";
@@ -18108,19 +18951,19 @@ var date4 = union([timestamp, string2().regex(/^\d{4}-\d{2}-\d{2}$/, "must be an
 var item = {
   id: string2().min(1).max(128),
   url: httpsUrl.optional(),
-  ask: text3(200).optional()
+  ask: text2(200).optional()
 };
 var IMAGE_DATA_URI_MAX = 1024 * 1024 - 4 * 1024;
 var agenda = object({
   items: array(
     object({
       ...item,
-      title: text3(120),
+      title: text2(120),
       start: date4,
       end: date4.optional(),
       allDay: boolean2().optional(),
-      location: text3(120).optional(),
-      calendar: text3(60).optional(),
+      location: text2(120).optional(),
+      calendar: text2(60).optional(),
       joinUrl: httpsUrl.optional()
     }).strict()
   ).max(50),
@@ -18128,14 +18971,14 @@ var agenda = object({
 }).strict();
 var inbox = object({
   unread: number2().int().nonnegative().nullable(),
-  unit: text3(20).optional(),
-  label: text3(60).optional(),
+  unit: text2(20).optional(),
+  label: text2(60).optional(),
   items: array(
     object({
       ...item,
-      title: text3(120),
-      from: text3(60).optional(),
-      preview: text3(200).optional(),
+      title: text2(120),
+      from: text2(60).optional(),
+      preview: text2(200).optional(),
       at: timestamp,
       count: number2().int().nonnegative().optional(),
       important: boolean2().optional()
@@ -18143,9 +18986,9 @@ var inbox = object({
   ).max(30)
 }).strict();
 var metric = object({
-  label: text3(40),
-  value: union([number2().finite(), text3(20)]),
-  unit: text3(10).optional(),
+  label: text2(40),
+  value: union([number2().finite(), text2(20)]),
+  unit: text2(10).optional(),
   delta: object({
     value: number2().finite(),
     direction: _enum(["up", "down", "flat"]),
@@ -18157,34 +19000,34 @@ var list = object({
   items: array(
     object({
       id: item.id,
-      text: text3(200),
+      text: text2(200),
       done: boolean2().optional(),
-      note: text3(200).optional(),
+      note: text2(200).optional(),
       due: date4.optional()
     }).strict()
   ).max(50),
   editable: boolean2()
 }).strict();
 var progress = object({
-  label: text3(60),
+  label: text2(60),
   value: number2().nonnegative(),
   max: number2().positive(),
-  steps: array(object({ label: text3(40), done: boolean2() }).strict()).max(12).optional(),
+  steps: array(object({ label: text2(40), done: boolean2() }).strict()).max(12).optional(),
   eta: timestamp.optional()
 }).strict().refine((value) => value.value <= value.max, { message: "value must not exceed max", path: ["value"] });
-var note = object({ markdown: text3(16 * 1024) }).strict();
+var note = object({ markdown: text2(16 * 1024) }).strict();
 var links = object({
   items: array(
     object({
       ...item,
-      title: text3(60),
+      title: text2(60),
       url: httpsUrl,
-      hint: text3(60).optional()
+      hint: text2(60).optional()
     }).strict()
   ).max(12)
 }).strict();
 var countdown = object({
-  label: text3(60),
+  label: text2(60),
   target: timestamp,
   style: _enum(["relative", "timer"])
 }).strict();
@@ -18192,27 +19035,27 @@ var image = object({
   url: httpsUrl.optional(),
   dataUri: string2().max(IMAGE_DATA_URI_MAX).regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/, "must be a base64 data URI of a png, jpeg or webp image").optional(),
   alt: string2().min(1).max(200),
-  caption: text3(120).optional()
+  caption: text2(120).optional()
 }).strict().refine((value) => value.url === void 0 !== (value.dataUri === void 0), { message: "give exactly one of url and dataUri" });
 var thread = object({
-  subject: text3(200),
+  subject: text2(200),
   messages: array(
     object({
       ...item,
-      from: text3(120),
+      from: text2(120),
       at: timestamp,
-      body: text3(4e3),
-      quoted: text3(4e3).optional()
+      body: text2(4e3),
+      quoted: text2(4e3).optional()
     }).strict()
   ).min(1).max(50)
 }).strict();
 var table = object({
-  columns: array(object({ key: string2().regex(/^[A-Za-z0-9_-]{1,40}$/), label: text3(40) }).strict()).min(1).max(8),
-  rows: array(record(string2(), union([text3(200), number2().finite(), boolean2(), _null3()]))).max(100)
+  columns: array(object({ key: string2().regex(/^[A-Za-z0-9_-]{1,40}$/), label: text2(40) }).strict()).min(1).max(8),
+  rows: array(record(string2(), union([text2(200), number2().finite(), boolean2(), _null3()]))).max(100)
 }).strict();
 var record2 = object({
-  title: text3(120),
-  fields: array(object({ label: text3(60), value: text3(400) }).strict()).min(1).max(24)
+  title: text2(120),
+  fields: array(object({ label: text2(60), value: text2(400) }).strict()).min(1).max(24)
 }).strict();
 var OUTPUTS = {
   agenda: validator("output.agenda", agenda),
@@ -18252,12 +19095,12 @@ function inlineOutputSchema(schema) {
   };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-WJN7IICE.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-AID7VSIK.js
 import { createHash as createHash2 } from "node:crypto";
-function canonicalJson(value) {
-  return write(value, /* @__PURE__ */ new Set());
+function canonicalJson2(value) {
+  return write2(value, /* @__PURE__ */ new Set());
 }
-function write(value, seen) {
+function write2(value, seen) {
   if (value === null) return "null";
   switch (typeof value) {
     case "string":
@@ -18278,13 +19121,13 @@ function write(value, seen) {
   if (seen.has(object2)) throw new Error("canonical JSON cannot represent a cycle");
   seen.add(object2);
   try {
-    if (Array.isArray(value)) return `[${value.map((item2) => write(item2, seen)).join(",")}]`;
+    if (Array.isArray(value)) return `[${value.map((item2) => write2(item2, seen)).join(",")}]`;
     const record22 = value;
     const entries2 = [];
     for (const key of Object.keys(record22).sort()) {
       const item2 = record22[key];
       if (item2 === void 0) continue;
-      entries2.push(`${JSON.stringify(key)}:${write(item2, seen)}`);
+      entries2.push(`${JSON.stringify(key)}:${write2(item2, seen)}`);
     }
     return `{${entries2.join(",")}}`;
   } finally {
@@ -18292,7 +19135,7 @@ function write(value, seen) {
   }
 }
 function manifestHash(value) {
-  return `sha256:${createHash2("sha256").update(canonicalJson(value)).digest("hex")}`;
+  return `sha256:${createHash2("sha256").update(canonicalJson2(value)).digest("hex")}`;
 }
 var METHOD_NAME = /^[a-z][a-z0-9_]*$/;
 var MCP_METHOD_NAME = /^mcp:(?:[A-Za-z0-9][A-Za-z0-9_.-]{0,99}|\*)$/;
@@ -18302,10 +19145,13 @@ var SCOPE_KEY = /^[a-z][a-z0-9_]{0,31}$/;
 var OPERATION = /^[A-Za-z][A-Za-z0-9._-]{0,199}$/;
 var HOST = /^(?:\*\.)?[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
 var SCHEME = /^[a-z][a-z0-9+.-]{0,31}$/;
+var SERVICE_NAME = /^(?!(?:mailto|tel|domain|http|https|urn|email)$)[a-z](?:[a-z0-9-]*[a-z0-9])?$/;
 var VENDOR_ID = /^[a-z][a-z0-9-]{0,31}$/;
 var DOMAIN = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/;
 var ICON_TYPE = /^image\/[a-z0-9][a-z0-9.+-]*$/;
 var FILE_PATH = /^[a-z0-9][a-z0-9._-]*(?:\/[a-z0-9][a-z0-9._-]*)*\.md$/;
+var CATALOGUE_PATH = /^[a-z0-9][a-z0-9._-]*(?:\/[a-z0-9][a-z0-9._-]*)*\.json$/;
+var SHA256_HEX = /^[0-9a-f]{64}$/;
 var PRICE_PER = /^[a-z][a-z0-9-]{0,31}$/;
 var ERROR_CODE = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/;
 var PROFILE_REF = "#/options/properties/accounts/additionalProperties";
@@ -18359,9 +19205,9 @@ var egress = strictObject({
   hosts: array(egressHost).min(1).describe("Every host the plugin's code, or a binary it runs, calls to read or act. Not a host it only displays as a link."),
   authorization: array(egressHost).describe("The authorisation server and token endpoint hosts a sign-in uses. Empty when sign-in is a key.")
 }).superRefine((value, context) => {
-  for (const field2 of ["hosts", "authorization"]) {
-    if (new Set(value[field2]).size !== value[field2].length) {
-      context.addIssue({ code: "custom", path: [field2], message: "must not repeat a host" });
+  for (const field of ["hosts", "authorization"]) {
+    if (new Set(value[field]).size !== value[field].length) {
+      context.addIssue({ code: "custom", path: [field], message: "must not repeat a host" });
     }
   }
 }).describe("The hosts the plugin calls, and the authorisation server a sign-in uses. Absent: it declares none.");
@@ -18387,10 +19233,12 @@ var methodItem = strictObject({
     context.addIssue({ code: "custom", path: ["operations"], message: "must not repeat an operation" });
   }
 }).describe("One callable: a contract method, a plugin tool or a pass-through MCP tool.");
-var service = strictObject({
+var serviceProduct = strictObject({
   id: string2().min(1).max(SERVICE_ID_MAX),
   label: string2().min(1).max(SERVICE_LABEL_MAX)
-}).describe("The outside system a source belongs to. Sources with the same id are one service with one label.");
+}).describe("A product a person turns on or off, such as Gmail. Sources with the same id are one service with one label.");
+var serviceName = string2().min(1).max(SERVICE_NAME_MAX, { error: `must be at most ${SERVICE_NAME_MAX} characters` }).regex(SERVICE_NAME, { error: "must be an identity service such as slack or google: lowercase letters, digits and hyphens, starting and ending with a letter or digit, and never an address scheme such as mailto" }).describe("An identity service a source's actor ids belong to, such as slack or google.");
+var service = union([serviceName, serviceProduct]).describe("The outside system a source belongs to: a bare identity service name, or the product a person turns on or off.");
 var price = strictObject({
   per: string2().regex(PRICE_PER, { error: "must be a lowercase word such as post or call" }),
   usd: number2().finite().nonnegative()
@@ -18501,6 +19349,12 @@ var events = strictObject({
   status: strictObject({}).optional().describe("The plugin's state changed."),
   account: strictObject({}).optional().describe("An account signed in, out, or needs sign-in.")
 }).describe("The bus events the plugin emits. Each is declared with an empty object.");
+var telemetryField = strictObject({
+  catalogue: string2().min(1).max(200).regex(CATALOGUE_PATH, { error: "must be a relative JSON path inside the package, such as telemetry/catalogue.json" }).refine((value) => !value.split("/").some((segment) => segment === "." || segment === ".."), {
+    error: "must not contain . or .. path segments"
+  }).describe("Relative path inside the package to the plugin's brick telemetry catalogue."),
+  sha256: string2().regex(SHA256_HEX, { error: "must be 64 lower-case hexadecimal digits" }).optional().describe("Optional SHA-256 hex digest of the catalogue file.")
+}).describe("Optional telemetry catalogue declaration for plugin.<plugin>.<event>@<version> events.");
 var errorItem = strictObject({
   surface: _enum(ERROR_SURFACES),
   meaning: string2().min(1).max(200).refine((value) => !/[\u0000-\u001f\u007f]/.test(value), { error: "must be one line of plain text" })
@@ -18521,12 +19375,12 @@ var normalizedMCPTool = (tool) => tool.replace(/[^A-Za-z0-9_-]/g, "_").toLowerCa
 var guestToolsField = array(string2().regex(METHOD_NAME, { error: "must be a tool name such as done" })).max(64).describe("Tools a plugin's helper adds on another machine, such as the guest's done tool. They are names for T0, not methods this plugin registers.");
 var methodsField = record(methodName, methodItem).superRefine((methods, context) => {
   const wildcard2 = methods["mcp:*"];
-  for (const field2 of ["description", "input"]) {
-    if (wildcard2?.[field2] === void 0) continue;
+  for (const field of ["description", "input"]) {
+    if (wildcard2?.[field] === void 0) continue;
     context.addIssue({
       code: "custom",
-      path: ["mcp:*", field2],
-      message: `mcp:* is a wildcard and has no one tool, so it cannot carry a ${field2 === "description" ? "description" : "input schema"}; put it on an mcp:<tool> row`
+      path: ["mcp:*", field],
+      message: `mcp:* is a wildcard and has no one tool, so it cannot carry a ${field === "description" ? "description" : "input schema"}; put it on an mcp:<tool> row`
     });
   }
   const groups = /* @__PURE__ */ new Map();
@@ -18577,6 +19431,7 @@ var fieldsOf = (pluginSchema) => ({
   guestTools: { schema: guestToolsField, required: false },
   sources: { schema: sourcesField, required: true },
   actions: { schema: actionsField, required: true },
+  telemetry: { schema: telemetryField, required: false },
   events: { schema: eventsField, required: true },
   errors: { schema: errorsField, required: false }
 });
@@ -18592,11 +19447,12 @@ var top = looseObject({
   guestTools: guestToolsField.optional(),
   sources: sourcesField,
   actions: actionsField,
+  telemetry: telemetryField.optional(),
   events: eventsField,
   errors: errorsField.optional()
 });
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-YDYPTOYQ.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-OGCYO2VJ.js
 var ACCESS_LEVELS = ["all", "ask-changes", "read-only"];
 var DEFAULT_ACCESS = "all";
 function accessLevel(options = {}) {
@@ -18636,7 +19492,7 @@ function aliasesFrom(options = {}) {
 }
 function rulesFor(manifest2, level, aliases = [DEFAULT_ALIAS]) {
   const name = manifest2.plugin.name;
-  const declared2 = aliases.length === 0 ? [DEFAULT_ALIAS] : aliases;
+  const declared = aliases.length === 0 ? [DEFAULT_ALIAS] : aliases;
   const methods = Object.entries(manifest2.methods);
   const ordered = [...methods].sort(([left], [right]) => Number(!left.endsWith(":*")) - Number(!right.endsWith(":*")));
   const rules = [];
@@ -18649,8 +19505,8 @@ function rulesFor(manifest2, level, aliases = [DEFAULT_ALIAS]) {
     const effect = effectFor(item2, level);
     if (isMcpMethod(method)) {
       const tool = method.slice("mcp:".length);
-      for (const alias of declared2) {
-        const server = serverOf(name, alias, declared2);
+      for (const alias of declared) {
+        const server = serverOf(name, alias, declared);
         if (!server.ok) throw new Error(`access: ${server.problems.join("; ")}`);
         push({ action: toolAction(server.value, tool), resource: "*", effect });
       }
@@ -18735,7 +19591,7 @@ async function applyAccess(context, request3) {
   };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-TMWQUPLN.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-AWHFUUPU.js
 var BUS_EVENTS = ["changed", "status", "account"];
 var BUS_STATES = ["ready", "needs_sign_in", "error"];
 var REASON_MAX2 = 160;
@@ -18759,8 +19615,8 @@ function serialise(value) {
     return void 0;
   }
 }
-function holdsSecret(text5) {
-  return secretKinds(text5).length > 0;
+function holdsSecret(text4) {
+  return secretKinds(text4).length > 0;
 }
 var ACCOUNT = ALIAS_PATTERN;
 var ONE_LINE_RE = /^[^\r\n]+$/;
@@ -18812,7 +19668,7 @@ function checkBusData(name, event, value) {
   return checked.ok ? { ok: true, value: checked.value } : checked;
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-O33HPFHP.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-64LK2YZF.js
 import { createHash as createHash3 } from "node:crypto";
 var GRANT_TYP = "plugin-contract-act+jwt";
 var GRANT_ALG = "Ed25519";
@@ -18834,11 +19690,11 @@ function isPlainObject2(value) {
   const prototype = Object.getPrototypeOf(value);
   return prototype === Object.prototype || prototype === null;
 }
-function surrogateProblem(text5) {
-  for (let index = 0; index < text5.length; index++) {
-    const unit = text5.charCodeAt(index);
+function surrogateProblem(text4) {
+  for (let index = 0; index < text4.length; index++) {
+    const unit = text4.charCodeAt(index);
     if (unit >= 55296 && unit <= 56319) {
-      const next = text5.charCodeAt(index + 1);
+      const next = text4.charCodeAt(index + 1);
       if (!(next >= 56320 && next <= 57343)) return "holds a lone surrogate";
       index++;
     } else if (unit >= 56320 && unit <= 57343) {
@@ -18857,18 +19713,18 @@ function textProblem(value, what, max = 200) {
   return void 0;
 }
 function accountProblem2(value) {
-  const text5 = textProblem(value, "the account", 32);
-  if (text5 !== void 0) return text5;
+  const text4 = textProblem(value, "the account", 32);
+  if (text4 !== void 0) return text4;
   return ACCOUNT_ALIAS.test(value) ? void 0 : "the account is not an alias: lowercase letters, digits and underscores, starting with a letter";
 }
 function kidProblem(value) {
-  const text5 = textProblem(value, "the key id", 64);
-  if (text5 !== void 0) return text5;
+  const text4 = textProblem(value, "the key id", 64);
+  if (text4 !== void 0) return text4;
   return KID.test(value) ? void 0 : "the key id holds a character other than letters, digits, dot, underscore, colon or hyphen";
 }
 function jtiProblem(value) {
-  const text5 = textProblem(value, "the grant id", 128);
-  if (text5 !== void 0) return text5;
+  const text4 = textProblem(value, "the grant id", 128);
+  if (text4 !== void 0) return text4;
   return JTI.test(value) ? void 0 : "the grant id holds a character other than letters, digits, dot, underscore, colon or hyphen";
 }
 function hashProblem(value, what) {
@@ -18883,15 +19739,15 @@ var GrantInputError = class extends Error {
 var INDEX = /^(?:0|[1-9]\d*)$/;
 var MAX_SCOPE_TEXT = 200;
 var CONTROL2 = /[\u0000-\u001f\u007f-\u009f]/;
-function emit(sink, text5) {
-  sink.bytes += Buffer.byteLength(text5, "utf8");
+function emit(sink, text4) {
+  sink.bytes += Buffer.byteLength(text4, "utf8");
   if (sink.bytes > MAX_INPUT_BYTES) throw new GrantInputError(`the canonical JSON is over ${MAX_INPUT_BYTES} bytes`);
-  sink.parts.push(text5);
+  sink.parts.push(text4);
 }
-function emitString(sink, text5) {
-  const surrogate = surrogateProblem(text5);
+function emitString(sink, text4) {
+  const surrogate = surrogateProblem(text4);
   if (surrogate !== void 0) throw new GrantInputError(`a string ${surrogate}`);
-  emit(sink, JSON.stringify(text5));
+  emit(sink, JSON.stringify(text4));
 }
 function dataProperty(value, key, what) {
   const descriptor = Object.getOwnPropertyDescriptor(value, key);
@@ -18910,7 +19766,7 @@ function writeArray(value, depth, sink) {
   emit(sink, "[");
   for (let index = 0; index < value.length; index++) {
     if (index > 0) emit(sink, ",");
-    write2(value[index], depth + 1, sink);
+    write3(value[index], depth + 1, sink);
   }
   emit(sink, "]");
 }
@@ -18927,11 +19783,11 @@ function writeObject(value, depth, sink) {
     emitString(sink, key);
     emit(sink, ":");
     dataProperty(value, key, "an object");
-    write2(value[key], depth + 1, sink);
+    write3(value[key], depth + 1, sink);
   }
   emit(sink, "}");
 }
-function write2(value, depth, sink) {
+function write3(value, depth, sink) {
   if (value === null) {
     emit(sink, "null");
     return;
@@ -18962,13 +19818,13 @@ function write2(value, depth, sink) {
   }
   throw new GrantInputError("a value is not a plain object or an array");
 }
-function canonicalJson2(value) {
+function canonicalJson3(value) {
   const sink = { parts: [], bytes: 0 };
-  write2(value, 1, sink);
+  write3(value, 1, sink);
   return sink.parts.join("");
 }
 function digestInput(input) {
-  const digest2 = createHash3("sha256").update(canonicalJson2(input), "utf8").digest("hex");
+  const digest2 = createHash3("sha256").update(canonicalJson3(input), "utf8").digest("hex");
   return `sha256:${digest2}`;
 }
 function scopeText(value) {
@@ -19003,7 +19859,7 @@ function canonicalScope2(scope2) {
   return out;
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-Q55VFAHJ.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-WDUFBWHZ.js
 import { createPrivateKey, createPublicKey, sign } from "node:crypto";
 import { TextDecoder as TextDecoder2 } from "node:util";
 import { verify as verifySignature } from "node:crypto";
@@ -19015,7 +19871,7 @@ var StrictJsonError = class extends Error {
   }
 };
 var NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/;
-function strictJson(text5, what) {
+function strictJson(text4, what) {
   let index = 0;
   const fail2 = (detail2) => {
     throw new StrictJsonError(`${what} ${detail2}`);
@@ -19024,22 +19880,22 @@ function strictJson(text5, what) {
     throw new StrictJsonError(`${what} holds a duplicate key`);
   };
   const skip = () => {
-    while (index < text5.length) {
-      const character = text5[index];
+    while (index < text4.length) {
+      const character = text4[index];
       if (character === " " || character === "	" || character === "\n" || character === "\r") index++;
       else break;
     }
   };
   const parseString = () => {
-    if (text5[index] !== '"') fail2("is not JSON");
+    if (text4[index] !== '"') fail2("is not JSON");
     const start = index;
     index++;
-    while (index < text5.length) {
-      const code = text5.charCodeAt(index);
+    while (index < text4.length) {
+      const code = text4.charCodeAt(index);
       if (code === 34) {
         index++;
         try {
-          return JSON.parse(text5.slice(start, index));
+          return JSON.parse(text4.slice(start, index));
         } catch {
           return fail2("is not JSON");
         }
@@ -19054,13 +19910,13 @@ function strictJson(text5, what) {
     return fail2("is not JSON");
   };
   const parseNumber = () => {
-    const match = NUMBER.exec(text5.slice(index));
+    const match = NUMBER.exec(text4.slice(index));
     if (match === null) return fail2("is not JSON");
     index += match[0].length;
     return Number(match[0]);
   };
   const literal3 = (word, value) => {
-    if (!text5.startsWith(word, index)) fail2("is not JSON");
+    if (!text4.startsWith(word, index)) fail2("is not JSON");
     index += word.length;
     return value;
   };
@@ -19069,18 +19925,18 @@ function strictJson(text5, what) {
     index++;
     const out = [];
     skip();
-    if (text5[index] === "]") {
+    if (text4[index] === "]") {
       index++;
       return out;
     }
     while (true) {
       out.push(parseValue(depth + 1));
       skip();
-      if (text5[index] === ",") {
+      if (text4[index] === ",") {
         index++;
         continue;
       }
-      if (text5[index] === "]") {
+      if (text4[index] === "]") {
         index++;
         return out;
       }
@@ -19093,7 +19949,7 @@ function strictJson(text5, what) {
     const out = /* @__PURE__ */ Object.create(null);
     const keys = /* @__PURE__ */ new Set();
     skip();
-    if (text5[index] === "}") {
+    if (text4[index] === "}") {
       index++;
       return out;
     }
@@ -19103,15 +19959,15 @@ function strictJson(text5, what) {
       if (keys.has(key)) duplicate();
       keys.add(key);
       skip();
-      if (text5[index] !== ":") fail2("is not JSON");
+      if (text4[index] !== ":") fail2("is not JSON");
       index++;
       out[key] = parseValue(depth + 1);
       skip();
-      if (text5[index] === ",") {
+      if (text4[index] === ",") {
         index++;
         continue;
       }
-      if (text5[index] === "}") {
+      if (text4[index] === "}") {
         index++;
         return out;
       }
@@ -19120,7 +19976,7 @@ function strictJson(text5, what) {
   };
   const parseValue = (depth) => {
     skip();
-    const character = text5[index];
+    const character = text4[index];
     if (character === "{") return parseObject(depth + 1);
     if (character === "[") return parseArray(depth + 1);
     if (character === '"') return parseString();
@@ -19134,7 +19990,7 @@ function strictJson(text5, what) {
     skip();
     const value = parseValue(1);
     skip();
-    if (index !== text5.length) fail2("is not JSON");
+    if (index !== text4.length) fail2("is not JSON");
     return { ok: true, value };
   } catch (error3) {
     if (error3 instanceof StrictJsonError) return { ok: false, reason: error3.message };
@@ -19426,7 +20282,7 @@ async function verifyGrant(request3) {
   return { ok: true, kid, claims: verified };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-H4TLNUM5.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-FAXE7RFF.js
 var plain2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 function shortfallOf(value) {
   if (!plain2(value)) return void 0;
@@ -19439,8 +20295,9 @@ function shortfallOf(value) {
 }
 
 // node_modules/@we-the-rebel-alliance/plugin-contract/dist/register.js
-import { randomUUID as randomUUID2 } from "node:crypto";
-import { randomBytes, randomUUID as randomUUID3 } from "node:crypto";
+import { randomUUID as randomUUID3 } from "node:crypto";
+import { randomBytes as randomBytes2, randomUUID as randomUUID4 } from "node:crypto";
+import { randomUUID as randomUUID22 } from "node:crypto";
 var RegisterError = class extends Error {
   refusal;
   constructor(refusal22) {
@@ -19558,7 +20415,7 @@ var PLAN_TTL_MS = 15 * 6e4;
 var PLAN_ID_BYTES = 16;
 var PLAN_MAX_BYTES = MAX_BYTES_DEFAULT;
 function mintPlanId() {
-  return randomBytes(PLAN_ID_BYTES).toString("base64url");
+  return randomBytes2(PLAN_ID_BYTES).toString("base64url");
 }
 function planStore(options = {}) {
   const now = options.now ?? Date.now;
@@ -19574,15 +20431,15 @@ function planStore(options = {}) {
     record(answer, account, method) {
       prune();
       let stored;
-      let text5;
+      let text4;
       try {
         stored = structuredClone(answer);
-        text5 = JSON.stringify(stored);
+        text4 = JSON.stringify(stored);
       } catch {
         return { ok: false, code: "PLAN_INVALID", problems: ["the plan holds a value a copy cannot carry; a plan answer is plain JSON"] };
       }
-      if (text5 === void 0) return { ok: false, code: "PLAN_INVALID", problems: ["the plan is not JSON; a plan answer is a JSON object"] };
-      const bytes = Buffer.byteLength(text5);
+      if (text4 === void 0) return { ok: false, code: "PLAN_INVALID", problems: ["the plan is not JSON; a plan answer is a JSON object"] };
+      const bytes = Buffer.byteLength(text4);
       if (bytes > PLAN_MAX_BYTES) {
         return { ok: false, code: "PLAN_INVALID", problems: [`the plan is ${bytes} bytes of JSON, over the ${PLAN_MAX_BYTES}-byte limit`] };
       }
@@ -19597,7 +20454,7 @@ function planStore(options = {}) {
       if (plan2 === void 0) return { ok: false, code: "PLAN_INVALID", problems: [`there is no plan '${planId}'; plan again and commit with the planId it answers`] };
       if (plan2.used || plan2.reserved !== void 0) return { ok: false, code: "PLAN_USED", problems: [`the plan '${planId}' is already reserved or used; plan again to make a new one`] };
       if (plan2.method !== method) return { ok: false, code: "PLAN_INVALID", problems: [`the plan '${planId}' commits ${plan2.method}, not ${method}`] };
-      const reservation = { planId, method, account: plan2.account, answer: plan2.answer, token: randomUUID3() };
+      const reservation = { planId, method, account: plan2.account, answer: plan2.answer, token: randomUUID4() };
       plan2.reserved = reservation.token;
       return { ok: true, reservation };
     },
@@ -19759,8 +20616,19 @@ function shapes(name, method, item2, handler) {
   }
 }
 var plain32 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
-function prepare(manifest2, handlers, accounts, access, agents, telemetry) {
-  return { name: manifest2.plugin.name, manifest: manifest2, hash: manifestHash(manifest2), entries: methodEntries(manifest2, handlers), accounts, plans: planStore(), access, agents, telemetry };
+function prepare(manifest2, handlers, accounts, access, agents, telemetry, telemetryWiring) {
+  return {
+    name: manifest2.plugin.name,
+    manifest: manifest2,
+    hash: manifestHash(manifest2),
+    entries: methodEntries(manifest2, handlers),
+    accounts,
+    plans: planStore(),
+    access,
+    agents,
+    telemetry,
+    telemetryWiring
+  };
 }
 function checkedInput(entry, raw) {
   if (!plain32(raw)) refuse("INPUT_INVALID", `${entry.name} takes an object as its input`, "Pass the input its schema describes.");
@@ -19822,7 +20690,7 @@ function checkedOutput(entry, value) {
 var PLAN_FIELDS = ["output", "reaches", "changes", "cost", "trust"];
 function publicPlan(planId, answer) {
   const value = { planId, method: answer["method"] };
-  for (const field2 of PLAN_FIELDS) if (Object.hasOwn(answer, field2)) value[field2] = answer[field2];
+  for (const field of PLAN_FIELDS) if (Object.hasOwn(answer, field)) value[field] = answer[field];
   return value;
 }
 function failureOf(entry, error3) {
@@ -19866,8 +20734,354 @@ async function execute(environment, entry, prepared, call, bus) {
     throw new RegisterError(failureOf(entry, error3));
   }
 }
-function toolCall(context, door) {
-  return { sessionID: context.sessionID, agent: context.agent, messageID: context.messageID, id: context.id, signal: context.signal, progress: context.progress, door };
+function toolCall(context, door, trace) {
+  return {
+    sessionID: context.sessionID,
+    agent: context.agent,
+    messageID: context.messageID,
+    id: context.id,
+    signal: context.signal,
+    progress: context.progress,
+    door,
+    traceparent: trace.traceparent,
+    ...trace.tracestate === void 0 ? {} : { tracestate: trace.tracestate }
+  };
+}
+var plain4 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var SAFE_TEXT_MAX2 = 128;
+var REQUEST_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
+var CURRENCY_RE = /^[a-z]{3}$/;
+function safeText2(value, fallback) {
+  const text4 = value.trim() === "" ? fallback : value;
+  if (secretKinds(text4).length > 0) return "redacted";
+  const plainText = text4.replace(/[\u0000-\u001f\u007f]+/g, " ").trim();
+  if (plainText === "") return fallback;
+  return plainText.length > SAFE_TEXT_MAX2 ? plainText.slice(0, SAFE_TEXT_MAX2) : plainText;
+}
+function nonEmpty2(value) {
+  if (typeof value !== "string") return void 0;
+  const trimmed = value.trim();
+  return trimmed === "" ? void 0 : trimmed;
+}
+function nonUnknown(value) {
+  const text4 = nonEmpty2(value);
+  return text4 === void 0 || text4 === "unknown" ? void 0 : text4;
+}
+function finiteNumber(value) {
+  return typeof value === "number" && Number.isFinite(value) ? value : void 0;
+}
+function nonNegFinite(value) {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : void 0;
+}
+function readHeader(container, name) {
+  if (container === void 0 || container === null) return void 0;
+  if (typeof container.get === "function") {
+    const val = container.get(name);
+    return nonEmpty2(val);
+  }
+  if (plain4(container)) {
+    for (const [key, val] of Object.entries(container)) {
+      if (key.toLowerCase() === name.toLowerCase()) return nonEmpty2(val);
+    }
+  }
+  return void 0;
+}
+function extractTraceFields(carriers) {
+  for (const carrier of carriers) {
+    if (!plain4(carrier)) continue;
+    const pairs = [
+      [carrier["traceparent"], carrier["tracestate"]],
+      [readHeader(carrier["headers"], "traceparent"), readHeader(carrier["headers"], "tracestate")]
+    ];
+    if (plain4(carrier["_meta"])) pairs.push([carrier["_meta"]["traceparent"], carrier["_meta"]["tracestate"]]);
+    if (plain4(carrier["metadata"])) pairs.push([carrier["metadata"]["traceparent"], carrier["metadata"]["tracestate"]]);
+    for (const [tpRaw, tsRaw] of pairs) {
+      const rawTraceparent = nonEmpty2(tpRaw);
+      if (rawTraceparent === void 0 || !isTraceparent(rawTraceparent)) continue;
+      const rawTracestate = nonEmpty2(tsRaw);
+      return {
+        traceparent: continueTraceparent(rawTraceparent),
+        ...rawTracestate !== void 0 && isTracestate(rawTracestate) ? { tracestate: rawTracestate } : {}
+      };
+    }
+  }
+  return { traceparent: startTraceparent() };
+}
+function extractHostField(carriers, key) {
+  for (const carrier of carriers) {
+    if (!plain4(carrier)) continue;
+    const direct = nonEmpty2(carrier[key]);
+    if (direct !== void 0) return direct;
+    if (plain4(carrier["_meta"])) {
+      const nested = nonEmpty2(carrier["_meta"][key]);
+      if (nested !== void 0) return nested;
+    }
+  }
+  return void 0;
+}
+function requestIdFrom(carriers, fallbackId) {
+  for (const carrier of carriers) {
+    if (!plain4(carrier)) continue;
+    const candidate = nonEmpty2(carrier["requestId"]) ?? nonEmpty2(carrier["request_id"]) ?? readHeader(carrier["headers"], "x-request-id");
+    if (candidate !== void 0 && REQUEST_ID_RE.test(candidate) && secretKinds(candidate).length === 0) return candidate;
+  }
+  if (fallbackId !== void 0) {
+    const normalized = fallbackId.replace(/[^A-Za-z0-9_-]/g, "_");
+    if (REQUEST_ID_RE.test(normalized) && secretKinds(normalized).length === 0) return normalized;
+  }
+  return `req_${randomUUID22().replaceAll("-", "")}`;
+}
+function resolveCallTrace(defaults, wiring, carriers, fallbackCallId) {
+  const { traceparent, tracestate } = extractTraceFields(carriers);
+  const payer = extractHostField(carriers, "payer") ?? nonEmpty2(wiring?.payer);
+  const org = extractHostField(carriers, "org") ?? nonEmpty2(wiring?.org);
+  const plan2 = extractHostField(carriers, "plan") ?? nonEmpty2(wiring?.plan);
+  const app = extractHostField(carriers, "app") ?? nonEmpty2(wiring?.app);
+  const host2 = extractHostField(carriers, "host") ?? nonEmpty2(wiring?.host);
+  const requestId = requestIdFrom(carriers, fallbackCallId);
+  return {
+    sessionID: defaults.sessionID,
+    agent: defaults.agent,
+    account: "unknown",
+    consumer: defaults.consumer,
+    allowedBy: "none",
+    traceparent: traceparent ?? startTraceparent(),
+    ...tracestate === void 0 ? {} : { tracestate },
+    ...payer === void 0 ? {} : { payer },
+    ...org === void 0 ? {} : { org },
+    ...plan2 === void 0 ? {} : { plan: plan2 },
+    ...app === void 0 ? {} : { app },
+    ...host2 === void 0 ? {} : { host: host2 },
+    requestId
+  };
+}
+function countOf(value) {
+  return plain4(value) && Array.isArray(value["events"]) ? value["events"].length : 0;
+}
+function successType(entry) {
+  if (entry.item.plans === true) return "plugin.plan";
+  return entry.item.class === "read" ? "plugin.read" : "plugin.commit";
+}
+function extractCostLines(value, pluginName, vendorId, defaultPriceVersion, trace) {
+  if (!plain4(value) || !plain4(value["cost"])) return [];
+  const rawCost = value["cost"];
+  const baseContext = {
+    payer: nonEmpty2(trace.payer) ?? null,
+    org: nonEmpty2(trace.org) ?? null,
+    plan: nonEmpty2(trace.plan) ?? null,
+    app: nonEmpty2(trace.app) ?? null,
+    host: nonEmpty2(trace.host) ?? null,
+    agent: nonUnknown(trace.agent) ?? null,
+    session: nonUnknown(trace.sessionID) ?? null,
+    request_id: nonEmpty2(rawCost["request_id"]) ?? nonEmpty2(trace.requestId) ?? null
+  };
+  const defaultProvider = nonEmpty2(rawCost["provider"]) ?? (nonEmpty2(vendorId) ?? null);
+  const defaultCurrency = typeof rawCost["currency"] === "string" && CURRENCY_RE.test(rawCost["currency"]) ? rawCost["currency"] : "usd";
+  const defaultVersion = nonEmpty2(rawCost["price_version"]) ?? defaultPriceVersion;
+  if (Array.isArray(rawCost["lines"]) && rawCost["lines"].length > 0) {
+    const out = [];
+    for (const item2 of rawCost["lines"]) {
+      if (!plain4(item2)) continue;
+      const amount = nonNegFinite(item2["cost"]) ?? nonNegFinite(item2["usd"]);
+      const quantity2 = finiteNumber(item2["quantity"]);
+      const meter2 = nonEmpty2(item2["meter"]);
+      if (amount === void 0 || quantity2 === void 0 || meter2 === void 0) continue;
+      const unitPrice2 = item2["unit_price"] === null ? null : finiteNumber(item2["unit_price"]) ?? (quantity2 > 0 ? amount / quantity2 : null);
+      out.push({
+        payer: nonEmpty2(item2["payer"]) ?? baseContext.payer,
+        org: nonEmpty2(item2["org"]) ?? baseContext.org,
+        plan: nonEmpty2(item2["plan"]) ?? baseContext.plan,
+        app: nonEmpty2(item2["app"]) ?? baseContext.app,
+        service: nonEmpty2(item2["service"]) ?? pluginName,
+        meter: meter2,
+        quantity: quantity2,
+        unit_price: unitPrice2,
+        cost: amount,
+        currency: typeof item2["currency"] === "string" && CURRENCY_RE.test(item2["currency"]) ? item2["currency"] : defaultCurrency,
+        provider: nonEmpty2(item2["provider"]) ?? defaultProvider,
+        sub_provider: nonEmpty2(item2["sub_provider"]) ?? nonEmpty2(rawCost["sub_provider"]) ?? null,
+        model: nonEmpty2(item2["model"]) ?? nonEmpty2(rawCost["model"]) ?? null,
+        price_version: nonEmpty2(item2["price_version"]) ?? defaultVersion,
+        request_id: nonEmpty2(item2["request_id"]) ?? baseContext.request_id,
+        host: nonEmpty2(item2["host"]) ?? baseContext.host,
+        agent: nonEmpty2(item2["agent"]) ?? baseContext.agent,
+        session: nonEmpty2(item2["session"]) ?? baseContext.session
+      });
+    }
+    return out;
+  }
+  const units2 = Array.isArray(rawCost["units"]) ? rawCost["units"].filter(plain4) : [];
+  if (units2.length > 0 && units2.every((unit) => nonNegFinite(unit["usd"]) !== void 0 || nonNegFinite(unit["cost"]) !== void 0)) {
+    return units2.map((unit) => {
+      const amount = nonNegFinite(unit["cost"]) ?? nonNegFinite(unit["usd"]);
+      const quantity2 = finiteNumber(unit["quantity"]) ?? finiteNumber(unit["count"]) ?? 1;
+      const per = nonEmpty2(unit["meter"]) ?? nonEmpty2(unit["per"]) ?? "provider.charge";
+      const unitPrice2 = unit["unit_price"] === null ? null : finiteNumber(unit["unit_price"]) ?? (quantity2 > 0 ? amount / quantity2 : null);
+      return {
+        ...baseContext,
+        service: nonEmpty2(rawCost["service"]) ?? pluginName,
+        meter: per.includes(".") ? per : `api.${per}`,
+        quantity: quantity2,
+        unit_price: unitPrice2,
+        cost: amount,
+        currency: defaultCurrency,
+        provider: defaultProvider,
+        sub_provider: nonEmpty2(rawCost["sub_provider"]) ?? null,
+        model: nonEmpty2(rawCost["model"]) ?? null,
+        price_version: defaultVersion
+      };
+    });
+  }
+  const usd = nonNegFinite(rawCost["usd"]) ?? nonNegFinite(rawCost["cost"]);
+  if (usd === void 0) return [];
+  const quantity = finiteNumber(rawCost["quantity"]) ?? (units2.length > 0 ? units2.reduce((sum2, unit) => sum2 + (finiteNumber(unit["count"]) ?? finiteNumber(unit["quantity"]) ?? 0), 0) : 1);
+  const firstPer = units2.length === 1 ? nonEmpty2(units2[0]["per"]) : void 0;
+  const meter = nonEmpty2(rawCost["meter"]) ?? (firstPer !== void 0 ? `api.${firstPer}` : "provider.charge");
+  const unitPrice = rawCost["unit_price"] === null ? null : finiteNumber(rawCost["unit_price"]) ?? (quantity > 0 ? usd / quantity : null);
+  return [
+    {
+      ...baseContext,
+      service: nonEmpty2(rawCost["service"]) ?? pluginName,
+      meter,
+      quantity,
+      unit_price: unitPrice,
+      cost: usd,
+      currency: defaultCurrency,
+      provider: defaultProvider,
+      sub_provider: nonEmpty2(rawCost["sub_provider"]) ?? null,
+      model: nonEmpty2(rawCost["model"]) ?? null,
+      price_version: defaultVersion
+    }
+  ];
+}
+function subjectsOf(trace) {
+  const out = {};
+  if (nonUnknown(trace.agent) !== void 0) out["agent"] = safeText2(trace.agent, "agent");
+  if (nonUnknown(trace.sessionID) !== void 0) out["session"] = safeText2(trace.sessionID, "session");
+  if (nonEmpty2(trace.payer) !== void 0) out["acct"] = trace.payer.trim();
+  if (nonEmpty2(trace.org) !== void 0) out["org"] = trace.org.trim();
+  if (nonEmpty2(trace.host) !== void 0) out["host"] = trace.host.trim();
+  return Object.keys(out).length === 0 ? void 0 : out;
+}
+function createRegisterTelemetry(manifest2, wiring) {
+  const name = manifest2.plugin.name;
+  const version3 = safeText2(wiring?.version ?? "", "unknown");
+  const deployment = wiring?.deployment !== void 0 && wiring.deployment.trim() !== "" ? safeText2(wiring.deployment, "") : void 0;
+  const failClosed = wiring?.failClosed === "all" ? "all" : "acts";
+  const source2 = {
+    component: name,
+    version: version3,
+    ...deployment === void 0 || deployment === "" ? {} : { deployment }
+  };
+  const defaultPriceVersion = version3 !== "unknown" ? version3 : "provider-reported";
+  let log;
+  try {
+    log = createEventLog({ path: wiring?.path ?? defaultEventLogPath(name) });
+  } catch {
+    log = void 0;
+  }
+  return {
+    requireWritable(entry) {
+      const mustWrite = entry.item.class !== "read" || failClosed === "all";
+      if (!mustWrite) return;
+      if (log === void 0 || !log.checkWritable()) {
+        throw new RegisterError(
+          refusal("UNAVAILABLE", `${name}.${entry.name} cannot run because the telemetry spool cannot be written`, "Make the plugin's telemetry spool writable, then try again.")
+        );
+      }
+    },
+    record(call) {
+      const isAct = call.entry.item.class !== "read";
+      const isRefusal = call.outcome !== "ok";
+      const mustPersist = isAct && !isRefusal || failClosed === "all";
+      if (log === void 0) {
+        if (mustPersist) {
+          throw new RegisterError(
+            refusal("UNAVAILABLE", `${name}.${call.entry.name} could not write its audit record`, "Make the plugin's telemetry spool writable, then try again.")
+          );
+        }
+        return;
+      }
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      const subjects = subjectsOf(call.trace);
+      const traceparent = isTraceparent(call.trace.traceparent) ? call.trace.traceparent : startTraceparent();
+      const tracestate = call.trace.tracestate !== void 0 && isTracestate(call.trace.tracestate) ? call.trace.tracestate : void 0;
+      let eventWriteOk = true;
+      try {
+        const type = isRefusal ? "plugin.refused" : successType(call.entry);
+        const fields = {
+          method: call.entry.name,
+          method_class: call.entry.item.class,
+          effect: call.entry.item.effect ?? "none",
+          account: safeText2(call.trace.account, "default"),
+          consumer: safeText2(call.trace.consumer, "unknown"),
+          allowed_by: call.trace.allowedBy,
+          outcome: call.outcome,
+          duration_ms: Math.max(0, Math.round(call.durationMs))
+        };
+        if (type === "plugin.read") fields["count"] = countOf(call.value);
+        const event = createEvent({
+          type,
+          version: 1,
+          source: source2,
+          ...subjects === void 0 ? {} : { subjects },
+          traceparent,
+          ...tracestate === void 0 ? {} : { tracestate },
+          time: now,
+          fields
+        });
+        eventWriteOk = log.append(event).ok;
+      } catch {
+        eventWriteOk = false;
+      }
+      if (!isRefusal && call.entry.item.plans !== true) {
+        for (const line of extractCostLines(call.value, name, manifest2.plugin.vendor.id, defaultPriceVersion, call.trace)) {
+          try {
+            const costEvent = createEvent({
+              type: "cost.line@2",
+              source: source2,
+              ...subjects === void 0 ? {} : { subjects },
+              traceparent,
+              ...tracestate === void 0 ? {} : { tracestate },
+              time: now,
+              fields: line
+            });
+            const res = log.append(costEvent);
+            if (!res.ok) eventWriteOk = false;
+          } catch {
+            eventWriteOk = false;
+          }
+        }
+      }
+      let auditWriteOk = true;
+      if (isAct || isRefusal) {
+        const auditOutcome = call.outcome === "ok" ? "allowed" : call.outcome === "PERMISSION_DENIED" || call.outcome === "GRANT_INVALID" ? "denied" : "failed";
+        const auditRes = log.appendAudit({
+          source: source2,
+          ...subjects === void 0 ? {} : { subjects },
+          traceparent,
+          ...tracestate === void 0 ? {} : { tracestate },
+          record: {
+            chain: `plugin:${name}`,
+            at: now,
+            actor: { kind: "agent", id: safeText2(call.trace.agent, "unknown") },
+            on_behalf_of: nonEmpty2(call.trace.payer) !== void 0 ? { kind: "person", id: call.trace.payer.trim() } : null,
+            action: `plugin.${name}.${call.entry.name}`,
+            resource: { type: "plugin_method", id: `${name}.${call.entry.name}:${safeText2(call.trace.account, "default")}` },
+            outcome: auditOutcome,
+            reason: call.outcome === "ok" ? null : call.outcome,
+            request_id: call.trace.requestId ?? null
+          }
+        });
+        auditWriteOk = auditRes.ok;
+      }
+      if (mustPersist && (!eventWriteOk || !auditWriteOk)) {
+        throw new RegisterError(
+          refusal("UNAVAILABLE", `${name}.${call.entry.name} could not write its audit record`, "Make the plugin's telemetry spool writable, then try again.")
+        );
+      }
+    }
+  };
 }
 var FAILED = {
   type: "object",
@@ -19889,7 +21103,7 @@ var FAILED = {
   required: ["code", "next"],
   additionalProperties: false
 };
-var plain4 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var plain5 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 function trustedSchema(source2) {
   const schema = { ...source2 };
   Object.defineProperty(schema, "~standard", {
@@ -19912,7 +21126,9 @@ function strictEnvelope(input) {
       sessionID: { type: "string", minLength: 1 },
       input,
       grant: { type: "string", minLength: 1 },
-      consumer: { type: "string", minLength: 1 }
+      consumer: { type: "string", minLength: 1 },
+      traceparent: { type: "string", minLength: 1 },
+      tracestate: { type: "string", minLength: 1 }
     },
     required: ["sessionID", "input"],
     additionalProperties: false
@@ -19968,21 +21184,26 @@ async function verify(environment, wiring, request3, entry, account) {
 }
 async function invoke(context, environment, level, entry, wiring, raw, rpc, freshAsks, bus) {
   let prepared;
-  const trace = {
-    sessionID: "unknown",
-    agent: "unknown",
-    account: "unknown",
-    consumer: "unknown",
-    allowedBy: "none"
-  };
+  const callUUID = randomUUID3();
+  const callID = `rpc:${callUUID}`;
+  const trace = resolveCallTrace(
+    { sessionID: "unknown", agent: "unknown", consumer: "unknown" },
+    environment.telemetryWiring,
+    [
+      rpc,
+      plain5(raw) ? { traceparent: raw["traceparent"], tracestate: raw["tracestate"] } : void 0
+    ],
+    `rpc_${callUUID}`
+  );
   const started = performance.now();
+  let recorded = false;
   try {
-    if (!plain4(raw)) throw new RegisterError(refusal("INPUT_INVALID", "the RPC envelope must be an object", `Pass {"sessionID":"<session>","input":<the method's input>}.`));
+    if (!plain5(raw)) throw new RegisterError(refusal("INPUT_INVALID", "the RPC envelope must be an object", `Pass {"sessionID":"<session>","input":<the method's input>}.`));
     const sessionID = raw["sessionID"];
     if (typeof sessionID !== "string" || sessionID === "") throw new RegisterError(refusal("INPUT_INVALID", "the RPC envelope needs a sessionID", "Pass the session the call runs as."));
     trace.sessionID = sessionID;
     const input = raw["input"];
-    if (!plain4(input)) throw new RegisterError(refusal("INPUT_INVALID", "the RPC envelope needs an input object", "Pass the method's input as the envelope's input."));
+    if (!plain5(input)) throw new RegisterError(refusal("INPUT_INVALID", "the RPC envelope needs an input object", "Pass the method's input as the envelope's input."));
     const resolved = await rulesOf(context, sessionID);
     trace.agent = resolved.agent;
     trace.consumer = typeof raw["consumer"] === "string" && raw["consumer"] !== "" ? raw["consumer"] : resolved.agent;
@@ -19990,7 +21211,6 @@ async function invoke(context, environment, level, entry, wiring, raw, rpc, fres
     if (entry.item.effect === "deny") {
       throw new RegisterError(declined(`${environment.name}.${entry.name} is off under the plugin's access setting`));
     }
-    const callID = `rpc:${randomUUID2()}`;
     let gated = false;
     let fresh = false;
     let readAllowedBy = "rule";
@@ -20041,18 +21261,41 @@ async function invoke(context, environment, level, entry, wiring, raw, rpc, fres
         if (fresh) freshAsks.delete(callID);
       }
     }
+    environment.telemetry.requireWritable(entry);
     const messageID = "msg_rpc";
-    const id = `rpc:${randomUUID2()}`;
-    const value = await execute(environment, entry, prepared, { sessionID, agent: resolved.agent, messageID, id, signal: rpc.signal, progress: async () => {
-    }, door: "rpc" }, bus);
+    const id = `rpc:${randomUUID3()}`;
+    const value = await execute(
+      environment,
+      entry,
+      prepared,
+      {
+        sessionID,
+        agent: resolved.agent,
+        messageID,
+        id,
+        signal: rpc.signal,
+        progress: async () => {
+        },
+        door: "rpc",
+        traceparent: trace.traceparent,
+        ...trace.tracestate === void 0 ? {} : { tracestate: trace.tracestate }
+      },
+      bus
+    );
     const answer = value === void 0 ? null : JSON.parse(JSON.stringify(value));
+    recorded = true;
     environment.telemetry.record({ entry, door: "rpc", trace, outcome: "ok", durationMs: performance.now() - started, value: answer });
     return answer;
   } catch (error3) {
     if (prepared?.reservation !== void 0) environment.plans.release(prepared.reservation);
     const own3 = refusalOf(error3);
     const failure4 = own3 ?? refusal("UNAVAILABLE", "the RPC call failed", "Try again; if it keeps failing, check the plugin's status.");
-    environment.telemetry.record({ entry, door: "rpc", trace, outcome: failure4.code, durationMs: performance.now() - started });
+    if (!recorded) {
+      try {
+        environment.telemetry.record({ entry, door: "rpc", trace, outcome: failure4.code, durationMs: performance.now() - started });
+      } catch {
+      }
+    }
     return rpc.error("failed", failure4.message, {
       code: failure4.code,
       next: failure4.next,
@@ -20123,15 +21366,19 @@ function toolRegistrations(environment, context, bus) {
     async execute(raw, callContext) {
       let prepared;
       const door = callContext.codemode === true ? "codemode" : "tool";
-      const trace = {
-        sessionID: callContext.sessionID,
-        agent: callContext.agent,
-        account: "unknown",
-        consumer: callContext.agent.trim() === "" ? "unknown" : callContext.agent,
-        allowedBy: "none"
-      };
+      const trace = resolveCallTrace(
+        {
+          sessionID: callContext.sessionID,
+          agent: callContext.agent,
+          consumer: callContext.agent.trim() === "" ? "unknown" : callContext.agent
+        },
+        environment.telemetryWiring,
+        [callContext],
+        callContext.id
+      );
       const started = performance.now();
       let effect = "allow";
+      let recorded = false;
       try {
         prepared = prepareCall(entry, raw, environment.accounts, environment.plans);
         trace.account = prepared.account;
@@ -20145,14 +21392,21 @@ function toolRegistrations(environment, context, bus) {
           source: { type: "tool", messageID: callContext.messageID, id: callContext.id }
         });
         trace.allowedBy = effect === "ask" ? "ask" : "rule";
-        const value = await execute(environment, entry, prepared, toolCall(callContext, door), bus);
+        environment.telemetry.requireWritable(entry);
+        const value = await execute(environment, entry, prepared, toolCall(callContext, door, trace), bus);
+        recorded = true;
         environment.telemetry.record({ entry, door, trace, outcome: "ok", durationMs: performance.now() - started, value });
-        const text5 = textAnswerOf(value);
-        return text5 === void 0 ? { output: value, content: textOf(value) } : { output: value, content: text5.content, ...text5.metadata === void 0 ? {} : { metadata: text5.metadata } };
+        const text4 = textAnswerOf(value);
+        return text4 === void 0 ? { output: value, content: textOf(value) } : { output: value, content: text4.content, ...text4.metadata === void 0 ? {} : { metadata: text4.metadata } };
       } catch (error3) {
         if (prepared?.reservation !== void 0) environment.plans.release(prepared.reservation);
         const failure4 = error3 instanceof RegisterError ? error3.refusal : permissionRefusal(error3, `${environment.name}.${entry.name}`);
-        environment.telemetry.record({ entry, door, trace, outcome: failure4.code, durationMs: performance.now() - started });
+        if (!recorded) {
+          try {
+            environment.telemetry.record({ entry, door, trace, outcome: failure4.code, durationMs: performance.now() - started });
+          } catch {
+          }
+        }
         throw new Error(failure4.message);
       }
     }
@@ -20166,72 +21420,6 @@ async function installTools(context, environment, bus) {
     for (const tool of tools) editor.add(tool);
   });
 }
-var plain5 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
-var SAFE_TEXT_MAX2 = 128;
-function safeText2(value, fallback) {
-  const text5 = value.trim() === "" ? fallback : value;
-  if (secretKinds(text5).length > 0) return "redacted";
-  const plainText = text5.replace(/[\u0000-\u001f\u007f]+/g, " ").trim();
-  if (plainText === "") return fallback;
-  return plainText.length > SAFE_TEXT_MAX2 ? plainText.slice(0, SAFE_TEXT_MAX2) : plainText;
-}
-function countOf(value) {
-  return plain5(value) && Array.isArray(value["events"]) ? value["events"].length : 0;
-}
-function costOf(value) {
-  if (!plain5(value) || !plain5(value["cost"])) return void 0;
-  const usd = value["cost"]["usd"];
-  return typeof usd === "number" && Number.isFinite(usd) && usd >= 0 ? usd : void 0;
-}
-function successType(entry) {
-  if (entry.item.plans === true) return "plugin.plan";
-  return entry.item.class === "read" ? "plugin.read" : "plugin.commit";
-}
-function createRegisterTelemetry(manifest2, wiring) {
-  const name = manifest2.plugin.name;
-  const source2 = {
-    component: name,
-    version: safeText2(wiring?.version ?? "", "unknown"),
-    deployment: safeText2(wiring?.deployment ?? "", "local")
-  };
-  let log;
-  try {
-    log = createEventLog({ path: wiring?.path ?? defaultEventLogPath(name) });
-  } catch {
-    log = void 0;
-  }
-  return {
-    record(call) {
-      if (log === void 0) return;
-      try {
-        const type = call.outcome === "ok" ? successType(call.entry) : "plugin.refused";
-        const fields = {
-          method: call.entry.name,
-          method_class: call.entry.item.class,
-          effect: call.entry.item.effect ?? "none",
-          account: safeText2(call.trace.account, "default"),
-          consumer: safeText2(call.trace.consumer, "unknown"),
-          allowed_by: call.trace.allowedBy,
-          outcome: call.outcome,
-          duration_ms: Math.max(0, Math.round(call.durationMs))
-        };
-        if (type === "plugin.read") {
-          fields["count"] = countOf(call.value);
-          const cost2 = costOf(call.value);
-          if (cost2 !== void 0) fields["cost_usd"] = cost2;
-        }
-        const event = createEvent({
-          type,
-          source: source2,
-          subject: { agent: pseudonym("agent", call.trace.agent), session: pseudonym("session", call.trace.sessionID) },
-          fields
-        });
-        log.append(event);
-      } catch {
-      }
-    }
-  };
-}
 function createBus(name, registration) {
   assertPluginName(name);
   return {
@@ -20240,11 +21428,11 @@ function createBus(name, registration) {
       if (!BUS_EVENTS.includes(event)) {
         return { ok: false, reason: "invalid", problems: ["event: must be one of changed, status, account"] };
       }
-      const text5 = serialise(data);
-      if (text5 !== void 0 && holdsSecret(text5)) return { ok: false, reason: "secret" };
+      const text4 = serialise(data);
+      if (text4 !== void 0 && holdsSecret(text4)) return { ok: false, reason: "secret" };
       const checked = checkBusData(name, event, data);
       if (!checked.ok) return { ok: false, reason: "invalid", problems: checked.problems };
-      if (text5 === void 0) return { ok: false, reason: "invalid", problems: ["data: must be JSON"] };
+      if (text4 === void 0) return { ok: false, reason: "invalid", problems: ["data: must be JSON"] };
       try {
         await registration.events.emit(event, checked.value);
       } catch {
@@ -20281,7 +21469,7 @@ async function register(context, manifest2, handlers, wiring = {}) {
   }
   return withCleanup([() => access.dispose()], async () => {
     const telemetry = createRegisterTelemetry(manifest2, wiring.telemetry);
-    const environment = prepare(manifest2, handlers, accounts, access, async () => (await context.agent.list()).data, telemetry);
+    const environment = prepare(manifest2, handlers, accounts, access, async () => (await context.agent.list()).data, telemetry, wiring.telemetry);
     let bus;
     const writer = () => bus;
     const rpc = await installRpc(context, environment, access.level, wiring.grant, writer);
@@ -20481,13 +21669,13 @@ function commandTransform(sources) {
       name: COMMAND,
       description: COMMAND_DESCRIPTION,
       async execute({ sessionID, delivery }) {
-        let text5;
+        let text4;
         try {
-          text5 = statusText(await sources.status());
+          text4 = statusText(await sources.status());
         } catch (error3) {
-          text5 = isFailure(error3) ? error3.message : new InferenceError("STATUS_UNAVAILABLE").message;
+          text4 = isFailure(error3) ? error3.message : new InferenceError("STATUS_UNAVAILABLE").message;
         }
-        await sources.synthetic({ sessionID, delivery, text: text5, description: "Inference status", resume: false, metadata: { source: PLUGIN_NAME3 } });
+        await sources.synthetic({ sessionID, delivery, text: text4, description: "Inference status", resume: false, metadata: { source: PLUGIN_NAME3 } });
       }
     });
   };
@@ -22916,14 +24104,14 @@ var $ZodObject2 = /* @__PURE__ */ $constructor2("$ZodObject", (inst, def) => {
     const shape = zod.def.shape;
     const propValues = {};
     for (const key in shape) {
-      const field2 = shape[key]._zod;
-      if (field2.values) {
+      const field = shape[key]._zod;
+      if (field.values) {
         if (!Object.prototype.hasOwnProperty.call(propValues, key)) {
           assignProp2(propValues, key, /* @__PURE__ */ new Set());
         }
-        for (const v of field2.values)
+        for (const v of field.values)
           propValues[key].add(v);
-        if (field2.optin !== void 0)
+        if (field.optin !== void 0)
           propValues[key].add(void 0);
       }
     }
@@ -25789,8 +26977,8 @@ var objectProcessor2 = (schema, ctx, _json, params) => {
   }
   const requiredKeys = [];
   for (const key of Object.keys(shape)) {
-    const field2 = def.shape[key];
-    if (ctx.io === "input" ? inputOptin2(field2) === void 0 : field2._zod.optout === void 0) {
+    const field = def.shape[key];
+    if (ctx.io === "input" ? inputOptin2(field) === void 0 : field._zod.optout === void 0) {
       requiredKeys.push(key);
     }
   }
@@ -27648,10 +28836,10 @@ var CONTRACT_JSON_SCHEMAS = Object.fromEntries(
 var PLACES = 64;
 var SCALE = 10n ** BigInt(PLACES);
 var PLAIN = /^(?:0|[1-9]\d*)(?:\.\d{1,64})?$/;
-var isPlain = (text5) => PLAIN.test(text5);
-function units(text5) {
-  if (!PLAIN.test(text5)) throw new RangeError("not a plain decimal");
-  const [whole, fraction = ""] = text5.split(".");
+var isPlain = (text4) => PLAIN.test(text4);
+function units(text4) {
+  if (!PLAIN.test(text4)) throw new RangeError("not a plain decimal");
+  const [whole, fraction = ""] = text4.split(".");
   return BigInt(whole) * SCALE + BigInt(fraction.padEnd(PLACES, "0"));
 }
 function decimal(value) {
@@ -27662,8 +28850,8 @@ function decimal(value) {
 }
 function ofNumber(value) {
   if (!Number.isFinite(value) || value < 0) throw new RangeError("not a finite non-negative number");
-  const text5 = String(value);
-  const match = /^(\d+)(?:\.(\d+))?(?:e([+-]?\d+))?$/.exec(text5);
+  const text4 = String(value);
+  const match = /^(\d+)(?:\.(\d+))?(?:e([+-]?\d+))?$/.exec(text4);
   if (!match) throw new RangeError("not a decimal number");
   const digits = `${match[1]}${match[2] ?? ""}`;
   const exponent = Number(match[3] ?? "0") - (match[2]?.length ?? 0);
@@ -27711,7 +28899,7 @@ var min = (a, b) => compare(a, b) <= 0 ? a : b;
 var sum = (values, currency = "USD") => values.reduce(add, zero(currency));
 
 // src/domain/acceptance.ts
-var canonical = (value) => canonicalJson(value);
+var canonical = (value) => canonicalJson2(value);
 var probability2 = number4().finite().min(0).max(1);
 var AcceptanceRules = strictObject2({
   noul: strictObject2({ accept: probability2.min(0.5).describe("Accept true at a probability of at least this, false at most 1 minus this; review between.") }).optional(),
@@ -28251,8 +29439,8 @@ function modalityOf(source2) {
       return { modality: "unknown", fromName: false };
   }
 }
-var sha2562 = (text5) => createHash5("sha256").update(text5).digest("hex");
-var canonical2 = (value) => canonicalJson(value);
+var sha2562 = (text4) => createHash5("sha256").update(text4).digest("hex");
+var canonical2 = (value) => canonicalJson2(value);
 function taskDigest(request3) {
   const { source: source2, ...rest } = request3.input;
   return `sha256:${sha2562(canonical2({ task: request3.task, source: { kind: source2.kind }, ...rest }))}`;
@@ -28312,10 +29500,10 @@ function exclusions(request3, route, context) {
   if (request3.task === "extract") {
     const fields = Object.values(request3.input.fields);
     const types = fieldTypesOf(route);
-    if (fields.some((field2) => !types.includes(field2.type) || field2.type === "list" && !route.listItemTypes.includes(field2.items))) reasons.add("FIELD_TYPE_UNSUPPORTED");
+    if (fields.some((field) => !types.includes(field.type) || field.type === "list" && !route.listItemTypes.includes(field.items))) reasons.add("FIELD_TYPE_UNSUPPORTED");
     if (fields.length > config3.limits.maxFields) reasons.add("FIELD_LIMIT");
     const thresholds = route.nullThreshold;
-    if (fields.some((field2) => field2.nullThreshold !== void 0 && (thresholds.supported !== true || thresholds.unsupportedOn.includes(field2.type)))) reasons.add("NULL_THRESHOLD_UNSUPPORTED");
+    if (fields.some((field) => field.nullThreshold !== void 0 && (thresholds.supported !== true || thresholds.unsupportedOn.includes(field.type)))) reasons.add("NULL_THRESHOLD_UNSUPPORTED");
   }
   if (request3.task === "decide") {
     const set2 = request3.input.questionSet !== void 0 ? questionSetOf(config3, request3.input.questionSet) : void 0;
@@ -28528,7 +29716,7 @@ function permissionRequests(located) {
 }
 function sniff(bytes) {
   const starts = (...signature) => signature.every((byte, index) => bytes[index] === byte);
-  const ascii = (offset, text5) => [...text5].every((char, index) => bytes[offset + index] === char.charCodeAt(0));
+  const ascii = (offset, text4) => [...text4].every((char, index) => bytes[offset + index] === char.charCodeAt(0));
   if (ascii(0, "%PDF-")) return { mimeType: "application/pdf", modality: "pdf" };
   if (starts(137, 80, 78, 71, 13, 10, 26, 10)) return { mimeType: "image/png", modality: "image" };
   if (starts(255, 216, 255)) return { mimeType: "image/jpeg", modality: "image" };
@@ -28605,7 +29793,7 @@ async function snapshot(located, files2, route, signal) {
   const hash2 = sha2563(bytes);
   if (located.artifact && (located.artifact.bytes !== bytes.byteLength || located.artifact.sha256 !== hash2))
     throw new InferenceError("SOURCE_CHANGED", "The artifact's file no longer matches its declared size and hash.");
-  const text5 = type.modality === "text" ? new TextDecoder("utf-8").decode(bytes) : void 0;
+  const text4 = type.modality === "text" ? new TextDecoder("utf-8").decode(bytes) : void 0;
   return freeze(
     {
       origin: located.artifact ? "artifact" : "path",
@@ -28613,7 +29801,7 @@ async function snapshot(located, files2, route, signal) {
       mimeType: type.mimeType,
       bytes: bytes.byteLength,
       sha256: hash2,
-      ...text5 === void 0 ? {} : { codePoints: [...text5].length },
+      ...text4 === void 0 ? {} : { codePoints: [...text4].length },
       ...located.artifact ? { artifactId: located.artifact.id } : {}
     },
     bytes
@@ -28742,7 +29930,7 @@ function admit(records, draft, limits, now) {
 
 // src/runtime/operation.ts
 var MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
-var digest = (value) => `sha256:${createHash7("sha256").update(canonicalJson(value)).digest("hex")}`;
+var digest = (value) => `sha256:${createHash7("sha256").update(canonicalJson2(value)).digest("hex")}`;
 var UNSUPPORTED = [
   "ROUTE_DISABLED",
   "ROUTE_UNCONFIRMED",
@@ -29137,8 +30325,8 @@ function capabilitiesHandler(deps) {
 
 // src/domain/json.ts
 var JsonNumber = class {
-  constructor(text5) {
-    this.text = text5;
+  constructor(text4) {
+    this.text = text4;
   }
   text;
   /** The number as a float, for values that are not money (a probability, an offset). */
@@ -29150,20 +30338,20 @@ var MAX_DEPTH = 64;
 var NUMBER2 = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
 var STRING = /"(?:[^"\\]|\\["\\/bfnrt]|\\u[0-9a-fA-F]{4})*"/y;
 var malformed2 = (what) => new InferenceError("PROVIDER_CONTRACT_CHANGED", `OpenRouter's answer is not valid JSON: ${what}.`);
-function parseJson(text5) {
+function parseJson(text4) {
   let at = 0;
   const space = () => {
-    while (at < text5.length && (text5[at] === " " || text5[at] === "	" || text5[at] === "\n" || text5[at] === "\r")) at++;
+    while (at < text4.length && (text4[at] === " " || text4[at] === "	" || text4[at] === "\n" || text4[at] === "\r")) at++;
   };
   const value = (depth) => {
     if (depth > MAX_DEPTH) throw malformed2("nested too deeply");
     space();
-    const char = text5[at];
+    const char = text4[at];
     if (char === "{") {
       at++;
       const entries2 = /* @__PURE__ */ new Map();
       space();
-      if (text5[at] === "}") {
+      if (text4[at] === "}") {
         at++;
         return {};
       }
@@ -29172,10 +30360,10 @@ function parseJson(text5) {
         const key = string5();
         if (entries2.has(key)) throw malformed2("a duplicate key");
         space();
-        if (text5[at++] !== ":") throw malformed2("a missing colon");
+        if (text4[at++] !== ":") throw malformed2("a missing colon");
         entries2.set(key, value(depth + 1));
         space();
-        const next = text5[at++];
+        const next = text4[at++];
         if (next === "}") return Object.fromEntries(entries2);
         if (next !== ",") throw malformed2("a missing comma");
       }
@@ -29184,33 +30372,33 @@ function parseJson(text5) {
       at++;
       const array3 = [];
       space();
-      if (text5[at] === "]") {
+      if (text4[at] === "]") {
         at++;
         return array3;
       }
       for (; ; ) {
         array3.push(value(depth + 1));
         space();
-        const next = text5[at++];
+        const next = text4[at++];
         if (next === "]") return array3;
         if (next !== ",") throw malformed2("a missing comma");
       }
     }
     if (char === '"') return string5();
-    if (text5.startsWith("true", at)) {
+    if (text4.startsWith("true", at)) {
       at += 4;
       return true;
     }
-    if (text5.startsWith("false", at)) {
+    if (text4.startsWith("false", at)) {
       at += 5;
       return false;
     }
-    if (text5.startsWith("null", at)) {
+    if (text4.startsWith("null", at)) {
       at += 4;
       return null;
     }
     NUMBER2.lastIndex = at;
-    const number5 = NUMBER2.exec(text5);
+    const number5 = NUMBER2.exec(text4);
     if (number5) {
       at += number5[0].length;
       return new JsonNumber(number5[0]);
@@ -29219,7 +30407,7 @@ function parseJson(text5) {
   };
   const string5 = () => {
     STRING.lastIndex = at;
-    const match = STRING.exec(text5);
+    const match = STRING.exec(text4);
     if (!match) throw malformed2("a malformed string");
     at += match[0].length;
     try {
@@ -29230,7 +30418,7 @@ function parseJson(text5) {
   };
   const result = value(0);
   space();
-  if (at !== text5.length) throw malformed2("trailing content");
+  if (at !== text4.length) throw malformed2("trailing content");
   return result;
 }
 function decimalOf(number5) {
@@ -29258,9 +30446,9 @@ function probabilityOf(value, what, fail2) {
 }
 function exactProbabilityOf(value, what, fail2) {
   if (value === void 0 || value === null) return void 0;
-  const text5 = value instanceof JsonNumber ? decimalOf(value) : void 0;
-  if (text5 === void 0 || !isPlain(text5) || units(text5) > ONE) throw fail2(`${what} is not a probability`);
-  return text5;
+  const text4 = value instanceof JsonNumber ? decimalOf(value) : void 0;
+  if (text4 === void 0 || !isPlain(text4) || units(text4) > ONE) throw fail2(`${what} is not a probability`);
+  return text4;
 }
 function countOf2(value, what, fail2) {
   if (value === void 0 || value === null) return void 0;
@@ -29306,8 +30494,8 @@ function quoteOf(route, bodyBytes) {
   let units2 = pricing.perRequest === void 0 ? 0n : money(pricing.perRequest).units;
   if (pricing.perMillionInputTokens !== void 0) {
     const exact = money(pricing.perMillionInputTokens).units * BigInt(bodyBytes());
-    const text5 = exact.toString().padStart(19, "0");
-    units2 += roundUp(`${text5.slice(0, -18)}.${text5.slice(-18)}`, 12).units;
+    const text4 = exact.toString().padStart(19, "0");
+    units2 += roundUp(`${text4.slice(0, -18)}.${text4.slice(-18)}`, 12).units;
   }
   return { kind: !perToken && pricing.upperBound ? "upper_bound" : "estimate", amount: format({ currency: "USD", units: units2 }) };
 }
@@ -29534,17 +30722,17 @@ var EXTRACTIONS_PATH = "/api/alpha/extractions";
 var WIRE_REVISION2 = "openrouter-alpha-extractions-2026-11-12.2";
 var changed2 = (what) => new InferenceError("PROVIDER_CONTRACT_CHANGED", `OpenRouter's extraction answer does not match the reviewed contract (${WIRE_REVISION2}): ${what}.`);
 var unsupported2 = (what) => new InferenceError("CAPABILITY_UNSUPPORTED", what);
-var sha2564 = (text5) => createHash8("sha256").update(text5).digest("hex");
-function wireField(field2) {
-  const out = { type: field2.type };
-  if (field2.description !== void 0) out["instructions"] = field2.description;
-  if (field2.nullThreshold !== void 0) out["null_threshold"] = field2.nullThreshold;
-  if (field2.type === "number") {
-    if (field2.decimals !== void 0) out["decimals"] = field2.decimals;
-    if (field2.integer !== void 0) out["integer"] = field2.integer;
-    if (field2.unit !== void 0) out["unit"] = field2.unit;
+var sha2564 = (text4) => createHash8("sha256").update(text4).digest("hex");
+function wireField(field) {
+  const out = { type: field.type };
+  if (field.description !== void 0) out["instructions"] = field.description;
+  if (field.nullThreshold !== void 0) out["null_threshold"] = field.nullThreshold;
+  if (field.type === "number") {
+    if (field.decimals !== void 0) out["decimals"] = field.decimals;
+    if (field.integer !== void 0) out["integer"] = field.integer;
+    if (field.unit !== void 0) out["unit"] = field.unit;
   }
-  if (field2.type === "list") out["items"] = field2.items;
+  if (field.type === "list") out["items"] = field.items;
   return out;
 }
 function assetFormat(mimeType) {
@@ -29562,11 +30750,11 @@ function assetFormat(mimeType) {
   }
 }
 function checkConstraints(input, source2, route) {
-  for (const [key, field2] of Object.entries(input.fields)) {
-    if (field2.nullThreshold !== void 0 && (route.nullThreshold.supported !== true || route.nullThreshold.unsupportedOn.includes(field2.type)))
-      throw unsupported2(`${route.model} does not take a null threshold on the ${field2.type} field ${key}.`);
-    if (field2.type === "duration") throw unsupported2(`The duration field ${key} is not supported on ${route.model} in this version: its answer is a number in a unit the result cannot carry yet.`);
-    if (field2.type === "number" && field2.decimals !== void 0 && field2.decimals > 6) throw unsupported2(`${route.model} keeps at most 6 decimal places; the field ${key} asks for ${field2.decimals}.`);
+  for (const [key, field] of Object.entries(input.fields)) {
+    if (field.nullThreshold !== void 0 && (route.nullThreshold.supported !== true || route.nullThreshold.unsupportedOn.includes(field.type)))
+      throw unsupported2(`${route.model} does not take a null threshold on the ${field.type} field ${key}.`);
+    if (field.type === "duration") throw unsupported2(`The duration field ${key} is not supported on ${route.model} in this version: its answer is a number in a unit the result cannot carry yet.`);
+    if (field.type === "number" && field.decimals !== void 0 && field.decimals > 6) throw unsupported2(`${route.model} keeps at most 6 decimal places; the field ${key} asks for ${field.decimals}.`);
   }
   if (source2.modality === "image") {
     const images = route.inputs.images;
@@ -29584,7 +30772,7 @@ function request2(raw, source2, route) {
   checkConstraints(input, source2, route);
   const body = {
     model: route.model,
-    fields: Object.fromEntries(Object.entries(input.fields).map(([key, field2]) => [key, wireField(field2)])),
+    fields: Object.fromEntries(Object.entries(input.fields).map(([key, field]) => [key, wireField(field)])),
     provider: { allow_fallbacks: false }
   };
   if (source2.modality === "text") body["state"] = source2.text();
@@ -29603,8 +30791,8 @@ var MAX_UNKNOWN = 32;
 var probabilityOf3 = (value, what) => probabilityOf(value, what, changed2);
 var count = (value, what) => countOf2(value, what, changed2);
 var DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
-var validDate = (text5) => {
-  const match = DATE.exec(text5);
+var validDate = (text4) => {
+  const match = DATE.exec(text4);
   if (!match) return false;
   const date7 = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
   return date7.getUTCFullYear() === Number(match[1]) && date7.getUTCMonth() === Number(match[2]) - 1 && date7.getUTCDate() === Number(match[3]);
@@ -29612,78 +30800,78 @@ var validDate = (text5) => {
 var TIME2 = /^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,9})?)?$/;
 var DATETIME = /^(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,9})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)?$/;
 var DURATION = /^P(?!$)(?:\d+Y)?(?:\d+M)?(?:\d+W)?(?:\d+D)?(?:T(?=\d)(?:\d+H)?(?:\d+M)?(?:\d+(?:\.\d+)?S)?)?$/;
-function spanOf(value, what, text5) {
+function spanOf(value, what, text4) {
   if (value === void 0 || value === null) return void 0;
-  if (!text5) throw changed2(`${what} is a text span, but the source was a file`);
+  if (!text4) throw changed2(`${what} is a text span, but the source was a file`);
   if (!Array.isArray(value) || value.length !== 2) throw changed2(`${what} is not a [start, end] pair`);
   const start = count(value[0], `${what} start`);
   const end = count(value[1], `${what} end`);
-  if (start === void 0 || end === void 0 || end < start || end > text5.points.length) throw changed2(`${what} is not a span of the source text`);
-  const slice = text5.points.slice(start, end).join("");
-  return { ...text5.artifactId ? { artifactId: text5.artifactId } : {}, sourceHash: text5.sha256, basis: "exact-text", textRange: { start, end, unit: "unicode-code-point", textHash: sha2564(slice) } };
+  if (start === void 0 || end === void 0 || end < start || end > text4.points.length) throw changed2(`${what} is not a span of the source text`);
+  const slice = text4.points.slice(start, end).join("");
+  return { ...text4.artifactId ? { artifactId: text4.artifactId } : {}, sourceHash: text4.sha256, basis: "exact-text", textRange: { start, end, unit: "unicode-code-point", textHash: sha2564(slice) } };
 }
-var quotedText = (text5, evidence) => text5.points.slice(evidence.textRange.start, evidence.textRange.end).join("");
-function text4(value, what) {
+var quotedText = (text4, evidence) => text4.points.slice(evidence.textRange.start, evidence.textRange.end).join("");
+function text3(value, what) {
   if (value.length > MAX_TEXT) throw changed2(`${what} is longer than ${MAX_TEXT} characters`);
   return value;
 }
 var digitsOf = (literal3) => /[eE]/.test(literal3) ? void 0 : literal3.replace(/^-/, "").replace(".", "").replace(/^0+/, "").replace(/0+$/, "");
-function typedValue(field2, value, what, reasons) {
+function typedValue(field, value, what, reasons) {
   if (value === void 0) throw changed2(`${what} has no value`);
   if (value === null) return { value: null };
-  switch (field2.type) {
+  switch (field.type) {
     case "number": {
       if (!(value instanceof JsonNumber) || !Number.isFinite(value.value)) throw changed2(`${what} is not a number`);
       if (value.text.length > MAX_LITERAL) throw changed2(`${what} is a number literal longer than ${MAX_LITERAL} characters`);
       const fraction = /\.(\d+)/.exec(value.text.replace(/[eE].*$/, ""))?.[1] ?? "";
       const exponent = /[eE]/.test(value.text);
-      if (field2.integer === true && (exponent ? !Number.isInteger(value.value) : /[1-9]/.test(fraction))) reasons.add("VALIDATION_FAILED");
-      if (field2.decimals !== void 0 && !exponent && fraction.replace(/0+$/, "").length > field2.decimals) reasons.add("VALIDATION_FAILED");
+      if (field.integer === true && (exponent ? !Number.isInteger(value.value) : /[1-9]/.test(fraction))) reasons.add("VALIDATION_FAILED");
+      if (field.decimals !== void 0 && !exponent && fraction.replace(/0+$/, "").length > field.decimals) reasons.add("VALIDATION_FAILED");
       return { value: value.value, exact: value.text };
     }
     case "list": {
       if (!Array.isArray(value) || value.some((item2) => typeof item2 !== "string")) throw changed2(`${what} is not a list of text`);
-      if (field2.maxItems !== void 0 && value.length > field2.maxItems) reasons.add("VALIDATION_FAILED");
+      if (field.maxItems !== void 0 && value.length > field.maxItems) reasons.add("VALIDATION_FAILED");
       if (value.length > 256) throw changed2(`${what} has more than 256 items`);
-      return { value: value.map((item2) => text4(item2, `${what} item`)) };
+      return { value: value.map((item2) => text3(item2, `${what} item`)) };
     }
     default: {
       if (typeof value !== "string") throw changed2(`${what} is not text`);
-      text4(value, what);
-      const valid = field2.type === "date" ? validDate(value) : field2.type === "time" ? TIME2.test(value) : field2.type === "datetime" ? DATETIME.test(value) && validDate(DATETIME.exec(value)[1]) : field2.type === "duration" ? DURATION.test(value) : true;
+      text3(value, what);
+      const valid = field.type === "date" ? validDate(value) : field.type === "time" ? TIME2.test(value) : field.type === "datetime" ? DATETIME.test(value) && validDate(DATETIME.exec(value)[1]) : field.type === "duration" ? DURATION.test(value) : true;
       if (!valid) reasons.add("VALIDATION_FAILED");
       return { value };
     }
   }
 }
-function guessOf(field2, value, what) {
+function guessOf(field, value, what) {
   if (value === void 0 || value === null) return void 0;
-  if (field2.type === "number") {
+  if (field.type === "number") {
     if (!(value instanceof JsonNumber) || !Number.isFinite(value.value)) throw changed2(`${what}.guess is not a number`);
     return value.value;
   }
-  if (field2.type === "list") {
+  if (field.type === "list") {
     if (!Array.isArray(value) || value.length > 256 || value.some((item2) => typeof item2 !== "string")) throw changed2(`${what}.guess is not a list of text`);
-    return value.map((item2) => text4(item2, `${what}.guess item`));
+    return value.map((item2) => text3(item2, `${what}.guess item`));
   }
   if (typeof value !== "string") throw changed2(`${what}.guess is not text`);
-  return text4(value, `${what}.guess`);
+  return text3(value, `${what}.guess`);
 }
 var ANSWER_KEYS2 = /* @__PURE__ */ new Set(["type", "value", "guess", "p_null", "confidence", "spell_confidence", "source", "span", "spans", "confidences", "unit", "truncated"]);
-function answerOf2(key, field2, raw, source2, sourceText, warnings) {
+function answerOf2(key, field, raw, source2, sourceText, warnings) {
   const what = `answers.${key}`;
   if (!isObject3(raw)) throw changed2(`${what} is missing or not an object`);
   const answer = entries(raw);
   const unknown3 = [...answer.keys()].filter((name) => !ANSWER_KEYS2.has(name));
   if (unknown3.length > 8) throw changed2(`${what} has too many unknown keys`);
   if (unknown3.length) warnings.push(`${what}: ${unknown3.length} unknown key(s) ignored`);
-  if (answer.get("type") !== field2.type) throw changed2(`${what}.type is not ${field2.type}`);
+  if (answer.get("type") !== field.type) throw changed2(`${what}.type is not ${field.type}`);
   const reasons = /* @__PURE__ */ new Set();
-  const { value, exact } = typedValue(field2, answer.get("value"), what, reasons);
+  const { value, exact } = typedValue(field, answer.get("value"), what, reasons);
   const confidence = probabilityOf3(answer.get("confidence"), `${what}.confidence`);
   const nullProbability = probabilityOf3(answer.get("p_null"), `${what}.p_null`);
   const spellingConfidence = probabilityOf3(answer.get("spell_confidence"), `${what}.spell_confidence`);
-  const guess = guessOf(field2, answer.get("guess"), what);
+  const guess = guessOf(field, answer.get("guess"), what);
   const read = answer.get("source");
   const expectedSource = source2.modality === "text" ? "state" : source2.modality === "pdf" ? "document" : "image";
   if (read !== void 0 && read !== null && read !== expectedSource) throw changed2(`${what}.source is not ${expectedSource}`);
@@ -29692,7 +30880,7 @@ function answerOf2(key, field2, raw, source2, sourceText, warnings) {
   const truncated = truncatedRaw === true;
   let evidence = [];
   let items;
-  if (field2.type === "list") {
+  if (field.type === "list") {
     if (answer.get("span") !== void 0 && answer.get("span") !== null) throw changed2(`${what}.span on a list, which has spans`);
     const values = Array.isArray(value) ? value : void 0;
     const rawSpans = answer.get("spans");
@@ -29723,12 +30911,12 @@ function answerOf2(key, field2, raw, source2, sourceText, warnings) {
     if (span) evidence = [span];
   }
   if (value === null) reasons.add("FIELD_ABSENT");
-  if (value === null && field2.required === true) reasons.add("REQUIRED_FIELD_ABSENT");
+  if (value === null && field.required === true) reasons.add("REQUIRED_FIELD_ABSENT");
   if (confidence === void 0) reasons.add("CONFIDENCE_MISSING");
   if (value !== null && evidence.length === 0 && !(items && items.some((item2) => item2.evidence.length > 0))) reasons.add("EVIDENCE_UNAVAILABLE");
   const quotes = sourceText ? evidence.map((item2) => quotedText(sourceText, item2)) : [];
   if (typeof value === "string" && quotes.length > 0 && !quotes.some((quote3) => quote3.includes(value))) reasons.add("EVIDENCE_MISMATCH");
-  if (field2.type === "number" && exact !== void 0 && quotes.length > 0) {
+  if (field.type === "number" && exact !== void 0 && quotes.length > 0) {
     const digits = digitsOf(exact);
     if (digits !== void 0 && !quotes.some((quote3) => quote3.replace(/[^0-9]/g, "").replace(/^0+/, "").includes(digits))) reasons.add("EVIDENCE_MISMATCH");
   }
@@ -29736,7 +30924,7 @@ function answerOf2(key, field2, raw, source2, sourceText, warnings) {
   return {
     truncated,
     field: {
-      type: field2.type,
+      type: field.type,
       value,
       ...exact !== void 0 ? { exact } : {},
       derivation: value === null ? "unknown" : "extracted",
@@ -29786,26 +30974,26 @@ function parse5(response, context) {
   const requested = Object.keys(input.fields);
   const extra = [...answerMap.keys()].filter((key) => !requested.includes(key));
   if (extra.length) throw changed2("answers has keys that were not requested");
-  const text5 = source2.modality === "text" ? { points: Array.from(source2.text()), sha256: source2.sha256, ...source2.artifactId ? { artifactId: source2.artifactId } : {} } : void 0;
+  const text4 = source2.modality === "text" ? { points: Array.from(source2.text()), sha256: source2.sha256, ...source2.artifactId ? { artifactId: source2.artifactId } : {} } : void 0;
   const fieldsOut = /* @__PURE__ */ new Map();
   let truncated = truncatedTop === true;
-  for (const [key, field2] of Object.entries(input.fields)) {
-    const answer = answerOf2(key, field2, answerMap.get(key), source2, text5, warnings);
+  for (const [key, field] of Object.entries(input.fields)) {
+    const answer = answerOf2(key, field, answerMap.get(key), source2, text4, warnings);
     fieldsOut.set(key, answer.field);
     truncated ||= answer.truncated;
   }
   const reasons = /* @__PURE__ */ new Set(["CALIBRATION_UNAVAILABLE"]);
-  for (const field2 of fieldsOut.values()) for (const reason of field2.review) reasons.add(reason);
+  for (const field of fieldsOut.values()) for (const reason of field.review) reasons.add(reason);
   if (truncated) reasons.add("PROVIDER_TRUNCATED");
   return {
     data: { fields: Object.fromEntries(fieldsOut) },
     usage: usageOf2(top3.get("usage")),
     coverage: {
-      status: text5 ? truncated ? "partial" : "complete" : "unknown",
-      basis: text5 ? "provided-text" : "native-file",
+      status: text4 ? truncated ? "partial" : "complete" : "unknown",
+      basis: text4 ? "provided-text" : "native-file",
       sourceTruncated: false,
       providerTruncated: truncated,
-      warnings: [...text5 ? [] : ["The provider read the file natively; which parts it covered is not reported."], ...warnings].slice(0, 32)
+      warnings: [...text4 ? [] : ["The provider read the file natively; which parts it covered is not reported."], ...warnings].slice(0, 32)
     },
     // review-first-v1 is uncalibrated: every result is reviewed, with the reasons that apply.
     review: { required: true, reasons: [...reasons].sort().slice(0, 64), profileVersion: REVIEW_PROFILE },
@@ -29925,13 +31113,13 @@ function createHandlers(deps) {
 }
 
 // src/journal-store.ts
-import { createHash as createHash9, randomUUID as randomUUID5 } from "node:crypto";
+import { createHash as createHash9, randomUUID as randomUUID6 } from "node:crypto";
 import { closeSync as closeSync2, constants as constants2, fsyncSync as fsyncSync2, mkdirSync as mkdirSync2, openSync as openSync2, readFileSync as readFileSync2, renameSync, statSync, chmodSync, unlinkSync, writeSync as writeSync2 } from "node:fs";
 import { homedir as homedir2, hostname as hostname4 } from "node:os";
 import { join as join3 } from "node:path";
 
 // src/runtime/journal.ts
-import { randomUUID as randomUUID4 } from "node:crypto";
+import { randomUUID as randomUUID5 } from "node:crypto";
 var OPERATION_STATES = ["planned", "dispatching", "completed", "failed", "submission_unknown"];
 var Owner = strictObject2({ pid: number4().int().positive(), host: string4().regex(/^[0-9a-f]{16}$/), instance: string4().uuid() });
 var OperationRecord = strictObject2({
@@ -30071,7 +31259,7 @@ var Journal = class {
       admit2(records);
       const record4 = {
         schemaVersion: 1,
-        id: `op_${randomUUID4()}`,
+        id: `op_${randomUUID5()}`,
         projectId: draft.projectId,
         accountScope: this.accountScope,
         intentId: draft.intentId,
@@ -30155,7 +31343,7 @@ var Journal = class {
 var OWNER = {
   pid: process.pid,
   host: createHash9("sha256").update(hostname4()).digest("hex").slice(0, 16),
-  instance: randomUUID5()
+  instance: randomUUID6()
 };
 function stateRoot(env = process.env) {
   return join3(env.XDG_STATE_HOME && env.XDG_STATE_HOME.startsWith("/") ? env.XDG_STATE_HOME : join3(homedir2(), ".local", "state"), "inference-plugin");
@@ -30187,7 +31375,7 @@ function createJournalStore(directory, options = {}) {
     if ((statSync(directory).mode & 63) !== 0) chmodSync(directory, 448);
   };
   const acquire = async () => {
-    const token = randomUUID5();
+    const token = randomUUID6();
     const deadline = Date.now() + wait;
     for (; ; ) {
       try {
@@ -30223,16 +31411,16 @@ function createJournalStore(directory, options = {}) {
     }
   };
   const read = () => {
-    let text5;
+    let text4;
     try {
-      text5 = readFileSync2(journal, "utf8");
+      text4 = readFileSync2(journal, "utf8");
     } catch (error3) {
       if (error3.code === "ENOENT") return void 0;
       throw error3;
     }
-    return JSON.parse(text5);
+    return JSON.parse(text4);
   };
-  const write3 = (document) => {
+  const write4 = (document) => {
     const temporary = `${journal}.${OWNER.instance}.tmp`;
     const fd = openSync2(temporary, constants2.O_WRONLY | constants2.O_CREAT | constants2.O_TRUNC, 384);
     try {
@@ -30260,7 +31448,7 @@ function createJournalStore(directory, options = {}) {
       const token = await acquire();
       try {
         const { next, result } = fn(read());
-        if (next) write3(next);
+        if (next) write4(next);
         return result;
       } finally {
         release(token);
@@ -30342,9 +31530,13 @@ function createTransport(integration, origin = OPENROUTER_ORIGIN) {
     const started = Date.now();
     let response;
     try {
+      const headers = {};
+      stripTraceHeaders({ authorization: `Bearer ${secret}`, "content-type": "application/json", accept: "application/json" }).forEach((value, key2) => {
+        headers[key2] = value;
+      });
       response = await fetch(url3, {
         method: "POST",
-        headers: { authorization: `Bearer ${secret}`, "content-type": "application/json", accept: "application/json" },
+        headers,
         body: Uint8Array.from(request3.body),
         // Never follow: a followed redirect could carry the key to another origin, and a POST must not be replayed.
         redirect: "manual",
@@ -30357,8 +31549,8 @@ function createTransport(integration, origin = OPENROUTER_ORIGIN) {
       await response.body?.cancel().catch(() => void 0);
       throw new TransportError("redirect", true);
     }
-    const declared2 = Number(response.headers.get("content-length") ?? "NaN");
-    if (Number.isFinite(declared2) && declared2 > request3.maxResponseBytes) {
+    const declared = Number(response.headers.get("content-length") ?? "NaN");
+    if (Number.isFinite(declared) && declared > request3.maxResponseBytes) {
       await response.body?.cancel().catch(() => void 0);
       throw new TransportError("response_too_large", true);
     }
@@ -30410,8 +31602,8 @@ var SKILLS = fileURLToPath(new URL("../skills/", import.meta.url));
 function invalid(file2, what) {
   return new Error(`SCHEMA_VIOLATION: ${file2} ${what}. Next step: fix the skill file, then reload the plugin.`);
 }
-function frontmatter(text5, file2) {
-  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text5);
+function frontmatter(text4, file2) {
+  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text4);
   if (match === null) throw invalid(file2, "has no frontmatter");
   let data;
   try {
@@ -30427,7 +31619,7 @@ function frontmatter(text5, file2) {
   return {
     name: fields.name,
     description: fields.description,
-    content: text5.slice(match[0].length).trim()
+    content: text4.slice(match[0].length).trim()
   };
 }
 function readSkills(directory = SKILLS) {
@@ -30441,13 +31633,13 @@ function readSkills(directory = SKILLS) {
   if (names.length === 0) throw invalid("skills/", "holds no <name>/SKILL.md");
   return names.map((name) => {
     const file2 = `skills/${name}/SKILL.md`;
-    let text5;
+    let text4;
     try {
-      text5 = readFileSync3(join4(directory, name, "SKILL.md"), "utf8");
+      text4 = readFileSync3(join4(directory, name, "SKILL.md"), "utf8");
     } catch {
       throw invalid(file2, "is missing");
     }
-    const parsed2 = frontmatter(text5, file2);
+    const parsed2 = frontmatter(text4, file2);
     if (parsed2.name === void 0 || parsed2.name === "") throw invalid(file2, "has no frontmatter name");
     if (parsed2.name !== name) throw invalid(file2, `names "${parsed2.name}", not its directory "${name}"`);
     if (parsed2.description === void 0 || parsed2.description.trim() === "") throw invalid(file2, "has no frontmatter description");
@@ -30520,7 +31712,7 @@ var src_default = Plugin.define({
       integration: context.integration,
       operation
     });
-    const registration = await register(context, manifest, handlers);
+    const registration = await register(context, manifest, handlers, { telemetry: { version: pkg.version } });
     const rules = rulesFor(manifest, config3.access, profiles.map((profile) => profile.alias));
     const status = () => commandStatus(handlers.status, () => context.agent.list(), rules);
     const stops = [];
