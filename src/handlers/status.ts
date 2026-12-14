@@ -28,8 +28,12 @@ export function statusHandler(deps: HandlerDeps): MethodHandler {
         // status says error and its next step names the alias.
         for (const account of accounts) if (account.state === "error" && account.reason !== undefined) problems.push(`${account.alias}: ${account.reason}`)
       }
-      // Every status list reaches the recorder, including the empty one: only a changed account writes an event.
-      telemetry.record(accounts)
+      // Every status list reaches the recorder, including the empty one: only a changed account writes an event. The
+      // call's trace is carried onto it, so a status transition continues the trace that asked for it.
+      telemetry.record(accounts, {
+        traceparent: call.traceparent,
+        ...(call.tracestate === undefined ? {} : { tracestate: call.tracestate }),
+      })
       // The agent list is unknown, never zero, when it cannot be read: statusAnswer adds a failed result to problems.
       return statusAnswer({
         manifest: deps.manifest,

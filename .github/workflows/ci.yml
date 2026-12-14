@@ -1,11 +1,11 @@
 name: CI
 
-# Four jobs above the required check. `plugin` calls the organisation's reusable plugin CI: lint, typecheck, the
+# Five jobs above the required check. `plugin` calls the organisation's reusable plugin CI: lint, typecheck, the
 # committed bundle, `npm test` on Node, plugin-kit's contract and generated-docs checks, the docs site, actionlint and
-# an OpenCode install smoke test. `suite` runs the suites that need Bun: the unit suite, the recorded conformance, the
-# real host and the packed package. `docs` builds the site and proves it carries its own faces. `brand` proves no file
-# names another product, and that the guard fails on a planted name. `ci` is the one required check: it passes only when
-# every job passed.
+# an OpenCode 2.5.1 install smoke test. `suite` runs the suites that need Bun: the unit suite, the recorded conformance,
+# the real host and the packed package. `docs` builds the site and proves it carries its own faces. `brand` proves no
+# file names another product, and that the guard fails on a planted name. `repo-check` runs the organisation's
+# repository standards check (decision 0058). `ci` is the one required check: it passes only when every job passed.
 #
 # It runs locally too: npm ci --ignore-scripts && npm run check
 #
@@ -39,10 +39,11 @@ jobs:
   # aggregate below is that check.
   plugin:
     name: plugin
-    uses: we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-ci.yml@9845d9676dc7424f09171cec82ebefa97e77b88a
+    uses: we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-ci.yml@master
     with:
       runner: boxd-public
       install: true
+      opencode-version: "2.5.1"
 
   # Bun runs the suites. The reusable plugin CI sets up no Bun, so the unit, conformance, host and pack suites stay
   # here, and the required `ci` job needs this one.
@@ -144,12 +145,22 @@ jobs:
           bash ./scripts/check-brand.sh --self-test
           bash ./scripts/check-brand.sh
 
+  # The organisation's repository standards check (decision 0058): the README's managed header, the AGENTS.md
+  # baseline and its budget, CODEOWNERS, the docs' OpenMono pins, the workflows' pins and runner labels, and the house
+  # style. It runs the same check the owner runs locally with `repo-check --local`.
+  repo-check:
+    name: repo-check
+    uses: we-the-rebel-alliance/.github/.github/workflows/reusable-repository-check.yml@master
+    with:
+      runner: boxd-public
+      kind: plugin
+
   # The one check the branch rule requires (`ci`): it passes only when every job above passed, and a skipped job is
   # not a pass.
   ci:
     name: ci
     if: always()
-    needs: [plugin, suite, docs, brand]
+    needs: [plugin, suite, docs, brand, repo-check]
     runs-on: boxd-public
     timeout-minutes: 5
     steps:

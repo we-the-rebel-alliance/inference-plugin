@@ -1,9 +1,39 @@
 # Inference plugin for OpenCode
 
+<!-- header:start -->
+<!-- header:meta {"title":"Inference","tagline_1":"Typed extraction and decisions in OpenCode.","tagline_2":"Evidence-tracked fields and calibrated scoring.","strip":"plugin-contract \u00b7 OpenRouter \u00b7 OpenMono docs","licence":"MIT","lang":"TypeScript","has_release":true} -->
+
+<div align="center">
+
 [![ci](https://github.com/we-the-rebel-alliance/inference-plugin/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/we-the-rebel-alliance/inference-plugin/actions/workflows/ci.yml)
-[![docs](https://img.shields.io/badge/docs-we--the--rebel--alliance.github.io%2Finference--plugin-blue)](https://we-the-rebel-alliance.github.io/inference-plugin/)
-[![release](https://img.shields.io/github/v/release/we-the-rebel-alliance/inference-plugin?logo=github)](https://github.com/we-the-rebel-alliance/inference-plugin/releases/latest)
-[![licence: MIT](https://img.shields.io/badge/licence-MIT-yellow)](LICENSE)
+[![docs](https://img.shields.io/badge/docs-mkdocs%20material-blue.svg)](https://we-the-rebel-alliance.github.io/inference-plugin/)
+[![release](https://img.shields.io/github/v/release/we-the-rebel-alliance/inference-plugin?include_prereleases&label=release&logo=github)](https://github.com/we-the-rebel-alliance/inference-plugin/releases)
+[![licence](https://img.shields.io/badge/licence-MIT-yellow.svg)](LICENSE)
+[![runtime](https://img.shields.io/badge/runtime-TypeScript-orange.svg)](#development)
+
+</div>
+
+```text
+ ___        __
+|_ _|_ __  / _| ___ _ __ ___ _ __   ___ ___
+ | || '_ \| |_ / _ \ '__/ _ \ '_ \ / __/ _ \
+ | || | | |  _|  __/ | |  __/ | | | (_|  __/
+|___|_| |_|_|  \___|_|  \___|_| |_|\___\___|
+
+   Typed extraction and decisions in OpenCode.
+   Evidence-tracked fields and calibrated scoring.
+```
+
+<div align="center">
+
+**Typed extraction and decisions in OpenCode. Evidence-tracked fields and calibrated scoring.**
+plugin-contract · OpenRouter · OpenMono docs
+
+[Docs](https://we-the-rebel-alliance.github.io/inference-plugin/) · [Quickstart](#30-second-start) · [Contract](docs/reference/contract.md) · [Development](#development) · [Security](https://github.com/we-the-rebel-alliance/inference-plugin/security/policy)
+
+</div>
+
+<!-- header:end -->
 
 Inference is an OpenCode plugin on [plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0. It
 sends text, a local file or an artifact that a call supplies to OpenRouter's alpha Extractions and Decisions APIs, and
@@ -34,8 +64,8 @@ evidence and the price in front of them. Several OpenRouter accounts can be sign
   `we-the-rebel-alliance-inference-plugin-X.Y.Z.tgz` for `@we-the-rebel-alliance/inference-plugin`, with capability
   manifest version 1 and result `schemaVersion` 1; `conformance.json`, the plugin-contract v0 conformance report; and
   `SHA256SUMS`, the checksums of both files.
-- **Consumes:** plugin-contract v0.5.0 at commit `998140ecede77730e394dbde4dbdbc5fdb253557`, pinned in
-  `package-lock.json`; the OpenCode 2.4.5 plugin API, tested at 2.4.5 within `>=2.4.1 <2.5.0`; and OpenRouter's
+- **Consumes:** plugin-contract v0.6.0 at commit `b3af392c48abf670a85706b13230af0db119d63e`, pinned in
+  `package-lock.json`; the OpenCode 2.5.1 plugin API, tested at 2.5.1 within `>=2.4.5 <2.6.0`; and OpenRouter's
   alpha Extractions and Decisions APIs at wire revisions `openrouter-alpha-extractions-2026-11-12.2` and
   `openrouter-alpha-decisions-2026-11-12.2`.
 - **Run by:** the OpenCode hosts that install it: the hosted OpenCode that `deploy` provisions, and a person's
@@ -60,7 +90,7 @@ evidence and the price in front of them. Several OpenRouter accounts can be sign
 
 ```sh
 # install the plugin from its release tag
-opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.9
+opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.10
 
 # open OpenCode, run /connect, choose Inference, and paste a key from
 # https://openrouter.ai/settings/keys; then ask for a field, for example:
@@ -136,7 +166,7 @@ Every failure reads `CODE: What happened. Next step: What to do.` The codes are 
 | `SCHEMA_VIOLATION` | an answer does not keep the contract's shape |
 | `PERMISSION_DENIED` | the person's grant does not cover the call, or the person declined the change |
 | `PLAN_INVALID` | the plan is missing, or belongs to another method |
-| `PLAN_USED` | the plan was already used by an earlier commit |
+| `PLAN_USED` | the plan is already in flight or failed after starting |
 | `GRANT_INVALID` | the action grant did not verify, or was already spent |
 | `HOST_UNTESTED` | OpenCode is outside the plugin's tested range |
 | `OPTIONS_INVALID` | the plugin's options do not match their schema |
