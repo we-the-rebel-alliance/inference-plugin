@@ -41,7 +41,7 @@ function contractPin(): { spec: string; tag: string; commit: string } {
 describe("the contract pin", () => {
   test("package.json names a release tag, and the lockfile resolves it over git+https at one commit", () => {
     const { spec, tag, commit } = contractPin()
-    expect(spec).toMatch(/^github:we-the-rebel-alliance\/plugin-contract#v\d+\.\d+\.\d+$/)
+    expect(spec).toMatch(/^git\+https:\/\/github\.com\/we-the-rebel-alliance\/plugin-contract\.git#v\d+\.\d+\.\d+$/)
     expect(commit).toMatch(/^[0-9a-f]{40}$/)
     const lock = JSON.parse(read("package-lock.json")) as {
       packages: Record<string, { version?: string; resolved?: string; devDependencies?: Record<string, string> }>
@@ -61,7 +61,7 @@ describe("the contract pin", () => {
     expect(contract).toContain(tag)
     expect(contract).toContain(commit)
     const testing = read("docs/development/testing.md")
-    expect(testing).toContain(`plugin-contract#${tag}\``)
+    expect(testing).toContain(`plugin-contract.git#${tag}\``)
     expect(testing).toContain(commit)
     const changelog = read("CHANGELOG.md")
     expect(changelog).toContain(`plugin-contract\` ${tag}, commit \`${commit}\``)

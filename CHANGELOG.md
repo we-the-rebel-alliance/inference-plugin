@@ -2,7 +2,25 @@
 
 The release line starts at `v0.0.0`. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-- Unreleased: `plugin-contract` v0.5.0, commit `998140ecede77730e394dbde4dbdbc5fdb253557`, over `git+https://`, passing `{ telemetry: { version: pkg.version } }` to `register(...)` and stripping trace headers in `src/provider/http.ts`.
+## 0.0.10 (2026-12-14)
+
+The move to OpenCode 2.5.1 and `plugin-contract` v0.6.0, with Decision 0058's repository standard. Nothing the plugin
+declares changed.
+
+- **Tested host.** The tested OpenCode release moves to 2.5.1: `@opencode/plugin` and `@opencode/sdk` are `2.5.1`, and
+  the manifest's tested list is `["2.5.1"]`. The supported range moves to `>=2.4.5 <2.6.0`, so a 2.4.5 host stays in
+  range and 2.5.1 is the tested release. The conformance, host and pack suites run on 2.5.1.
+- **Contract pin.** The pin moves to `plugin-contract` v0.6.0, commit `b3af392c48abf670a85706b13230af0db119d63e`, over
+  `git+https://`. The lockfile carries no `git+ssh:` URL. `dist/index.js`, `NOTICE`, `fixtures/conformance.json` and
+  the generated docs are rebuilt from it.
+- **Account telemetry.** `register(...)` is given `{ telemetry: { version: pkg.version } }`, and the status handler
+  passes `call.traceparent` and `call.tracestate` to `accountTelemetry.record(...)`, so an account transition continues
+  the trace of the call that observed it.
+- **Repository standard.** Decision 0058 adds the organisation baseline to `AGENTS.md`, the copyright line to
+  `LICENSE`, the repository check to `ci.yml`, and pins `release.yml` to the reviewed `.github` commit
+  `df619fa03ec7fcd69cf0c415170edc204c6418b9`.
+- **Version.** `package.json`, `package-lock.json`, the bundle, the conformance fixture and the install pins in the
+  README and the docs move to `0.0.10`.
 
 ## 0.0.9 (2026-12-08)
 

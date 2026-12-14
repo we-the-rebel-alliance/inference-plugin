@@ -31,8 +31,8 @@ function deps(overrides: Partial<HandlerDeps> = {}): HandlerDeps {
   const manifest = manifestOf()
   return {
     manifest,
-    version: "0.0.9",
-    hostVersion: "2.4.5",
+    version: "0.0.10",
+    hostVersion: "2.5.1",
     config: loadConfig({}),
     fixture: OPENROUTER_CAPABILITIES,
     profiles: [
@@ -47,7 +47,7 @@ function deps(overrides: Partial<HandlerDeps> = {}): HandlerDeps {
 }
 
 const call = (unguardedAgents: () => Promise<{ ok: true; agents: readonly string[] } | { ok: false; error: string }> = async () => ({ ok: true, agents: [] })): MethodCall =>
-  ({ account: "work", sessionID: "ses_1", agent: "build", messageID: "msg_1", id: "call_1", signal: new AbortController().signal, progress: async () => undefined, door: "rpc", traceparent: "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01", unguardedAgents }) as unknown as MethodCall
+  ({ account: "work", sessionID: "ses_1", agent: "build", messageID: "msg_1", id: "call_1", signal: new AbortController().signal, progress: async () => undefined, door: "rpc", traceparent: "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01", tracestate: "inference=test", unguardedAgents }) as unknown as MethodCall
 
 /** Run `body` with the plugin's default event log under a fresh data root, and hand it the events written there. */
 async function withDataHome(name: string, body: (events: () => readonly TelemetryEvent[]) => Promise<void>): Promise<void> {
@@ -70,8 +70,8 @@ describe("status", () => {
     expect(schema.safeParse(answer).success).toBe(true)
     expect(answer).toMatchObject({
       name: "inference",
-      version: "0.0.9",
-      host: { version: "2.4.5", range: ">=2.4.1 <2.5.0", tested: ["2.4.5"] },
+      version: "0.0.10",
+      host: { version: "2.5.1", range: ">=2.4.5 <2.6.0", tested: ["2.5.1"] },
       state: "needs_sign_in",
       accounts: [
         { alias: "work", state: "needs_sign_in" },
@@ -145,7 +145,10 @@ describe("status", () => {
       const first = events()
       expect(first.map((event) => event.type)).toEqual(["account.needs_sign_in@1", "account.needs_sign_in@1"])
       expect(first.map((event) => event.data["account"])).toEqual(["work", "personal"])
-      expect(first[0]?.source).toBe("plugin://inference/0.0.9")
+      expect(first[0]?.source).toBe("plugin://inference/0.0.10")
+      // The account event continues the call's trace rather than starting a root one.
+      expect(first[0]?.traceparent).toBe("00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01")
+      expect(first[0]?.tracestate).toBe("inference=test")
       for (const event of first) expect(validateEvent(event).ok).toBe(true)
 
       // The same list again changes nothing, so the log gains no line.

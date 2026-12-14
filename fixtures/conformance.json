@@ -24,12 +24,12 @@
     ],
     "status": {
       "name": "inference",
-      "version": "0.0.9",
+      "version": "0.0.10",
       "host": {
-        "version": "2.4.5",
-        "range": ">=2.4.1 <2.5.0",
+        "version": "2.5.1",
+        "range": ">=2.4.5 <2.6.0",
         "tested": [
-          "2.4.5"
+          "2.5.1"
         ]
       },
       "state": "needs_sign_in",
