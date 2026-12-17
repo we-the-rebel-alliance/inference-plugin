@@ -64,7 +64,7 @@ evidence and the price in front of them. Several OpenRouter accounts can be sign
   `we-the-rebel-alliance-inference-plugin-X.Y.Z.tgz` for `@we-the-rebel-alliance/inference-plugin`, with capability
   manifest version 1 and result `schemaVersion` 1; `conformance.json`, the plugin-contract v0 conformance report; and
   `SHA256SUMS`, the checksums of both files.
-- **Consumes:** plugin-contract v0.6.0 at commit `b3af392c48abf670a85706b13230af0db119d63e`, pinned in
+- **Consumes:** plugin-contract v0.8.0 at commit `97fdf34a7deb0aebacf364b94174312a9ed41eff`, pinned in
   `package-lock.json`; the OpenCode 2.5.1 plugin API, tested at 2.5.1 within `>=2.4.5 <2.6.0`; and OpenRouter's
   alpha Extractions and Decisions APIs at wire revisions `openrouter-alpha-extractions-2026-11-12.2` and
   `openrouter-alpha-decisions-2026-11-12.2`.
@@ -80,7 +80,7 @@ evidence and the price in front of them. Several OpenRouter accounts can be sign
   revision; anything else refuses before a file is read, a key is resolved or a byte is sent.
 - **Cost is truthful.** Every result reports its own charge, and a call whose outcome is unknown keeps its reservation
   instead of being counted as free.
-- **Reads are local.** `status`, `probe`, `capabilities` and `plan` resolve no key and send nothing.
+- **Reads are local.** `status`, `accounts_list`, `probe`, `capabilities` and `plan` resolve no key and send nothing.
 - **Two accounts, two journals.** The integration `inference` serves the default account and `inference-<alias>` the
   others, each signed in with `/connect`.
 - **No runtime dependency.** The built entry is committed, so an install needs no build step.
@@ -113,7 +113,7 @@ The docs site is <https://we-the-rebel-alliance.github.io/inference-plugin/>.
 
 ## Capabilities
 
-Every capability is declared in the manifest in `package.json`. The four reads spend nothing; `extract` and `decide`
+Every capability is declared in the manifest in `package.json`. The five reads spend nothing; `extract` and `decide`
 send and can be charged. The table below is generated from the manifest.
 
 <!-- generated:capabilities -->
@@ -122,6 +122,7 @@ send and can be charged. The table below is generated from the manifest.
 | Method | Class | Accounts | Operations |
 |---|---|---|---|
 | `status` | read | none | none |
+| `accounts_list` | read | none | none |
 | `probe` | read | optional | none |
 | `capabilities` | read | none | none |
 | `plan` | read | none | none |

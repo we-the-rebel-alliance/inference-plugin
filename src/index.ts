@@ -48,10 +48,13 @@ export default Plugin.define({
       return module === undefined || config.modules[module]
     })
 
-    const accounts = await registerAccounts(context, manifest, context.options)
-
     const root = stateRoot()
     const journals = new Map<string, Journal>()
+    const accounts = await registerAccounts(context, manifest, context.options, {
+      onRevoke: (_alias, scope) => {
+        if (scope !== undefined) journals.delete(scope)
+      },
+    })
     const operation: OperationRuntime = {
       config,
       fixture: OPENROUTER_CAPABILITIES,
@@ -80,7 +83,10 @@ export default Plugin.define({
       operation,
     })
 
-    const registration = await register(context, manifest, handlers, { telemetry: { version: pkg.version } })
+    const registration = await register(context, manifest, handlers, { telemetry: { version: pkg.version } }).catch(async (error) => {
+      await accounts.dispose().catch(() => undefined)
+      throw error
+    })
 
     // The command posts the same answer the status method returns: one status answer, one place it is built. The rules
     // are the access module's pure function of the manifest and the options, because the registration no longer exposes
@@ -88,7 +94,7 @@ export default Plugin.define({
     const rules = rulesFor(manifest, config.access, profiles.map((profile) => profile.alias))
     const status = () => commandStatus(handlers.status!, () => context.agent.list(), rules)
 
-    const stops: { dispose(): Promise<void> | void }[] = []
+    const stops: { dispose(): Promise<void> | void }[] = [accounts]
     try {
       stops.push(await registerSkills(context, skills))
       stops.push(await context.command.transform(commandTransform({ synthetic: (input) => context.session.synthetic(input), status })))

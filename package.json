@@ -677,6 +677,10 @@
         "class": "read",
         "accounts": "none"
       },
+      "accounts_list": {
+        "class": "read",
+        "accounts": "none"
+      },
       "probe": {
         "class": "read",
         "accounts": "optional"
@@ -739,7 +743,7 @@
     "@opentui/core": "0.8.0",
     "@opentui/solid": "0.8.0",
     "@types/bun": "1.4.4",
-    "@we-the-rebel-alliance/plugin-contract": "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.6.0",
+    "@we-the-rebel-alliance/plugin-contract": "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.8.0",
     "babel-preset-solid": "1.9.16",
     "esbuild": "0.28.2",
     "solid-js": "1.9.16",

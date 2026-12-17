@@ -163,8 +163,9 @@ describe("the package", () => {
 
   test("every declared method is a contract method and status is present; no pass-through MCP server exists", () => {
     const { capabilities } = packageOf()
-    expect(Object.keys(capabilities.methods).sort()).toEqual(["capabilities", "decide", "extract", "plan", "probe", "status"])
+    expect(Object.keys(capabilities.methods).sort()).toEqual(["accounts_list", "capabilities", "decide", "extract", "plan", "probe", "status"])
     expect(capabilities.methods["status"]).toEqual({ class: "read", accounts: "none" })
+    expect(capabilities.methods["accounts_list"]).toEqual({ class: "read", accounts: "none" })
     expect(capabilities.methods["probe"]).toEqual({ class: "read", accounts: "optional" })
     expect(capabilities.methods["extract"]?.class).toBe("send")
     expect(capabilities.methods["decide"]?.class).toBe("send")
