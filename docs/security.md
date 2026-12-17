@@ -7,7 +7,7 @@ Report a vulnerability privately through GitHub's security advisories for this r
 
 ## What leaves the machine
 
-- `status`, `probe`, `capabilities` and `plan` send nothing and resolve no key. `probe` reads the connection's presence
+- `status`, `accounts_list`, `probe`, `capabilities` and `plan` send nothing and resolve no key. `accounts_list` and `probe` read only the connection's presence
   and status, never the key.
 - `extract` and `decide` send what the call supplies (text, a local file's bytes, or an artifact's file) to
   `https://openrouter.ai`, on an enabled, verified route only. A route whose canary did not pass for the adapter's wire

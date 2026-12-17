@@ -40,9 +40,21 @@ describe("the plugin on OpenCode 2.5.1", () => {
   test("generates the access rules into every agent: reads always, sends follow the level", () => {
     const build = run.agents.find((agent) => agent.id === "build")
     expect(build).toBeDefined()
-    for (const method of ["status", "probe", "capabilities", "plan"]) expect(evaluate(build!.permissions, `inference.${method}`, "*")).toBe("allow")
+    for (const method of ["status", "accounts_list", "probe", "capabilities", "plan"]) expect(evaluate(build!.permissions, `inference.${method}`, "*")).toBe("allow")
     expect(evaluate(build!.permissions, "inference.extract", "*")).toBe(effectFor(manifest.methods["extract"]!, "all"))
     expect(evaluate(build!.permissions, "inference.decide", "*")).toBe(effectFor(manifest.methods["decide"]!, "all"))
+  })
+
+  test("accounts_list returns configured aliases with non-secret details and active state", async () => {
+    const answer = await run.call("accounts_list", {})
+    expect(answer.ok).toBe(true)
+    expect(answer.ok && answer.output).toEqual({
+      accounts: [
+        { account: "work", integration: "inference-work", active: false },
+        { account: "personal", integration: "inference-personal", active: false },
+      ],
+      trust: "untrusted",
+    })
   })
 
   test("status answers the contract shape with both aliases and no sign-in", async () => {
@@ -105,7 +117,7 @@ describe("the access levels on the real host", () => {
       try {
         expect(other.failure).toBeUndefined()
         for (const agent of other.agents.filter((item) => evaluate(item.permissions, "*", "*") !== "deny")) {
-          for (const method of ["status", "probe", "capabilities", "plan"]) expect(evaluate(agent.permissions, `inference.${method}`, "*")).toBe("allow")
+          for (const method of ["status", "accounts_list", "probe", "capabilities", "plan"]) expect(evaluate(agent.permissions, `inference.${method}`, "*")).toBe("allow")
           for (const method of ["extract", "decide"]) expect(evaluate(agent.permissions, `inference.${method}`, "*")).toBe(effectFor(manifest.methods[method]!, level))
         }
       } finally {

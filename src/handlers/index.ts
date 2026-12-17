@@ -1,5 +1,6 @@
 import type { HandlerTable } from "@we-the-rebel-alliance/plugin-contract/register"
 import { Slots } from "../runtime/operation.js"
+import { accountsListHandler } from "./accounts.js"
 import { capabilitiesHandler } from "./capabilities.js"
 import { decideHandler } from "./decide.js"
 import type { HandlerDeps } from "./deps.js"
@@ -15,6 +16,7 @@ export function createHandlers(deps: HandlerDeps): HandlerTable {
   const slots = new Slots(deps.config.limits.concurrency)
   return {
     status: statusHandler(deps),
+    accounts_list: accountsListHandler(deps),
     probe: probeHandler(deps),
     capabilities: capabilitiesHandler(deps),
     plan: planHandler(deps),

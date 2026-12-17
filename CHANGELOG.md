@@ -4,15 +4,19 @@ The release line starts at `v0.0.0`. The format follows [Keep a Changelog](https
 
 ## 0.0.10 (2026-12-14)
 
-The move to OpenCode 2.5.1 and `plugin-contract` v0.6.0, with Decision 0058's repository standard. Nothing the plugin
-declares changed.
+The move to OpenCode 2.5.1 and `plugin-contract` v0.8.0, with Decision 0058's repository standard and multi-account
+reconciliation.
 
 - **Tested host.** The tested OpenCode release moves to 2.5.1: `@opencode/plugin` and `@opencode/sdk` are `2.5.1`, and
   the manifest's tested list is `["2.5.1"]`. The supported range moves to `>=2.4.5 <2.6.0`, so a 2.4.5 host stays in
   range and 2.5.1 is the tested release. The conformance, host and pack suites run on 2.5.1.
-- **Contract pin.** The pin moves to `plugin-contract` v0.6.0, commit `b3af392c48abf670a85706b13230af0db119d63e`, over
+- **Contract pin.** The pin moves to `plugin-contract` v0.8.0, commit `97fdf34a7deb0aebacf364b94174312a9ed41eff`, over
   `git+https://`. The lockfile carries no `git+ssh:` URL. `dist/index.js`, `NOTICE`, `fixtures/conformance.json` and
   the generated docs are rebuilt from it.
+- **Multi-account reconciliation.** Adds `accounts_list` (`accounts: "none"`) returning every configured alias with its
+  integration, non-secret connection details and `active` state without mutating active credentials or resolving the key,
+  and wires per-alias `revoke` cleanup and disconnect event watching (`integration.updated`, `credential.updated`,
+  `credential.switched`) in `src/accounts.ts`.
 - **Account telemetry.** `register(...)` is given `{ telemetry: { version: pkg.version } }`, and the status handler
   passes `call.traceparent` and `call.tracestate` to `accountTelemetry.record(...)`, so an account transition continues
   the trace of the call that observed it.

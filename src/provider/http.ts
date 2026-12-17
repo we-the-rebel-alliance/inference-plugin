@@ -96,7 +96,7 @@ function trustedOrigin(origin: string) {
   throw new Error("the transport origin must be OpenRouter or a loopback test server")
 }
 
-const scopeOf = (connection: Connection) =>
+export const scopeOf = (connection: Connection) =>
   `openrouter:${createHash("sha256").update(connection.type === "credential" ? `credential:${connection.id}` : `env:${connection.name}`).digest("hex").slice(0, 16)}`
 
 /** Error codes that mean the connection was never opened, so no request byte left. */

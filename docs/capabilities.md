@@ -9,6 +9,7 @@ the agent tool, Code Mode and RPC are the same handler. The generated table belo
 | Method | Class | Accounts | Operations |
 |---|---|---|---|
 | `status` | read | none | none |
+| `accounts_list` | read | none | none |
 | `probe` | read | optional | none |
 | `capabilities` | read | none | none |
 | `plan` | read | none | none |
@@ -35,6 +36,9 @@ None.
 
 - `status`: the OpenCode release and its range, every account alias with its state, the agents whose rules no longer
   hold, and one next step. It never reads a key and calls no provider. `accounts: none`.
+- `accounts_list`: every configured alias in the options' order with its integration id, non-secret connection details
+  and whether its sign-in is active. It never resolves a key, calls no provider and mutates no active credential.
+  `accounts: none`.
 - `probe`: one alias's sign-in: whether OpenCode holds a usable key, and the integration that holds it. It reads no
   content and never the key. `accounts: optional`. It emits `rpc.inference.account` with the alias's state.
 - `capabilities`: the implemented operations and the reviewed fixture: each route's inputs, field and question kinds,
