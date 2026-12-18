@@ -1,0 +1,53 @@
+{
+  "id": "sys1-decide-fixture-0001",
+  "model": "jev-1.14",
+  "api_version": "systemone/v1",
+  "answers": {
+    "kind": {
+      "type": "choice",
+      "choice": "invoice",
+      "probabilities": {
+        "invoice": 0.7,
+        "receipt": 0.2
+      },
+      "confidence": 0.81
+    },
+    "paid": {
+      "type": "noul",
+      "noul": 0.12
+    },
+    "urgency": {
+      "type": "score",
+      "score": 1.0,
+      "probabilities": {
+        "0": 0.5,
+        "1": 0.0,
+        "2": 0.5
+      },
+      "legend": {
+        "0": "low",
+        "1": "mid",
+        "2": "high"
+      }
+    },
+    "language": {
+      "type": "refusal",
+      "message": "policy declined"
+    }
+  },
+  "usage": {
+    "input_tokens": 80,
+    "output_tokens": 12,
+    "cost": 4.20000000001e-05,
+    "router": {
+      "request_id": "req_decide_fixture_0001",
+      "payer": "credits",
+      "list_cost": 4.20000000001e-05,
+      "allowance": null,
+      "tokens": {
+        "input": 80,
+        "output": 12
+      }
+    }
+  }
+}

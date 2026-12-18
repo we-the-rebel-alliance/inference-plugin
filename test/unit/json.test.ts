@@ -28,7 +28,7 @@ describe("exact JSON", () => {
 
   test("refuses what JSON refuses, duplicate keys, and documents nested too deeply", () => {
     for (const bad of ['{"a":1,"a":2}', "{a:1}", "[1,]", "NaN", "01", '"\u0001"', "1 2", "{\"a\":1", "[" .repeat(70) + "]".repeat(70), "'x'", "Infinity"])
-      expect(() => parseJson(bad)).toThrow(/^PROVIDER_CONTRACT_CHANGED: OpenRouter's answer is not valid JSON/)
+      expect(() => parseJson(bad)).toThrow(/^PROVIDER_CONTRACT_CHANGED: The Models answer is not valid JSON/)
   })
 
   test("a __proto__ key is an own property, never a prototype", () => {

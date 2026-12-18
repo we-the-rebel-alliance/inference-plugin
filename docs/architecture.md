@@ -38,18 +38,18 @@ the access rules into every agent, registers one tool per method in the `inferen
 
 ## The provider client
 
-`src/provider/http.ts` is the only module that resolves a key or calls `fetch`. It names the one trusted origin once
-(`https://openrouter.ai`; a loopback origin is accepted for tests) and the reviewed API paths exactly. The key is
-resolved for the account's own integration (`inference` or `inference-<alias>`) at dispatch, put into one
-`Authorization` header and nowhere else. Redirects are never followed, so the key cannot reach another origin; a
+`src/provider/http.ts` is the only module that resolves a credential or calls `fetch`. It names the one trusted Models origin from `gatewayUrl` (loopback is accepted for tests and local self-hosting) and
+the reviewed API paths exactly (`/v1/chat/completions` and `/v1/systemone`). The credential is resolved at dispatch
+through neutral `resourceToken("models")` for the account alias, put into one `Authorization` header and nowhere else. Redirects are never followed, so the key cannot reach another origin; a
 deadline, a request-byte cap, a response-byte cap and the call's cancellation all apply. Every failure says whether the
 request can have been sent, which is what the journal records.
 
 `src/provider/capabilities.ts` is the reviewed fixture: each route's inputs, field and question kinds, limits, price and
 canary. A route runs only when it is enabled and its canary's wire revision is the adapter's own, so a changed adapter
-cannot keep a route enabled without a new canary. `catalog.ts` compares the fixture with OpenRouter's public catalogue;
-`extractions.ts` and `decisions.ts` are the two wire adapters: a quote, the exact request, and a strict parse that never
-repairs a malformed answer into success.
+cannot keep a route enabled without a new canary. `catalog.ts` compares the fixture with the Models catalogue;
+`extractions.ts` and `decisions.ts` are the two wire adapters: chat completions with `response_format: json_schema`
+and System One, each with a quote, the exact request, and a strict parse that verifies spans and never repairs a
+malformed answer into success.
 
 ## The operation pipeline
 

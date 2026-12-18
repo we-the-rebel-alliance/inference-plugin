@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto"
 import type * as z from "zod"
+import { fieldSetDigest, type FieldSet } from "../domain/fields.js"
+import { fieldSetOf, type Config } from "../domain/config.js"
 import { MAX_LITERAL, MAX_TEXT, type EvidenceRef, type ExtractField, type ExtractInput, type ExtractedField, type FIELD_REVIEW } from "../domain/contracts.js"
 import { InferenceError } from "../domain/errors.js"
 import { JsonNumber, parseJson, type Json } from "../domain/json.js"
@@ -8,28 +10,21 @@ import type { Adapter, AdapterResult } from "../runtime/operation.js"
 import type { Snapshot } from "../runtime/sources.js"
 import type { RouteCapability } from "./capabilities.js"
 import type { TransportResponse } from "./http.js"
-import { answeredBy, countOf, entries, isObject, probabilityOf as sharedProbability, quoteOf, REQUEST_ID, usageOf as sharedUsage } from "./wire.js"
+import { answeredBy, countOf, entries, isObject, probabilityOf as sharedProbability, quoteOf, REQUEST_ID, usageOf as sharedUsage, type JsonObject } from "./wire.js"
 
-// The OpenRouter alpha Extractions adapter (POST /api/alpha/extractions, handoff §3, §5.4, §7, §7.3).
+// The Models chat extraction adapter (POST /v1/chat/completions, ADR 0064).
 //
-// WIRE CONTRACT, from OpenRouter's API reference (A4, its OpenAPI schemas ExtractionsRequest and ExtractionsResponse)
-// and guide (A2) as read on 2026-11-12, and checked against the structure of one live Clairic answer (the canary of
-// 2026-11-12, recorded in test/fixtures/providers/openrouter-extractions/clairic-live-shape.json). The request carries
-// `model`, the text as `state` (or one file as an `assets` map entry with no `state`), `fields` in the provider's
-// vocabulary (`instructions`, `null_threshold`, `decimals`, `integer`, `unit`, a list's `items` as a string) and
-// `provider.allow_fallbacks: false`. The answer is `answers`, one per requested key, each with its `type`, `value`,
-// `guess`, `p_null`, `confidence`, `spell_confidence`, `source`, and a code-point `span` (`spans`, one per item, for a
-// list); `model` names the route's model id or its reviewed canonical slug; usage reports `input_tokens`,
-// `output_tokens` and `cost`. Every route stays disabled until the opt-in canary (scripts/canary-extractions.ts) passes.
-//
-// Strict where it matters, tolerant where it is harmless: every consumed key, type, probability, span and amount is
-// checked, and a changed required field or type is PROVIDER_CONTRACT_CHANGED; unknown metadata is ignored, bounded and
-// counted in coverage warnings. Money is read from the answer's literal text (json.ts) and rounded UP to 12 places,
-// never through a float. A guess never becomes a value, and an absent confidence stays absent.
+// Extraction is schema-constrained through the standard OpenAI-compatible chat wire with
+// `response_format: { type: "json_schema", json_schema: { ... } }`, so every Models text model and every self-hosted
+// `compatible` vLLM endpoint behind Models speaks it. The model returns JSON as the assistant message content; every
+// typed value, exact number literal, confidence, null probability and Unicode code-point evidence span is checked here.
+// A hallucinated span (out of range, or a slice that does not quote its value), a changed required field or a malformed
+// answer is PROVIDER_CONTRACT_CHANGED, never silently repaired. Money is read from the answer's literal text and rounded
+// UP to 12 places; Models' `usage.cost` is the reported platform charge.
 
-export const EXTRACTIONS_PATH = "/api/alpha/extractions"
+export const EXTRACTIONS_PATH = "/v1/chat/completions"
 /** The reviewed wire contract's revision. Part of every request fingerprint. */
-export const WIRE_REVISION = "openrouter-alpha-extractions-2026-11-12.2"
+export const WIRE_REVISION = "models-chat-extraction-2026-12-18.1"
 
 type Field = z.infer<typeof ExtractField>
 type Input = z.infer<typeof ExtractInput>
@@ -37,52 +32,62 @@ type Extracted = z.infer<typeof ExtractedField>
 type Evidence = z.infer<typeof EvidenceRef>
 type Reason = (typeof FIELD_REVIEW)[number]
 
-const changed = (what: string) => new InferenceError("PROVIDER_CONTRACT_CHANGED", `OpenRouter's extraction answer does not match the reviewed contract (${WIRE_REVISION}): ${what}.`)
+/** The input with its field set resolved. */
+export interface PreparedExtraction extends Input {
+  readonly fields: Readonly<Record<string, Field>>
+  readonly resolvedSet?: { readonly name: string; readonly digest: string }
+}
+
+const changed = (what: string) => new InferenceError("PROVIDER_CONTRACT_CHANGED", `Models' extraction answer does not match the reviewed contract (${WIRE_REVISION}): ${what}.`)
 const unsupported = (what: string) => new InferenceError("CAPABILITY_UNSUPPORTED", what)
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex")
 
+// --- Prepare --------------------------------------------------------------------------------------------------------
+
+function prepare(raw: unknown, config: Config): PreparedExtraction {
+  const input = raw as Input
+  if (input.fieldSet !== undefined) {
+    const set = fieldSetOf(config, input.fieldSet)
+    if (!set) throw unsupported(`There is no field set named ${input.fieldSet} in the trusted options.`)
+    const fields = (set as FieldSet).fields
+    return { ...input, fields, resolvedSet: { name: input.fieldSet, digest: fieldSetDigest(set) } }
+  }
+  return { ...input, fields: input.fields ?? {} }
+}
+
 // --- Request ----------------------------------------------------------------------------------------------------------
 
-/**
- * One field in the provider's vocabulary (A4: every field schema has additionalProperties false). The description is
- * sent as `instructions`; plugin-only options (`required`, a list's `maxItems`, checked locally) are never sent.
- */
-function wireField(field: Field): Record<string, unknown> {
-  const out: Record<string, unknown> = { type: field.type }
-  if (field.description !== undefined) out["instructions"] = field.description
-  if (field.nullThreshold !== undefined) out["null_threshold"] = field.nullThreshold
-  if (field.type === "number") {
-    if (field.decimals !== undefined) out["decimals"] = field.decimals
-    if (field.integer !== undefined) out["integer"] = field.integer
-    if (field.unit !== undefined) out["unit"] = field.unit
+const spanSchema = { type: "array", items: { type: "integer", minimum: 0 }, minItems: 2, maxItems: 2 }
+const nullable = (schema: Record<string, unknown>) => ({ anyOf: [schema, { type: "null" }] })
+
+/** The JSON Schema one field answer must match in the model's JSON content. */
+function fieldAnswerSchema(field: Field): Record<string, unknown> {
+  const scalar =
+    field.type === "number" ? { type: "number" }
+    : field.type === "list" ? { type: "array", items: { type: "string" }, maxItems: 256 }
+    : { type: "string" }
+  const properties: Record<string, unknown> = {
+    value: nullable(scalar),
+    confidence: nullable({ type: "number", minimum: 0, maximum: 1 }),
+    nullProbability: nullable({ type: "number", minimum: 0, maximum: 1 }),
+    spellingConfidence: nullable({ type: "number", minimum: 0, maximum: 1 }),
+    guess: nullable(scalar),
+    span: nullable(field.type === "list" ? { type: "null" } : spanSchema),
+    spans: nullable(field.type === "list" ? { type: "array", items: nullable(spanSchema), maxItems: 256 } : { type: "null" }),
   }
-  if (field.type === "list") out["items"] = field.items
-  return out
+  if (field.type === "number") properties["exact"] = nullable({ type: "string" })
+  return { type: "object", additionalProperties: false, properties, required: ["value", "confidence", "nullProbability", "span"] }
 }
 
-/** The documented format of a file asset (A2: png, jpg, jpeg, webp, pdf), or undefined for any other type. */
-function assetFormat(mimeType: string) {
-  switch (mimeType) {
-    case "image/png":
-      return "png"
-    case "image/jpeg":
-      return "jpeg"
-    case "image/webp":
-      return "webp"
-    case "application/pdf":
-      return "pdf"
-    default:
-      return undefined
-  }
+/** The documented format of a file asset (A2: png, jpg, jpeg, webp), or undefined for any other type. */
+function imageMime(mimeType: string) {
+  return mimeType === "image/png" || mimeType === "image/jpeg" || mimeType === "image/webp" ? mimeType : undefined
 }
 
-/** The route's own constraints on this request, beyond the shared eligibility (routing.ts). Refused locally. */
-function checkConstraints(input: Input, source: Snapshot, route: RouteCapability) {
+function checkConstraints(input: PreparedExtraction, source: Snapshot, route: RouteCapability) {
   for (const [key, field] of Object.entries(input.fields)) {
     if (field.nullThreshold !== undefined && (route.nullThreshold.supported !== true || route.nullThreshold.unsupportedOn.includes(field.type)))
       throw unsupported(`${route.model} does not take a null threshold on the ${field.type} field ${key}.`)
-    // A duration answer is a number in a requested unit on this endpoint (A4), not the ISO 8601 text this version's
-    // result carries: refused until the result can say which unit a duration is in.
     if (field.type === "duration") throw unsupported(`The duration field ${key} is not supported on ${route.model} in this version: its answer is a number in a unit the result cannot carry yet.`)
     if (field.type === "number" && field.decimals !== undefined && field.decimals > 6) throw unsupported(`${route.model} keeps at most 6 decimal places; the field ${key} asks for ${field.decimals}.`)
   }
@@ -90,38 +95,60 @@ function checkConstraints(input: Input, source: Snapshot, route: RouteCapability
     const images = route.inputs.images
     if (!images) throw unsupported(`${route.model} takes no image.`)
     if (!images.mimeTypes.includes(source.mimeType)) throw unsupported(`${route.model} does not take ${source.mimeType} images.`)
-    // One source is one asset: within the count, each image within its limit, the decoded total within its limit.
     if (images.maxCount !== null && images.maxCount < 1) throw unsupported(`${route.model} takes no image.`)
     if (images.maxBytesEach !== null && source.bytes > images.maxBytesEach) throw new InferenceError("SOURCE_LIMIT", `The image is larger than the ${images.maxBytesEach} bytes ${route.model} takes per image.`)
     if (images.maxBytesTotal !== null && source.bytes > images.maxBytesTotal) throw new InferenceError("SOURCE_LIMIT", `The image is larger than the ${images.maxBytesTotal} decoded bytes ${route.model} takes in total.`)
   } else if (source.modality === "pdf") {
-    if (!route.inputs.pdf) throw unsupported(`${route.model} takes no PDF; prepare its text or page images first.`)
+    if (!route.inputs.pdf) throw unsupported(`${route.model} takes no PDF; prepare its text first.`)
+    throw unsupported(`${route.model} does not take a PDF on the chat extraction dialect in this version; prepare its text first.`)
   } else if (route.inputs.text !== true) throw unsupported(`${route.model} takes no text.`)
 }
 
 function request(raw: unknown, source: Snapshot, route: RouteCapability) {
-  const input = raw as Input
+  const input = raw as PreparedExtraction
   checkConstraints(input, source, route)
-  const body: Record<string, unknown> = {
-    model: route.model,
-    fields: Object.fromEntries(Object.entries(input.fields).map(([key, field]) => [key, wireField(field)])),
-    provider: { allow_fallbacks: false },
+  const schema = {
+    type: "object",
+    additionalProperties: false,
+    required: ["fields"],
+    properties: {
+      fields: {
+        type: "object",
+        additionalProperties: false,
+        required: Object.keys(input.fields),
+        properties: Object.fromEntries(Object.entries(input.fields).map(([key, field]) => [key, fieldAnswerSchema(field)])),
+      },
+    },
   }
-  if (source.modality === "text") body["state"] = source.text()
+  const system = [
+    "Extract the requested fields from the source. Reply with only a JSON object that matches the response schema.",
+    "Use null when the source does not state a field. Never invent a value.",
+    "Copy values from the source; a span is a [start, end] pair of Unicode code point offsets into the source text and its slice must quote the value.",
+    ...(input.referenceDate === undefined ? [] : [`Interpret relative dates against ${input.referenceDate}.`]),
+  ].join(" ")
+  const messages: Record<string, unknown>[] = [{ role: "system", content: system }]
+  if (source.modality === "text") messages.push({ role: "user", content: source.text() })
   else {
-    // One file, file-only: no `state`, so the asset is read without a reference (A2).
-    const format = assetFormat(source.mimeType)
-    if (format === undefined) throw unsupported(`${route.model} does not take ${source.mimeType} files.`)
-    // The one asset's key is `source`; with no `state`, the assets are read without a reference (A2).
-    body["assets"] = { source: { type: source.modality === "pdf" ? "document" : "image", format, data_base64: Buffer.from(source.content()).toString("base64") } }
+    const mime = imageMime(source.mimeType)
+    if (mime === undefined) throw unsupported(`${route.model} does not take ${source.mimeType} files.`)
+    const data = Buffer.from(source.content()).toString("base64")
+    messages.push({
+      role: "user",
+      content: [
+        { type: "text", text: "Extract the requested fields from this image." },
+        { type: "image_url", image_url: { url: `data:${mime};base64,${data}` } },
+      ],
+    })
   }
-  if (input.referenceDate !== undefined) body["reference_date"] = input.referenceDate
+  const body = {
+    model: route.model,
+    messages,
+    response_format: { type: "json_schema", json_schema: { name: "inference_extraction", strict: true, schema } },
+  }
   const bytes = new TextEncoder().encode(JSON.stringify(body))
   if (route.maxRequestBytes !== null && bytes.byteLength > route.maxRequestBytes) throw new InferenceError("CONTEXT_LIMIT", `The request is larger than the ${route.maxRequestBytes} bytes ${route.model} takes.`)
   return { path: EXTRACTIONS_PATH, body: bytes }
 }
-
-// --- Quote --------------------------------------------------------------------------------------------------------------
 
 const quote = (route: RouteCapability, source: Snapshot, input: unknown) => quoteOf(route, () => request(input, source, route).body.byteLength)
 
@@ -149,23 +176,44 @@ interface Text {
   readonly artifactId?: string
 }
 
+const quotedText = (text: Text, evidence: Evidence) => text.points.slice(evidence.textRange!.start, evidence.textRange!.end).join("")
+
 /**
- * One documented span, `[start, end)` in Unicode code points of exactly the text sent (A4), as evidence. A span on an
- * answer to a file is refused: the file was not text, and an offset into it would be invented.
+ * One reported span, `[start, end)` in Unicode code points of exactly the source text, or null. A span on an answer
+ * to a file is refused: the file was not text, and an offset into it would be invented.
  */
-function spanOf(value: Json | undefined, what: string, text: Text | undefined): Evidence | undefined {
-  if (value === undefined || value === null) return undefined
+function spanOf(raw: Json | undefined, what: string, text: Text | undefined): Evidence | undefined {
+  if (raw === undefined || raw === null) return undefined
   if (!text) throw changed(`${what} is a text span, but the source was a file`)
-  if (!Array.isArray(value) || value.length !== 2) throw changed(`${what} is not a [start, end] pair`)
-  const start = count(value[0], `${what} start`)
-  const end = count(value[1], `${what} end`)
+  let startRaw: Json | undefined
+  let endRaw: Json | undefined
+  if (Array.isArray(raw)) {
+    if (raw.length !== 2) throw changed(`${what} is not a [start, end] pair`)
+    startRaw = raw[0]
+    endRaw = raw[1]
+  } else if (isObject(raw)) {
+    const range = raw["textRange"] ?? raw["range"]
+    if (range !== undefined && range !== null) return spanOf(range, what, text)
+    startRaw = raw["start"]
+    endRaw = raw["end"]
+  } else throw changed(`${what} is not a [start, end] pair`)
+  const start = count(startRaw, `${what} start`)
+  const end = count(endRaw, `${what} end`)
   if (start === undefined || end === undefined || end < start || end > text.points.length) throw changed(`${what} is not a span of the source text`)
   const slice = text.points.slice(start, end).join("")
   return { ...(text.artifactId ? { artifactId: text.artifactId } : {}), sourceHash: text.sha256, basis: "exact-text", textRange: { start, end, unit: "unicode-code-point", textHash: sha256(slice) } }
 }
 
-/** The quoted source text of a piece of evidence. */
-const quotedText = (text: Text, evidence: Evidence) => text.points.slice(evidence.textRange!.start, evidence.textRange!.end).join("")
+/** Verify a reported span quotes what the answer claims: a hallucinated span is refused, never kept. */
+function verifySpan(text: Text, evidence: Evidence, claimed: { readonly kind: "text"; readonly value: string } | { readonly kind: "number"; readonly digits: string | undefined } | { readonly kind: "none" }, what: string) {
+  const quote = quotedText(text, evidence)
+  if (claimed.kind === "none") return
+  if (claimed.kind === "text") {
+    if (!quote.includes(claimed.value)) throw changed(`${what} span does not quote the value in the source text`)
+  } else if (claimed.digits !== undefined && claimed.digits !== "" && !quote.replace(/[^0-9]/g, "").replace(/^0+/, "").includes(claimed.digits)) {
+    throw changed(`${what} span does not quote the number in the source text`)
+  }
+}
 
 /** Text the result can carry: anything longer is refused here, before settling, never later as an invalid output. */
 function text(value: string, what: string) {
@@ -177,18 +225,26 @@ function text(value: string, what: string) {
 const digitsOf = (literal: string) => (/[eE]/.test(literal) ? undefined : literal.replace(/^-/, "").replace(".", "").replace(/^0+/, "").replace(/0+$/, ""))
 
 /** The typed value of one answer, or null. A JSON type the field cannot have is a contract failure. */
-function typedValue(field: Field, value: Json | undefined, what: string, reasons: Set<Reason>): { value: Extracted["value"]; exact?: string } {
-  if (value === undefined) throw changed(`${what} has no value`)
+function typedValue(field: Field, answer: Map<string, Json>, what: string, reasons: Set<Reason>): { value: Extracted["value"]; exact?: string } {
+  if (!answer.has("value")) throw changed(`${what} has no value`)
+  const value = answer.get("value")
   if (value === null) return { value: null }
   switch (field.type) {
     case "number": {
       if (!(value instanceof JsonNumber) || !Number.isFinite(value.value)) throw changed(`${what} is not a number`)
       if (value.text.length > MAX_LITERAL) throw changed(`${what} is a number literal longer than ${MAX_LITERAL} characters`)
-      const fraction = /\.(\d+)/.exec(value.text.replace(/[eE].*$/, ""))?.[1] ?? ""
-      const exponent = /[eE]/.test(value.text)
+      let exact = value.text
+      const provided = answer.get("exact")
+      if (provided !== undefined && provided !== null) {
+        if (typeof provided !== "string" || provided.length > MAX_LITERAL || !/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(provided)) throw changed(`${what}.exact is not a number literal`)
+        if (Number(provided) !== value.value) throw changed(`${what}.exact does not equal its value`)
+        exact = provided
+      }
+      const fraction = /\.(\d+)/.exec(exact.replace(/[eE].*$/, ""))?.[1] ?? ""
+      const exponent = /[eE]/.test(exact)
       if (field.integer === true && (exponent ? !Number.isInteger(value.value) : /[1-9]/.test(fraction))) reasons.add("VALIDATION_FAILED")
       if (field.decimals !== undefined && !exponent && fraction.replace(/0+$/, "").length > field.decimals) reasons.add("VALIDATION_FAILED")
-      return { value: value.value, exact: value.text }
+      return { value: value.value, exact }
     }
     case "list": {
       if (!Array.isArray(value) || value.some((item) => typeof item !== "string")) throw changed(`${what} is not a list of text`)
@@ -225,28 +281,57 @@ function guessOf(field: Field, value: Json | undefined, what: string): Extracted
   return text(value, `${what}.guess`)
 }
 
-/** The documented answer keys (A4), and `truncated`, which an answer may carry; estimate and forecast keys are not ours. */
-const ANSWER_KEYS = new Set(["type", "value", "guess", "p_null", "confidence", "spell_confidence", "source", "span", "spans", "confidences", "unit", "truncated"])
+function evidenceOf(answer: Map<string, Json>, what: string, text: Text | undefined, list: boolean): { evidence: Evidence[]; spans?: (Evidence | undefined)[] } {
+  if (list) {
+    if (answer.get("span") !== undefined && answer.get("span") !== null) throw changed(`${what}.span on a list, which has spans`)
+    const raw = answer.get("spans")
+    if (raw === undefined || raw === null) return { evidence: [], spans: [] }
+    if (!Array.isArray(raw)) throw changed(`${what}.spans is not an array`)
+    const spans = raw.map((entry) => spanOf(entry, `${what}.spans entry`, text))
+    return { evidence: [], spans }
+  }
+  if (answer.get("spans") !== undefined && answer.get("spans") !== null) throw changed(`${what}.spans on a field that is not a list`)
+  const collected: Evidence[] = []
+  const single = spanOf(answer.get("span"), `${what}.span`, text)
+  if (single) collected.push(single)
+  const rawEvidence = answer.get("evidence")
+  if (rawEvidence !== undefined && rawEvidence !== null) {
+    if (Array.isArray(rawEvidence)) {
+      for (const item of rawEvidence) {
+        const span = spanOf(item, `${what}.evidence entry`, text)
+        if (span) collected.push(span)
+      }
+    } else {
+      const span = spanOf(rawEvidence, `${what}.evidence`, text)
+      if (span) collected.push(span)
+    }
+  }
+  if (collected.length > 64) throw changed(`${what} has more than 64 evidence spans`)
+  return { evidence: collected }
+}
+
+const ANSWER_KEYS = new Set([
+  "type", "value", "exact", "guess", "p_null", "nullProbability", "confidence", "spell_confidence", "spellingConfidence",
+  "source", "span", "spans", "evidence", "confidences", "truncated", "null_probability", "spell_confidence",
+])
 
 function answerOf(key: string, field: Field, raw: Json | undefined, source: Snapshot, sourceText: Text | undefined, warnings: string[]): { field: Extracted; truncated: boolean } {
-  const what = `answers.${key}`
+  const what = `fields.${key}`
   if (!isObject(raw)) throw changed(`${what} is missing or not an object`)
   const answer = entries(raw)
   const unknown = [...answer.keys()].filter((name) => !ANSWER_KEYS.has(name))
   if (unknown.length > 8) throw changed(`${what} has too many unknown keys`)
   if (unknown.length) warnings.push(`${what}: ${unknown.length} unknown key(s) ignored`)
-  // Each answer names its type (A4: required); it must be the type asked for, or the value is not this field's.
-  if (answer.get("type") !== field.type) throw changed(`${what}.type is not ${field.type}`)
+  if (answer.has("type") && answer.get("type") !== null && answer.get("type") !== field.type) throw changed(`${what}.type is not ${field.type}`)
   const reasons = new Set<Reason>()
-  const { value, exact } = typedValue(field, answer.get("value"), what, reasons)
+  const { value, exact } = typedValue(field, answer, what, reasons)
   const confidence = probabilityOf(answer.get("confidence"), `${what}.confidence`)
-  const nullProbability = probabilityOf(answer.get("p_null"), `${what}.p_null`)
-  const spellingConfidence = probabilityOf(answer.get("spell_confidence"), `${what}.spell_confidence`)
+  const nullProbability = probabilityOf(answer.get("nullProbability") ?? answer.get("null_probability") ?? answer.get("p_null"), `${what}.nullProbability`)
+  const spellingConfidence = probabilityOf(answer.get("spellingConfidence") ?? answer.get("spell_confidence"), `${what}.spellingConfidence`)
   const guess = guessOf(field, answer.get("guess"), what)
-  // Where the answer was read from: the state text for a text source, the file for a file source; never the other.
   const read = answer.get("source")
-  const expectedSource = source.modality === "text" ? "state" : source.modality === "pdf" ? "document" : "image"
-  if (read !== undefined && read !== null && read !== expectedSource) throw changed(`${what}.source is not ${expectedSource}`)
+  const expectedSource = source.modality === "text" ? ["state", "text", "user", "state_text"] : source.modality === "pdf" ? ["document", "state"] : ["image", "state"]
+  if (read !== undefined && read !== null && (typeof read !== "string" || !expectedSource.includes(read))) throw changed(`${what}.source is not ${expectedSource[0]}`)
   const truncatedRaw = answer.get("truncated")
   if (truncatedRaw !== undefined && truncatedRaw !== null && typeof truncatedRaw !== "boolean") throw changed(`${what}.truncated is not a boolean`)
   const truncated = truncatedRaw === true
@@ -254,14 +339,10 @@ function answerOf(key: string, field: Field, raw: Json | undefined, source: Snap
   let evidence: Evidence[] = []
   let items: Extracted["items"]
   if (field.type === "list") {
-    if (answer.get("span") !== undefined && answer.get("span") !== null) throw changed(`${what}.span on a list, which has spans`)
     const values = Array.isArray(value) ? (value as string[]) : undefined
-    const rawSpans = answer.get("spans")
-    let spans: (Evidence | undefined)[] = []
-    if (rawSpans !== undefined && rawSpans !== null) {
-      if (!Array.isArray(rawSpans) || !values || rawSpans.length !== values.length) throw changed(`${what}.spans does not match the list's values`)
-      spans = rawSpans.map((span) => spanOf(span, `${what}.spans entry`, sourceText))
-    }
+    const found = evidenceOf(answer, what, sourceText, true)
+    const spans = found.spans ?? []
+    if (spans.length > 0 && (!values || spans.length !== values.length)) throw changed(`${what}.spans does not match the list's values`)
     const confidences = answer.get("confidences")
     if (confidences !== undefined && confidences !== null) {
       if (!Array.isArray(confidences) || !values || confidences.length !== values.length) throw changed(`${what}.confidences does not match the list's values`)
@@ -270,41 +351,40 @@ function answerOf(key: string, field: Field, raw: Json | undefined, source: Snap
       })
     }
     if (values) {
-      // An item without a span keeps an empty list: its offsets are never invented.
       items = values.map((item, index) => {
         const span = spans[index]
+        if (span && sourceText) verifySpan(sourceText, span, { kind: "text", value: item }, `${what}.spans entry`)
         if (!span) reasons.add("EVIDENCE_UNAVAILABLE")
-        else if (sourceText && !quotedText(sourceText, span).includes(item)) reasons.add("EVIDENCE_MISMATCH")
         return { value: item, evidence: span ? [span] : [] }
       })
     }
   } else {
-    if (answer.get("spans") !== undefined && answer.get("spans") !== null) throw changed(`${what}.spans on a field that is not a list`)
-    if (answer.get("confidences") !== undefined && answer.get("confidences") !== null) throw changed(`${what}.confidences on a field that is not a list`)
-    const span = spanOf(answer.get("span"), `${what}.span`, sourceText)
-    if (span) evidence = [span]
+    const found = evidenceOf(answer, what, sourceText, false)
+    evidence = found.evidence
+    if (sourceText && evidence.length > 0) {
+      if (typeof value === "string") for (const span of evidence) verifySpan(sourceText, span, { kind: "text", value }, `${what}.span`)
+      else if (field.type === "number" && exact !== undefined) for (const span of evidence) verifySpan(sourceText, span, { kind: "number", digits: digitsOf(exact) }, `${what}.span`)
+    }
   }
 
-  if (value === null) reasons.add("FIELD_ABSENT")
-  if (value === null && field.required === true) reasons.add("REQUIRED_FIELD_ABSENT")
-  if (confidence === undefined) reasons.add("CONFIDENCE_MISSING")
-  if (value !== null && evidence.length === 0 && !(items && items.some((item) => item.evidence.length > 0))) reasons.add("EVIDENCE_UNAVAILABLE")
-  // A located value must be what its evidence quotes: a text value as written, a number by its significant digits
-  // ("120.00" matches "EUR 120.00" and "120"); a date, time or datetime as written.
-  const quotes = sourceText ? evidence.map((item) => quotedText(sourceText, item)) : []
-  if (typeof value === "string" && quotes.length > 0 && !quotes.some((quote) => quote.includes(value))) reasons.add("EVIDENCE_MISMATCH")
-  if (field.type === "number" && exact !== undefined && quotes.length > 0) {
-    const digits = digitsOf(exact)
-    if (digits !== undefined && !quotes.some((quote) => quote.replace(/[^0-9]/g, "").replace(/^0+/, "").includes(digits))) reasons.add("EVIDENCE_MISMATCH")
+  let finalValue = value
+  if (field.nullThreshold !== undefined && nullProbability !== undefined && finalValue !== null && nullProbability >= field.nullThreshold) {
+    finalValue = null
+    evidence = []
+    items = undefined
   }
+  if (finalValue === null) reasons.add("FIELD_ABSENT")
+  if (finalValue === null && field.required === true) reasons.add("REQUIRED_FIELD_ABSENT")
+  if (confidence === undefined) reasons.add("CONFIDENCE_MISSING")
+  if (finalValue !== null && evidence.length === 0 && !(items && items.some((item) => item.evidence.length > 0))) reasons.add("EVIDENCE_UNAVAILABLE")
   if (truncated) reasons.add("PROVIDER_TRUNCATED")
   return {
     truncated,
     field: {
       type: field.type,
-      value,
-      ...(exact !== undefined ? { exact } : {}),
-      derivation: value === null ? "unknown" : "extracted",
+      value: finalValue,
+      ...(finalValue !== null && exact !== undefined ? { exact } : {}),
+      derivation: finalValue === null ? "unknown" : "extracted",
       ...(confidence !== undefined ? { confidence } : {}),
       ...(nullProbability !== undefined ? { nullProbability } : {}),
       ...(spellingConfidence !== undefined ? { spellingConfidence } : {}),
@@ -316,13 +396,31 @@ function answerOf(key: string, field: Field, raw: Json | undefined, source: Snap
   }
 }
 
-/** The documented top-level keys (A4). */
-const TOP_KEYS = new Set(["id", "model", "provider", "answers", "usage", "truncated", "state_text"])
-
+const TOP_KEYS = new Set(["id", "object", "created", "model", "choices", "usage", "system_fingerprint", "service_tier", "truncated", "field_set_digest", "question_set_digest"])
 const usageOf = (raw: Json | undefined) => sharedUsage(raw, changed)
 
+/** The assistant message text from a chat completion choice. */
+function contentOf(choice: JsonObject, what: string): { content: string; truncated: boolean } {
+  const choiceMap = entries(choice)
+  const message = choiceMap.get("message")
+  if (!isObject(message)) throw changed(`${what}.message is missing or not an object`)
+  const messageMap = entries(message)
+  if (messageMap.get("refusal") !== undefined && messageMap.get("refusal") !== null) throw changed(`${what}.message is a refusal`)
+  const raw = messageMap.get("content")
+  let content: string
+  if (typeof raw === "string") content = raw
+  else if (Array.isArray(raw)) {
+    const parts = raw.filter((part): part is JsonObject => isObject(part))
+    if (parts.length !== raw.length || parts.some((part) => entries(part).get("type") !== "text" || typeof entries(part).get("text") !== "string")) throw changed(`${what}.message.content is not text`)
+    content = parts.map((part) => entries(part).get("text") as string).join("")
+  } else throw changed(`${what}.message.content is not text`)
+  const reason = choiceMap.get("finish_reason")
+  if (reason !== undefined && reason !== null && typeof reason !== "string") throw changed(`${what}.finish_reason is not text`)
+  return { content, truncated: reason === "length" }
+}
+
 function parse(response: TransportResponse, context: { readonly source: Snapshot; readonly route: RouteCapability; readonly input: unknown }): AdapterResult {
-  const input = context.input as Input
+  const input = context.input as PreparedExtraction
   const { source, route } = context
   if (!/^application\/json\b/i.test(response.contentType ?? "")) throw changed("the answer is not application/json")
   let document: Json
@@ -340,33 +438,51 @@ function parse(response: TransportResponse, context: { readonly source: Snapshot
   if (unknown.length) warnings.push(`${unknown.length} unknown response key(s) ignored`)
 
   const model = top.get("model")
-  // No fallback was allowed: an answer from another model is not this route's answer.
   if (model === undefined || model === null) throw changed("model is missing")
   if (!answeredBy(model, route)) throw changed("the answer came from another model")
   const id = top.get("id")
   if (id !== undefined && (typeof id !== "string" || !REQUEST_ID.test(id))) throw changed("id is not a request id")
-  // Spans index `state_text` when the provider returns it (A2): accepted only when it is exactly the text sent, so every
-  // span still indexes that text. For a file no text was sent, so there is nothing it could equal.
-  const stateText = top.get("state_text")
-  if (stateText !== undefined && stateText !== null && (source.modality !== "text" || stateText !== source.text())) throw changed("state_text is not the text that was sent")
-  const provider = top.get("provider")
-  if (provider !== undefined && provider !== null && (typeof provider !== "string" || provider.length > 128)) throw changed("provider is not a provider name")
   const truncatedTop = top.get("truncated")
   if (truncatedTop !== undefined && truncatedTop !== null && typeof truncatedTop !== "boolean") throw changed("truncated is not a boolean")
+  const choices = top.get("choices")
+  if (!Array.isArray(choices) || choices.length === 0 || choices.length > 8) throw changed("choices is missing or not a list")
+  const first = choices[0]
+  if (!isObject(first)) throw changed("choices[0] is not an object")
+  const firstMap = entries(first)
+  const indexRaw = firstMap.get("index")
+  if (indexRaw !== undefined && indexRaw !== null && (!(indexRaw instanceof JsonNumber) || !Number.isInteger(indexRaw.value))) throw changed("choices[0].index is not a number")
+  const { content, truncated: choiceTruncated } = contentOf(first, "choices[0]")
 
-  const answers = top.get("answers")
-  if (!isObject(answers)) throw changed("answers is missing or not an object")
-  const answerMap = entries(answers)
+  let decoded: Json
+  try {
+    decoded = parseJson(content)
+  } catch (error) {
+    if (error instanceof InferenceError) throw error
+    throw changed("the message content is not JSON")
+  }
+  if (!isObject(decoded)) throw changed("the message content is not a JSON object")
+  const decodedEntries = entries(decoded)
+
+  const computedDigest = fieldSetDigest({ fields: input.fields as FieldSet["fields"] })
+  const answerDigest = top.get("field_set_digest")
+  if (answerDigest !== undefined && answerDigest !== null && (typeof answerDigest !== "string" || answerDigest !== computedDigest)) throw changed("field_set_digest is not the digest of the fields sent")
+
+  let fieldsRaw: Json | undefined
+  if (decodedEntries.has("fields")) fieldsRaw = decodedEntries.get("fields")
+  else if (decodedEntries.has("answers")) fieldsRaw = decodedEntries.get("answers")
+  else fieldsRaw = decoded as unknown as Json
+  if (!isObject(fieldsRaw)) throw changed("fields is missing or not an object")
+  const fieldAnswers = entries(fieldsRaw)
   const requested = Object.keys(input.fields)
-  const extra = [...answerMap.keys()].filter((key) => !requested.includes(key))
-  if (extra.length) throw changed("answers has keys that were not requested")
+  const extra = [...fieldAnswers.keys()].filter((key) => !requested.includes(key))
+  if (extra.length) throw changed("fields has keys that were not requested")
 
-  const text: Text | undefined =
+  const textValue: Text | undefined =
     source.modality === "text" ? { points: Array.from(source.text()), sha256: source.sha256, ...(source.artifactId ? { artifactId: source.artifactId } : {}) } : undefined
   const fieldsOut = new Map<string, Extracted>()
-  let truncated = truncatedTop === true
+  let truncated = truncatedTop === true || choiceTruncated
   for (const [key, field] of Object.entries(input.fields)) {
-    const answer = answerOf(key, field, answerMap.get(key), source, text, warnings)
+    const answer = answerOf(key, field, fieldAnswers.get(key), source, textValue, warnings)
     fieldsOut.set(key, answer.field)
     truncated ||= answer.truncated
   }
@@ -374,20 +490,23 @@ function parse(response: TransportResponse, context: { readonly source: Snapshot
   for (const field of fieldsOut.values()) for (const reason of field.review) reasons.add(reason)
   if (truncated) reasons.add("PROVIDER_TRUNCATED")
   return {
-    data: { fields: Object.fromEntries(fieldsOut) },
+    data: {
+      fields: Object.fromEntries(fieldsOut),
+      ...(input.resolvedSet ? { fieldSet: { ...input.resolvedSet, digest: computedDigest } } : {}),
+      fieldSetDigest: computedDigest,
+    },
     usage: usageOf(top.get("usage")),
     coverage: {
-      status: text ? (truncated ? "partial" : "complete") : "unknown",
-      basis: text ? "provided-text" : "native-file",
+      status: textValue ? (truncated ? "partial" : "complete") : "unknown",
+      basis: textValue ? "provided-text" : "native-file",
       sourceTruncated: false,
       providerTruncated: truncated,
-      warnings: [...(text ? [] : ["The provider read the file natively; which parts it covered is not reported."]), ...warnings].slice(0, 32),
+      warnings: [...(textValue ? [] : ["The provider read the file natively; which parts it covered is not reported."]), ...warnings].slice(0, 32),
     },
-    // review-first-v1 is uncalibrated: every result is reviewed, with the reasons that apply.
     review: { required: true, reasons: [...reasons].sort().slice(0, 64), profileVersion: REVIEW_PROFILE },
     ...(typeof id === "string" ? { providerRequestId: id } : {}),
   }
 }
 
 /** The adapter the dispatcher runs for `extract`. */
-export const extractionsAdapter: Adapter = { operation: "extract", revision: WIRE_REVISION, quote, request, parse }
+export const extractionsAdapter: Adapter = { operation: "extract", revision: WIRE_REVISION, prepare, quote, request, parse }

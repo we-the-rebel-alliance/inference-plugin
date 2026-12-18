@@ -5,7 +5,7 @@ import { PLUGIN_NAME } from "./domain/ids.js"
 import { scopeOf } from "./provider/http.js"
 
 // The profile and credential wiring, through the contract's accounts module. One OpenCode integration per alias, named
-// `inference` for `default` and `inference-<alias>` otherwise, each holding one OpenRouter key as a `key` auth method.
+// `inference` for `default` and `inference-<alias>` otherwise, each holding one Models gateway credential as a `key` auth method.
 // A profile has no fields: the key belongs to the alias, and nothing about the provider is configured per account.
 
 /** The integration id one alias signs in to. The transport resolves the key from exactly this id. */
@@ -85,7 +85,7 @@ export async function register(
     manifest,
     ...(options === undefined ? {} : { options }),
     auth: (account: AccountProfile, integrationID: string) => [
-      { integrationID, method: { type: "key", label: `OpenRouter API key for the ${account.alias} account` } },
+      { integrationID, method: { type: "key", label: `Models gateway key for the ${account.alias} account` } },
     ],
   })
 
@@ -173,10 +173,10 @@ export async function accountSignals(integration: ConnectionHost, profiles: read
 
 /**
  * The owner a probe reports, without reading the key. OpenCode knows which integration is signed in, not whose
- * OpenRouter account the key belongs to, so `verified` is false: the probe proves the credential is present and usable
+ * Models account the key belongs to, so `verified` is false: the probe proves the credential is present and usable
  * by OpenCode, never the account behind it.
  */
 export function ownerOf(alias: string) {
   const name = integrationName(alias)
-  return { id: `integration:${name}`, label: `${name} (OpenRouter API key)`, verified: false as const }
+  return { id: `integration:${name}`, label: `${name} (Models gateway key)`, verified: false as const }
 }

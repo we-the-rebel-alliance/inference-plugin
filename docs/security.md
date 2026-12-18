@@ -1,6 +1,6 @@
 # Security
 
-Unofficial plugin. Not affiliated with OpenCode or OpenRouter.
+Unofficial plugin. Not affiliated with OpenCode or Models.
 
 Report a vulnerability privately through GitHub's security advisories for this repository, not in a public issue. See
 [SECURITY.md](https://github.com/we-the-rebel-alliance/.github/blob/master/SECURITY.md).
@@ -9,21 +9,22 @@ Report a vulnerability privately through GitHub's security advisories for this r
 
 - `status`, `accounts_list`, `probe`, `capabilities` and `plan` send nothing and resolve no key. `accounts_list` and `probe` read only the connection's presence
   and status, never the key.
-- `extract` and `decide` send what the call supplies (text, a local file's bytes, or an artifact's file) to
-  `https://openrouter.ai`, on an enabled, verified route only. A route whose canary did not pass for the adapter's wire
-  revision refuses before reading a file, resolving the key or sending.
+- `extract` and `decide` send what the call supplies (text, a local file's bytes, or an artifact's file) to the configured
+  Models gateway, on an enabled, verified route only. A route whose canary did not pass for the adapter's wire revision
+  refuses before reading a file, resolving the credential or sending.
 - Nothing else is sent: no telemetry, no catalogue refresh, no update check, no per-request hook.
 
 ## Scopes and credentials
 
-The plugin requests no OAuth scopes. It holds one OpenRouter API key per account alias, added through `/connect` as the
-integration `inference` or `inference-<alias>`. The key is resolved at the transport boundary, for that alias's own
-integration, on a send only; it is put into one `Authorization` header and never logged, returned, stored, put into a
-result, a journal record or an error, or sent anywhere but the one trusted origin. Redirects are never followed, so a
-3xx cannot carry the key to another origin.
+The plugin requests no OAuth scopes. It resolves a Models bearer credential per account alias through neutral
+`resourceToken("models")`, from a host bridge, a resource-token broker or the integration `inference` or
+`inference-<alias>`. The credential is resolved at the transport boundary, for that alias, on a send only; it is put
+into one `Authorization` header and never logged, returned, stored, put into a result, a journal record or an error, or
+sent anywhere but the configured trusted origin. Redirects are never followed, so a 3xx cannot carry the credential to
+another origin.
 
-A key is never a plugin option. An option whose name looks like a secret (`apiKey`, `token`, `password`, …) is refused
-with a pointer to `/connect`, and the value is never echoed.
+A credential is never a plugin option. An option whose name looks like a secret (`apiKey`, `token`, `password`, …) is
+refused with a pointer to `/connect`, and the value is never echoed.
 
 ## Reading files
 

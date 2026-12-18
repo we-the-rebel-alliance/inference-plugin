@@ -6,7 +6,7 @@ import type { HandlerDeps } from "./deps.js"
 import { EMPTY_INPUT } from "./schemas.js"
 
 // `accounts_list`: every configured Inference account alias, in the options' order, without mutating active credentials
-// or resolving the OpenRouter key.
+// or resolving the Models credential.
 
 const DESCRIPTION =
   "List every configured Inference account alias with its integration, non-secret connection details and whether its sign-in is active. It reads no key and calls no provider."

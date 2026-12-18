@@ -20,7 +20,7 @@ const MAX_DEPTH = 64
 const NUMBER = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y
 const STRING = /"(?:[^"\\]|\\["\\/bfnrt]|\\u[0-9a-fA-F]{4})*"/y
 
-const malformed = (what: string) => new InferenceError("PROVIDER_CONTRACT_CHANGED", `OpenRouter's answer is not valid JSON: ${what}.`)
+const malformed = (what: string) => new InferenceError("PROVIDER_CONTRACT_CHANGED", `The Models answer is not valid JSON: ${what}.`)
 
 /** Parses `text` strictly. Throws PROVIDER_CONTRACT_CHANGED on anything that is not one JSON document. */
 export function parseJson(text: string): Json {

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import { canonicalJson } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import type * as z from "zod"
-import { acceptanceProfileOf, profileModel, questionSetOf, type Config } from "./config.js"
+import { acceptanceProfileOf, fieldSetOf, profileModel, questionSetOf, type Config } from "./config.js"
 import { FIELD_TYPES, type DecideInput, type Exclusion, type ExtractInput, type Operation, type PlanInput, type PlanResult, type ReadInput, type SourceInput } from "./contracts.js"
 import { OPERATION_MODULE } from "./registry.js"
 import { PLUGIN_NAME } from "./ids.js"
@@ -128,7 +128,9 @@ export function exclusions(request: PlanRequest, route: RouteCapability, context
   }
 
   if (request.task === "extract") {
-    const fields = Object.values(request.input.fields)
+    const set = request.input.fieldSet !== undefined ? fieldSetOf(config, request.input.fieldSet) : undefined
+    if (request.input.fieldSet !== undefined && !set) reasons.add("FIELD_SET_UNKNOWN")
+    const fields = Object.values(set?.fields ?? request.input.fields ?? {})
     const types = fieldTypesOf(route)
     if (fields.some((field) => !types.includes(field.type) || (field.type === "list" && !route.listItemTypes.includes(field.items)))) reasons.add("FIELD_TYPE_UNSUPPORTED")
     if (fields.length > config.limits.maxFields) reasons.add("FIELD_LIMIT")

@@ -62,7 +62,7 @@ describe("evidence, coverage and usage", () => {
       schemaVersion: 1,
       operationId: "op_1",
       data: { fields: {} },
-      route: { provider: "openrouter", model: "cloudflare/clairic", apiRoute: "POST /api/alpha/extractions", endpointProfile: "p", capabilityRevision: "r" },
+      route: { provider: "models", model: "deepseek-v4.1-flash", apiRoute: "POST /v1/chat/completions", endpointProfile: "p", capabilityRevision: "r" },
       coverage: { status: "complete", basis: "provided-text", sourceTruncated: false, warnings: [] },
       review: { required: true, reasons: ["CALIBRATION_UNAVAILABLE"], profileVersion: "review-first-v1" },
       usage: { charges: [], costStatus: "unknown" },
@@ -78,9 +78,9 @@ describe("evidence, coverage and usage", () => {
 describe("the request contracts", () => {
   test("extract needs exactly one of profile and model", () => {
     expect(ExtractInput.safeParse({ source: text, fields, profile: "extract-typed" }).success).toBe(true)
-    expect(ExtractInput.safeParse({ source: text, fields, model: "cloudflare/clairic" }).success).toBe(true)
+    expect(ExtractInput.safeParse({ source: text, fields, model: "deepseek-v4.1-flash" }).success).toBe(true)
     expect(ExtractInput.safeParse({ source: text, fields }).success).toBe(false)
-    expect(ExtractInput.safeParse({ source: text, fields, profile: "extract-typed", model: "cloudflare/clairic" }).success).toBe(false)
+    expect(ExtractInput.safeParse({ source: text, fields, profile: "extract-typed", model: "deepseek-v4.1-flash" }).success).toBe(false)
   })
 
   test("fields are named identifiers of the supported kinds; estimate, forecast and tables are refused", () => {

@@ -83,10 +83,10 @@ No method is pinned by default, no per-request hook is allowed, and no runtime d
 
 ## The network and the canaries
 
-No check calls OpenRouter or any other network service. The unit tests spy every fetch; the transport tests talk only to
+No check calls Models or any other network service. The unit tests spy every fetch; the transport tests talk only to
 loopback servers they start; the host tests run the embedded SDK offline. The opt-in canaries
 (`npm run canary:extractions`, `npm run canary:decisions`) are the only code that spends money: they read a key only from
-`OPENROUTER_CANARY_KEY`, refuse in CI and without a budget, a per-call worst case and `--yes-spend`, and a pass is
+`MODELS_CANARY_KEY`, refuse in CI and without a budget, a per-call worst case and `--yes-spend`, and a pass is
 evidence for one adapter wire revision only.
 
 ## Releasing

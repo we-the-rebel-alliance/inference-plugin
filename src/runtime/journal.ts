@@ -5,7 +5,7 @@ import { InferenceError } from "../domain/errors.js"
 import { format, type Money } from "../domain/money.js"
 
 // The operation journal (handoff §10.1, §10.2, §11.2): a private persisted record of every billable operation, written
-// BEFORE anything is sent. One journal per OpenRouter connection on this machine; each record carries its project, and
+// BEFORE anything is sent. One journal per Models connection on this machine; each record carries its project, and
 // the rolling budget spans every project using that connection here.
 //
 // States for synchronous operations:
@@ -35,7 +35,7 @@ export const OperationRecord = z.strictObject({
   schemaVersion: z.literal(1),
   id: z.string().regex(/^op_[0-9a-f-]{36}$/),
   projectId: z.string().min(1).max(256),
-  accountScope: z.string().regex(/^openrouter:[0-9a-f]{16}$/),
+  accountScope: z.string().regex(/^(?:models|openrouter):[0-9a-f]{16}$/),
   /** The logical invocation: the tool call. Not the content hash: a deliberate second call is a new operation. */
   intentId: z.string().min(1).max(512),
   initiatedBy: z.strictObject({ sessionId: z.string().min(1).max(256), agentRef: z.string().max(256).optional() }),
@@ -69,7 +69,7 @@ export type OperationRecord = z.infer<typeof OperationRecord>
 
 export const JournalDocument = z.strictObject({
   schemaVersion: z.literal(1),
-  accountScope: z.string().regex(/^openrouter:[0-9a-f]{16}$/),
+  accountScope: z.string().regex(/^(?:models|openrouter):[0-9a-f]{16}$/),
   records: z.array(OperationRecord).max(20_000),
 })
 export type JournalDocument = z.infer<typeof JournalDocument>
@@ -167,7 +167,8 @@ export class Journal {
     if (current === undefined) return { schemaVersion: 1, accountScope: this.accountScope, records: [] }
     const parsed = JournalDocument.safeParse(current)
     // A journal that does not parse is never reset: unsettled reservations would vanish with it.
-    if (!parsed.success || parsed.data.accountScope !== this.accountScope) throw new InferenceError("JOURNAL_UNREADABLE", "The operation journal does not match its schema or its account.")
+    const suffix = (scope: string) => scope.slice(scope.indexOf(":") + 1)
+    if (!parsed.success || suffix(parsed.data.accountScope) !== suffix(this.accountScope)) throw new InferenceError("JOURNAL_UNREADABLE", "The operation journal does not match its schema or its account.")
     return parsed.data
   }
 

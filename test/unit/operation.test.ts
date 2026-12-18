@@ -48,7 +48,7 @@ describe("the happy path on both surfaces", () => {
     const script = (await harness.rpc(textInput())) as Record<string, unknown>
     expect(script).toMatchObject({ schemaVersion: 1, data: { fields: { title: "x" } }, review: { required: true } })
     expect(harness.sent).toHaveLength(2)
-    expect(harness.sent[0]!.path).toBe("/api/alpha/extractions")
+    expect(harness.sent[0]!.path).toBe("/v1/chat/completions")
     const records = await harness.journal.list()
     expect(records.map((record) => [record.state, record.reservation.status, record.reservation.amount, record.capability])).toEqual([
       ["completed", "settled", "0.01", "probe"],
@@ -347,15 +347,15 @@ describe("spend and the journal", () => {
     const harness = await probeHarness()
     harness.replies.push(new TransportError("timeout", true), new TransportError("not_sent", false), new TransportError("redirect", true), new TransportError("response_too_large", true))
     expect((await failure(harness.model(textInput()))).message).toMatch(/^DEADLINE_EXCEEDED:/)
-    expect((await failure(harness.model(textInput()))).message).toMatch(/^PROVIDER_ERROR: OpenRouter could not be reached; nothing was sent\./)
-    expect((await failure(harness.model(textInput()))).message).toMatch(/^PROVIDER_CONTRACT_CHANGED: OpenRouter answered with a redirect/)
+    expect((await failure(harness.model(textInput()))).message).toMatch(/^PROVIDER_ERROR: Models could not be reached; nothing was sent\./)
+    expect((await failure(harness.model(textInput()))).message).toMatch(/^PROVIDER_CONTRACT_CHANGED: Models answered with a redirect/)
     expect((await failure(harness.model(textInput()))).message).toMatch(/^PROVIDER_CONTRACT_CHANGED: .*response cap/)
     const controller = new AbortController()
     harness.replies.push(async () => {
       controller.abort()
       throw new TransportError("cancelled", true)
     })
-    expect((await failure(harness.model(textInput(), controller.signal))).message).toMatch(/^CANCELLED: The call was cancelled after the request may have reached OpenRouter/)
+    expect((await failure(harness.model(textInput(), controller.signal))).message).toMatch(/^CANCELLED: The call was cancelled after the request may have reached Models/)
     const records = await harness.journal.list()
     expect(records.map((record) => [record.state, record.reservation.status, record.error?.code])).toEqual([
       ["submission_unknown", "retained", "DEADLINE_EXCEEDED"],
@@ -370,7 +370,7 @@ describe("spend and the journal", () => {
     const harness = await probeHarness()
     harness.replies.push(harness.ok({ error: "no" }, 401), harness.ok({ error: "boom" }, 500), harness.ok({ unexpected: true }))
     expect((await failure(harness.model(textInput()))).message).toMatch(/^AUTH_REJECTED:/)
-    expect((await failure(harness.model(textInput()))).message).toMatch(/^PROVIDER_ERROR: OpenRouter answered with HTTP 500\. Operation op_.* keeps its reservation/)
+    expect((await failure(harness.model(textInput()))).message).toMatch(/^PROVIDER_ERROR: Models answered with HTTP 500\. Operation op_.* keeps its reservation/)
     expect((await failure(harness.model(textInput()))).message).toMatch(/^PROVIDER_CONTRACT_CHANGED:/)
     const records = await harness.journal.list()
     expect(records.map((record) => [record.state, record.reservation.status, record.costStatus])).toEqual([
@@ -404,7 +404,7 @@ describe("spend and the journal", () => {
 
   test("a path off the reviewed list is refused by the real transport as failed, nothing sent, reservation released", async () => {
     const base = probeAdapter()
-    const adapter = { ...base, request: (...args: Parameters<typeof base.request>) => ({ ...base.request(...args), path: "/api/v1/chat/completions" }) }
+    const adapter = { ...base, request: (...args: Parameters<typeof base.request>) => ({ ...base.request(...args), path: "/v1/responses" }) }
     const integration = { connection: { active: async () => ACCOUNT.connection, resolve: async () => ({ type: "key", key: "test-key-value" }), status: async () => undefined } } as never
     const harness = await probeHarness({ adapter, transport: createTransport(integration, "http://127.0.0.1:9") })
     expect((await failure(harness.model(textInput()))).message).toMatch(/^PROVIDER_CONTRACT_CHANGED: The adapter asked for an API path that is not reviewed .*nothing was sent\./)

@@ -180,7 +180,7 @@ describe("the journal", () => {
     floated.records[0]!.reservation.amount = 0.1
     const contents = [
       "{not json",
-      JSON.stringify({ schemaVersion: 1, accountScope: "openrouter:ffffffffffffffff", records: [] }),
+      JSON.stringify({ schemaVersion: 1, accountScope: "models:ffffffffffffffff", records: [] }),
       // Valid JSON, wrong shape: a record missing every field, a future schema version, an amount as a float.
       JSON.stringify({ schemaVersion: 1, accountScope: SCOPE, records: [{ bogus: true }] }),
       JSON.stringify({ schemaVersion: 2, accountScope: SCOPE, records: [] }),

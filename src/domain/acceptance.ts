@@ -2,8 +2,9 @@ import { createHash } from "node:crypto"
 import * as z from "zod"
 import { type ACCEPTANCE_REASONS, Decimal, Key, ModelId, QuestionInput, VersionedName, type Acceptance, type DecidedAnswer } from "./contracts.js"
 import { ofNumber, ONE, units } from "./decimal.js"
-import { money } from "./money.js"
 import { canonicalJson } from "@we-the-rebel-alliance/plugin-contract/manifest"
+import { wireQuestions } from "./question-wire.js"
+export { FieldSet, fieldSetDigest } from "./fields.js"
 
 const canonical = (value: unknown) => canonicalJson(value)
 
@@ -69,7 +70,10 @@ export const AcceptanceProfile = z
     questionSet: VersionedName.optional().describe("The question set the thresholds were evaluated on. Required for automatic."),
     rules: AcceptanceRules.default({}),
     maxFalseAcceptRate: Decimal.optional().describe("The highest held-out false-accept rate (false accepts / accepts) the task tolerates, such as 0.01. Required for automatic."),
-    report: HeldOutReport.optional(),
+    report: z.union([HeldOutReport, z.string().min(1).max(4096)]).optional().describe("Inline held-out evidence for an automatic profile, or the path to a promoted, digest-bound report file."),
+    reportFile: z.string().min(1).max(4096).optional().describe("Path to a promoted, digest-bound held-out report file produced by the calibration mart, instead of an inline report."),
+    profileFile: z.string().min(1).max(4096).optional().describe("Alias of reportFile: a promoted, digest-bound profile file."),
+    promotedFile: z.string().min(1).max(4096).optional().describe("Alias of reportFile: a promoted, digest-bound profile file."),
   })
   .describe("A versioned acceptance profile. Thresholds belong to the task and its consequences, not to the provider.")
 export type AcceptanceProfile = z.infer<typeof AcceptanceProfile>
@@ -77,14 +81,66 @@ export type AcceptanceProfile = z.infer<typeof AcceptanceProfile>
 export const QuestionSet = z.strictObject({ questions: z.record(Key, QuestionInput) }).describe("A versioned question set: its labels and option order are part of its version.")
 export type QuestionSet = z.infer<typeof QuestionSet>
 
-/** The digest of a question set's exact questions: labels, prompts and option order. */
-export const questionSetDigest = (set: QuestionSet) => `sha256:${createHash("sha256").update(canonical(set.questions)).digest("hex")}`
+/** The digest of a question set's exact questions on the System One wire: labels, prompts, option order and criteria. */
+export const questionSetDigest = (set: QuestionSet) => `sha256:${createHash("sha256").update(canonical(wireQuestions(set.questions))).digest("hex")}`
+
+/** Natural logarithm of the gamma function, Lanczos approximation, accurate enough for the binomial tail at 1e-12. */
+function logGamma(x: number): number {
+  const coefficients = [676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7]
+  if (x < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * x)) - logGamma(1 - x)
+  const shifted = x - 1
+  let sum = 0.99999999999980993
+  for (let index = 0; index < coefficients.length; index++) sum += coefficients[index]! / (shifted + index + 1)
+  const t = shifted + coefficients.length - 0.5
+  return 0.5 * Math.log(2 * Math.PI) + (shifted + 0.5) * Math.log(t) - t + Math.log(sum)
+}
+
+/** P(X <= errors) for X ~ Binomial(trials, p), computed in log space so large samples do not underflow. */
+function binomialTail(errors: number, trials: number, p: number): number {
+  if (p <= 0) return 1
+  if (p >= 1) return errors >= trials ? 1 : 0
+  const lp = Math.log(p)
+  const lq = Math.log1p(-p)
+  const lnN = logGamma(trials + 1)
+  let max = Number.NEGATIVE_INFINITY
+  const terms: number[] = []
+  for (let i = 0; i <= errors; i++) {
+    const term = lnN - logGamma(i + 1) - logGamma(trials - i + 1) + i * lp + (trials - i) * lq
+    terms.push(term)
+    if (term > max) max = term
+  }
+  let sum = 0
+  for (const term of terms) sum += Math.exp(term - max)
+  return Math.min(1, Math.exp(max) * sum)
+}
+
+/**
+ * The exact one-sided Clopper-Pearson upper confidence bound for a binomial error rate with `errors` out of `trials`,
+ * at `confidence` (0.95 by default). It solves `P(X <= errors | p) = 1 - confidence` for p, so zero errors in n cases
+ * gives `1 - confidence^(1/n)`: 0.01 is certified at n >= 299, and one error in 473 cases. Returns 1 when no bound
+ * below certainty exists (no trials, or every trial an error).
+ */
+export function clopperPearsonUpperBound(errors: number, trials: number, confidence = 0.95): number {
+  if (!Number.isInteger(errors) || !Number.isInteger(trials) || errors < 0 || trials < 0 || errors > trials) throw new RangeError("errors must be an integer from 0 to trials")
+  if (!Number.isFinite(confidence) || confidence <= 0 || confidence >= 1) throw new RangeError("confidence must be between 0 and 1")
+  const alpha = 1 - confidence
+  if (trials === 0 || errors >= trials) return 1
+  if (errors === 0) return 1 - alpha ** (1 / trials)
+  let low = 0
+  let high = 1
+  for (let step = 0; step < 100; step++) {
+    const middle = (low + high) / 2
+    if (binomialTail(errors, trials, middle) > alpha) low = middle
+    else high = middle
+  }
+  return (low + high) / 2
+}
 
 /** Why an automatic profile cannot be trusted, or undefined when its report backs it. Used when options load. */
 export function automaticProblem(name: string, profile: AcceptanceProfile, sets: Readonly<Record<string, QuestionSet>>): string | undefined {
   if (profile.mode !== "automatic") return undefined
   const report = profile.report
-  if (!profile.model || !profile.questionSet || profile.maxFalseAcceptRate === undefined || !report) return "an automatic profile needs model, questionSet, maxFalseAcceptRate and a held-out report"
+  if (!profile.model || !profile.questionSet || profile.maxFalseAcceptRate === undefined || !report || typeof report === "string") return "an automatic profile needs model, questionSet, maxFalseAcceptRate and a held-out report"
   const set = new Map(Object.entries(sets)).get(profile.questionSet)
   if (!set) return `its question set ${profile.questionSet} is not configured`
   if (report.profile !== name || report.model !== profile.model || report.questionSet !== profile.questionSet) return "its report is for another profile, model or question set"
@@ -94,8 +150,12 @@ export function automaticProblem(name: string, profile: AcceptanceProfile, sets:
   if (report.heldOut.accepted === 0) return "its report accepted nothing on held-out data"
   const counts = report.heldOut
   if (counts.accepted + counts.reviewed + counts.refused !== counts.answers || counts.falseAccepts > counts.accepted) return "its report's counts do not add up"
-  // falseAccepts / accepted <= max, in exact integers: max is a decimal in 10^-12 units.
-  if (BigInt(counts.falseAccepts) * 10n ** 12n > money(profile.maxFalseAcceptRate).units * BigInt(counts.accepted)) return "its held-out false-accept rate is above maxFalseAcceptRate"
+  // The exact one-sided 95% Clopper-Pearson upper bound, never a point estimate over a small sample: certifying <= 1%
+  // needs at least 299 zero-error held-out accepts (and 473 cases at one error).
+  const upper = clopperPearsonUpperBound(counts.falseAccepts, counts.accepted, 0.95)
+  const allowed = Number(profile.maxFalseAcceptRate)
+  if (!Number.isFinite(allowed) || upper > allowed + 1e-12)
+    return `its held-out false-accept rate upper bound (exact one-sided 95% Clopper-Pearson ${upper.toFixed(9)}) is above maxFalseAcceptRate ${profile.maxFalseAcceptRate}`
   return undefined
 }
 
@@ -196,6 +256,7 @@ export function accept(
     profile.model !== context.model ||
     !context.questionSet ||
     profile.questionSet !== context.questionSet.name ||
+    typeof profile.report === "string" ||
     profile.report?.questionSetDigest !== context.questionSet.digest ||
     profile.report?.adapterRevision !== context.adapterRevision
   )

@@ -1,13 +1,15 @@
 # Accounts
 
 Inference signs in through OpenCode with **one integration per account alias** (contract §5, `accounts.via:
-"integration"`). The plugin holds the credentials: one OpenRouter API key per alias. Nothing about the provider is
-configured in a profile, so a profile has no fields.
+"integration"`). The plugin holds one Models gateway credential per alias, or resolves a short-lived bearer token through the neutral
+`resourceToken("models")` host accessor. A profile may override the gateway origin for that alias.
 
 <!-- generated:accounts -->
 Accounts are held by the **integration** mechanism: the plugin holds the credentials.
 
-The profile has no fields.
+| Field | Type | Required |
+|---|---|---|
+| `gatewayUrl` | string | no |
 <!-- /generated:accounts -->
 
 ## Sign in per alias
@@ -21,16 +23,17 @@ The profile has no fields.
 The same integration can also be signed in from a terminal with `opencode auth login inference-work`. A hyphen
 separates the plugin's name from the alias, so an alias itself is lowercase letters and digits and has no hyphen.
 
-The key is read at the transport boundary only, when `extract` or `decide` runs on an enabled route, and is sent only to
-`https://openrouter.ai`. It is never a plugin option, never returned, logged or stored, and `status` reads only whether
-the connection is present and usable.
+The credential is resolved at the transport boundary only, when `extract` or `decide` runs on an enabled route, through
+`resourceToken("models")`, and is sent only to the configured Models gateway origin (`gatewayUrl`, or
+`http://127.0.0.1:8080` by default). It is never a plugin option, never returned, logged or stored, and `status` reads
+only whether the connection or host accessor is present and usable.
 
 ## Pick an account in a call
 
 Every method that uses the key takes an `account`:
 
 ```json
-{ "account": "work", "model": "cloudflare/clairic", "source": { "kind": "text", "text": "…" }, "fields": { "total": { "type": "number" } } }
+{ "account": "work", "model": "deepseek-v4.1-flash", "source": { "kind": "text", "text": "…" }, "fields": { "total": { "type": "number" } } }
 ```
 
 - With one account, omitting `account` is fine.
@@ -38,7 +41,7 @@ Every method that uses the key takes an `account`:
 - An alias the plugin does not serve is `ACCOUNT_UNKNOWN`.
 - A method that takes no account (`status`, `accounts_list`, `capabilities`, `plan`) refuses an `account` field with `INPUT_INVALID`.
 
-`extract` and `decide` are billed to the account's own key and keep their own journal, so a call on `work` and a call on
+`extract` and `decide` are billed to the account's own Models credential and keep their own journal, so a call on `work` and a call on
 `personal` never mix reservations.
 
 ## Status and probe
@@ -48,11 +51,11 @@ every alias is usable. `accounts_list` lists every configured alias with its int
 details and `active` state without mutating active credentials or resolving the key. `probe({ account })` reads that alias's connection and answers the integration that holds it:
 
 ```json
-{ "source": "openrouter", "account": "work", "owner": { "id": "integration:inference-work", "label": "inference-work (OpenRouter API key)", "verified": false }, "trust": "untrusted" }
+{ "source": "models", "account": "work", "owner": { "id": "integration:inference-work", "label": "inference-work (Models gateway key)", "verified": false }, "trust": "untrusted" }
 ```
 
-`verified` is `false` because OpenCode knows the integration is signed in, not whose OpenRouter account the key belongs
-to. The probe reads no content and never the key. It emits the `account` nudge: `ready` when the alias is usable,
+`verified` is `false` because OpenCode knows the integration is signed in, not whose Models account the credential
+belongs to. The probe reads no content and never the credential. It emits the `account` nudge: `ready` when the alias is usable,
 `needs_sign_in` when it is not.
 
 ## Many accounts at once

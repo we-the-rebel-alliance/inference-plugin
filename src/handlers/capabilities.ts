@@ -8,7 +8,7 @@ import { parsed } from "./input.js"
 import { CAPABILITIES_INPUT, CAPABILITIES_OUTPUT } from "./schemas.js"
 
 const DESCRIPTION =
-  "List what this version implements and what each reviewed OpenRouter route documents: inputs, field and question kinds, limits, price when known and why it cannot run now. Filter by operation (extract, decide, read) or model. The data is a dated, documentation-derived fixture; nothing is refreshed or called."
+  "List what this version implements and what each reviewed Models route documents: inputs, field and question kinds, limits, price when known and why it cannot run now. Filter by operation (extract, decide, read) or model. The data is a dated, documentation-derived fixture; nothing is refreshed or called."
 
 export function capabilitiesHandler(deps: HandlerDeps): MethodHandler {
   return {

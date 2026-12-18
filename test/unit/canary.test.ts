@@ -4,17 +4,17 @@ import { expect, test } from "bun:test"
 
 const SCRIPT = new URL("../../scripts/canary-extractions.ts", import.meta.url).pathname
 const run = (args: string[], env: Record<string, string | undefined> = {}) => {
-  const base = Object.fromEntries(Object.entries(process.env).filter(([name]) => name !== "CI" && name !== "OPENROUTER_CANARY_KEY"))
+  const base = Object.fromEntries(Object.entries(process.env).filter(([name]) => name !== "CI" && name !== "MODELS_CANARY_KEY" && name !== "OPENROUTER_CANARY_KEY"))
   const child = Bun.spawnSync([process.execPath, SCRIPT, ...args], { env: { ...base, ...env } as Record<string, string>, stdout: "pipe", stderr: "pipe" })
   return { code: child.exitCode, out: child.stdout.toString(), err: child.stderr.toString() }
 }
-const KEY = { OPENROUTER_CANARY_KEY: "test-key-value" }
+const KEY = { MODELS_CANARY_KEY: "test-key-value" }
 
 test("refuses without --yes-spend, a budget, a key, within the ceiling, and refuses in CI", () => {
   const cases: [string[], Record<string, string>, RegExp][] = [
     [[], KEY, /--yes-spend is required/],
     [["--yes-spend"], KEY, /--budget-usd is required/],
-    [["--yes-spend", "--budget-usd", "0.02", "--per-call-usd", "0.01"], {}, /OPENROUTER_CANARY_KEY is not set/],
+    [["--yes-spend", "--budget-usd", "0.02", "--per-call-usd", "0.01"], {}, /MODELS_CANARY_KEY is not set/],
     [["--yes-spend", "--budget-usd", "0.02"], KEY, /--per-call-usd is required/],
     [["--yes-spend", "--budget-usd", "0.02", "--per-call-usd", "0.03"], KEY, /at most --budget-usd/],
     [["--yes-spend", "--budget-usd", "0.02", "--per-call-usd", "0"], KEY, /above zero/],
@@ -39,15 +39,14 @@ test("a dry run prints what would be sent, checks each call's worst case first, 
   expect(result.code).toBe(0)
   const report = JSON.parse(result.out) as { results: { canary: string; would?: string; skipped?: string }[]; next: string; catalog: { would: string }; spentUsd: string }
   expect(report.results.map((item) => [item.canary, item.would ?? item.skipped])).toEqual([
-    ["text", "POST /api/alpha/extractions"],
-    ["image", "POST /api/alpha/extractions"],
-    ["pdf", "the remaining budget cannot cover this call's worst case"],
+    ["text", "POST /v1/chat/completions"],
+    ["image", "POST /v1/chat/completions"],
     ["malformed", "the remaining budget cannot cover this call's worst case"],
   ])
   expect(report.spentUsd).toBe("0.02")
   expect(report.catalog.would).toMatch(/no key/)
   expect(report.next).toBe("Dry run: nothing was sent.")
-  expect(result.out).not.toContain(KEY.OPENROUTER_CANARY_KEY)
+  expect(result.out).not.toContain(KEY.MODELS_CANARY_KEY)
 }, 30_000)
 
 test("the budget counts reported charges on any status, the worst case when none is reported, and never lets a call overshoot", async () => {
@@ -70,7 +69,7 @@ test("the budget counts reported charges on any status, the worst case when none
 
 test("the Decisions canary refuses the same way, and its dry run sends nothing", () => {
   const SCRIPT_DECISIONS = new URL("../../scripts/canary-decisions.ts", import.meta.url).pathname
-  const base = Object.fromEntries(Object.entries(process.env).filter(([name]) => name !== "CI" && name !== "OPENROUTER_CANARY_KEY"))
+  const base = Object.fromEntries(Object.entries(process.env).filter(([name]) => name !== "CI" && name !== "MODELS_CANARY_KEY" && name !== "OPENROUTER_CANARY_KEY"))
   const go = (args: string[], env: Record<string, string> = {}) => {
     const child = Bun.spawnSync([process.execPath, SCRIPT_DECISIONS, ...args], { env: { ...base, ...env } as Record<string, string>, stdout: "pipe", stderr: "pipe" })
     return { code: child.exitCode, out: child.stdout.toString(), err: child.stderr.toString() }
@@ -78,7 +77,7 @@ test("the Decisions canary refuses the same way, and its dry run sends nothing",
   for (const [args, env, message] of [
     [[], KEY, /--yes-spend is required/],
     [["--yes-spend", "--budget-usd", "0.02"], KEY, /--per-call-usd is required/],
-    [["--yes-spend", "--budget-usd", "0.02", "--per-call-usd", "0.01"], {}, /OPENROUTER_CANARY_KEY is not set/],
+    [["--yes-spend", "--budget-usd", "0.02", "--per-call-usd", "0.01"], {}, /MODELS_CANARY_KEY is not set/],
     [["--yes-spend", "--budget-usd", "0.2", "--per-call-usd", "0.01"], KEY, /ceiling of 0\.10/],
     [["--yes-spend", "--budget-usd", "0.02", "--per-call-usd", "0.01"], { ...KEY, CI: "1" }, /CI is set/],
   ] as [string[], Record<string, string>, RegExp][]) {
@@ -90,11 +89,11 @@ test("the Decisions canary refuses the same way, and its dry run sends nothing",
   expect(dry.code).toBe(0)
   const report = JSON.parse(dry.out) as { results: { canary: string; would?: string; skipped?: string }[]; next: string }
   expect(report.results.map((item) => [item.canary, item.would ?? item.skipped])).toEqual([
-    ["text", "POST /api/alpha/decisions"],
+    ["text", "POST /v1/systemone"],
     ["malformed", "the remaining budget cannot cover this call's worst case"],
   ])
   expect(report.next).toBe("Dry run: nothing was sent.")
-  expect(dry.out).not.toContain(KEY.OPENROUTER_CANARY_KEY)
+  expect(dry.out).not.toContain(KEY.MODELS_CANARY_KEY)
 }, 30_000)
 
 test("every report names the wire revision it checks and the commit it ran from, and no path", async () => {
@@ -102,7 +101,7 @@ test("every report names the wire revision it checks and the commit it ran from,
   const { WIRE_REVISION: DECISIONS } = await import("../../src/provider/decisions.js")
   const repo = new URL("../../", import.meta.url).pathname
   for (const [script, revision] of [["canary-extractions", EXTRACTIONS], ["canary-decisions", DECISIONS]] as const) {
-    const base = Object.fromEntries(Object.entries(process.env).filter(([name]) => name !== "CI" && name !== "OPENROUTER_CANARY_KEY"))
+    const base = Object.fromEntries(Object.entries(process.env).filter(([name]) => name !== "CI" && name !== "MODELS_CANARY_KEY" && name !== "OPENROUTER_CANARY_KEY"))
     const child = Bun.spawnSync([process.execPath, new URL(`../../scripts/${script}.ts`, import.meta.url).pathname, "--yes-spend", "--budget-usd", "0.02", "--per-call-usd", "0.01", "--only", "malformed", "--dry-run"], {
       env: { ...base, ...KEY } as Record<string, string>,
       stdout: "pipe",
@@ -118,6 +117,6 @@ test("every report names the wire revision it checks and the commit it ran from,
     expect(report.commit).toMatch(/^[0-9a-f]{40}$/)
     expect(typeof report.dirty).toBe("boolean")
     expect(out).not.toContain(repo.replace(/\/$/, ""))
-    expect(out).not.toContain(KEY.OPENROUTER_CANARY_KEY)
+    expect(out).not.toContain(KEY.MODELS_CANARY_KEY)
   }
 }, 60_000)

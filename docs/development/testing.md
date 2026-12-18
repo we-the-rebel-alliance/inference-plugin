@@ -40,7 +40,7 @@ entries (`node --test "test/node/**/*.test.mjs"`), because the reusable plugin C
 | `test/pack` | the tarball `npm pack` builds, that it holds only the declared files, and that its entries load |
 
 The unit tests spy every fetch; the transport tests talk only to loopback servers they start; the host tests run the
-embedded SDK offline. No check calls OpenRouter.
+embedded SDK offline. No check calls Models or any other network service.
 
 ## Fixtures
 
@@ -64,7 +64,7 @@ over `git+https://`, which is public and needs no key on a runner or on a laptop
 ## The canaries
 
 `npm run canary:extractions` and `npm run canary:decisions` are the only code that spends money on the live API. They
-read a key only from `OPENROUTER_CANARY_KEY`, refuse in CI and without a budget, a per-call worst case and
+read a key only from `MODELS_CANARY_KEY`, refuse in CI and without a budget, a per-call worst case and
 `--yes-spend`, and a pass is evidence for one adapter wire revision only. A route is enabled only after its canary has
 passed.
 

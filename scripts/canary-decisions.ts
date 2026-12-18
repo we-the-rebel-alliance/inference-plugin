@@ -1,14 +1,12 @@
 #!/usr/bin/env bun
-// The opt-in compatibility canary for OpenRouter's alpha Decisions route (typesafe/jev-1.14). It SPENDS money and is
-// never run by `npm run check` or CI. It refuses to start without OPENROUTER_CANARY_KEY, --budget-usd (at most 0.10),
+// The opt-in compatibility canary for Models' System One route (jev-1.14). It SPENDS money and is never run by `npm
+// run check` or CI. It refuses to start without MODELS_CANARY_KEY, --budget-usd (at most 0.10),
 // --per-call-usd (the worst case of one call, at most the budget) and --yes-spend, and refuses in CI (canary-cli.ts).
 // Separate canaries, chosen with --only (default: all):
-//   catalog    GET /api/v1/models?endpoints=/api/alpha/decisions, without the key, and report drift (catalog.ts)
+//   catalog    GET /v1/models, without the key, and report drift (catalog.ts)
 //   text       one tiny request with a noul, a choice and a score question, validated by the adapter's strict schema
 //              (distributions kept as reported, refusal allowed)
-//   malformed  a choice question without its required `criteria` (canary-malformed.ts), which breaks the API reference's
-//              own schema: OpenRouter must refuse it with a 4xx. (A one-option choice is valid to the API: it was
-//              accepted and billed on 2026-11-12, so it is no malformed request.)
+//   malformed  a decision request without the required `state` (canary-malformed.ts): Models must refuse it with a 4xx.
 //
 // The effective context cannot be measured cheaply here: the fixture's effectiveContextTokens stays as reviewed by a
 // person. Before each POST the spend so far plus the call's worst case must fit the budget; after it, the reported
@@ -20,9 +18,9 @@ import { loadConfig } from "../src/domain/config.js"
 import { InferenceError } from "../src/domain/errors.js"
 import { format } from "../src/domain/money.js"
 import { catalogDrift, catalogModels } from "../src/provider/catalog.js"
-import { OPENROUTER_CAPABILITIES } from "../src/provider/capabilities.js"
+import { MODELS_CAPABILITIES } from "../src/provider/capabilities.js"
 import { decisionsAdapter } from "../src/provider/decisions.js"
-import { createTransport, OPENROUTER_ORIGIN, TransportError } from "../src/provider/http.js"
+import { createTransport, MODELS_ORIGIN, TransportError } from "../src/provider/http.js"
 import { snapshot, type FileAccess } from "../src/runtime/sources.js"
 import { canaryArgs, provenance } from "./canary-cli.js"
 import { BREAKS, malformedRequest } from "./canary-malformed.js"
@@ -31,7 +29,7 @@ import { failureOf, shapeOf } from "./canary-shape.js"
 const CANARIES = ["catalog", "text", "malformed"] as const
 const { key, budget, perCall, spend, selected, dryRun, shape } = canaryArgs("canary-decisions", CANARIES, process.argv.slice(2), process.env)
 
-const fixtureRoute = OPENROUTER_CAPABILITIES.routes.find((route) => route.model === "typesafe/jev-1.14" && route.operation === "decide")!
+const fixtureRoute = MODELS_CAPABILITIES.routes.find((route) => route.model === "jev-1.14" && route.operation === "decide")!
 // The canary sends a tiny state; the reviewed limit is not known, so it uses a small, safe one for this request only.
 const route = { ...fixtureRoute, effectiveContextTokens: fixtureRoute.effectiveContextTokens ?? 2048, contextAllowance: fixtureRoute.contextAllowance ?? { tokens: 1024, source: "canary request only" } }
 const STATE = "Invoice AB-72 for EUR 1.00 was paid on 2026-11-01."
@@ -42,13 +40,13 @@ const QUESTIONS = {
 }
 const config = loadConfig({})
 // Every report names the wire revision it checks and the commit it ran from: a pass is evidence for those only.
-const report: Record<string, unknown> = { at: new Date().toISOString(), wireRevision: decisionsAdapter.revision, ...provenance(), origin: OPENROUTER_ORIGIN, budgetUsd: format(budget), perCallUsd: format(perCall), dryRun, shape }
+const report: Record<string, unknown> = { at: new Date().toISOString(), wireRevision: decisionsAdapter.revision, ...provenance(), origin: MODELS_ORIGIN, budgetUsd: format(budget), perCallUsd: format(perCall), dryRun, shape }
 
 if (selected.has("catalog")) {
-  if (dryRun) report["catalog"] = { would: "GET /api/v1/models?endpoints=/api/alpha/decisions (no key)" }
+  if (dryRun) report["catalog"] = { would: "GET /v1/models (no key)" }
   else {
-    const response = await fetch(`${OPENROUTER_ORIGIN}/api/v1/models?endpoints=/api/alpha/decisions`, { redirect: "error", signal: AbortSignal.timeout(20_000) })
-    report["catalog"] = catalogDrift(OPENROUTER_CAPABILITIES, "decide", catalogModels(await response.json()))
+    const response = await fetch(`${MODELS_ORIGIN}/v1/models`, { redirect: "error", signal: AbortSignal.timeout(20_000) })
+    report["catalog"] = catalogDrift(MODELS_CAPABILITIES, "decide", catalogModels(await response.json()))
   }
 }
 
@@ -59,7 +57,7 @@ const integration = {
     status: async () => undefined,
   },
 }
-const transport = createTransport(integration as never)
+const transport = createTransport(integration as never, process.env.MODELS_URL ?? MODELS_ORIGIN)
 const source = await snapshot({ kind: "text", text: STATE }, {} as FileAccess, route, new AbortController().signal)
 const results: Record<string, unknown>[] = []
 for (const canary of ["text", "malformed"] as const) {

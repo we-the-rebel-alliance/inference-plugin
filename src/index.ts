@@ -12,7 +12,7 @@ import { InferenceError } from "./domain/errors.js"
 import { files } from "./files.js"
 import { createHandlers } from "./handlers/index.js"
 import { journalDirectory, journalStore, stateRoot } from "./journal-store.js"
-import { OPENROUTER_CAPABILITIES } from "./provider/capabilities.js"
+import { MODELS_CAPABILITIES } from "./provider/capabilities.js"
 import { decisionsAdapter } from "./provider/decisions.js"
 import { extractionsAdapter } from "./provider/extractions.js"
 import { createTransport } from "./provider/http.js"
@@ -57,11 +57,17 @@ export default Plugin.define({
     })
     const operation: OperationRuntime = {
       config,
-      fixture: OPENROUTER_CAPABILITIES,
+      fixture: MODELS_CAPABILITIES,
       project: { id: context.location.project.id, directory: context.location.directory, worktree: context.location.project.directory },
       files,
       authorize: createAuthorize((input) => context.permission.assert(input)),
-      transport: createTransport(context.integration),
+      transport: createTransport({
+        integration: context.integration,
+        manifest,
+        options: context.options ?? {},
+        gatewayUrl: config.gatewayUrl,
+        gatewayUrlFor: (alias) => new Map(Object.entries(config.accountGatewayUrls)).get(alias),
+      }),
       journal: (scope) => {
         const journal = journals.get(scope) ?? new Journal(journalStore(journalDirectory(root, scope)), scope)
         journals.set(scope, journal)
@@ -76,7 +82,7 @@ export default Plugin.define({
       version: pkg.version,
       hostVersion: context.app.version,
       config,
-      fixture: OPENROUTER_CAPABILITIES,
+      fixture: MODELS_CAPABILITIES,
       profiles,
       accountProblems,
       integration: context.integration,

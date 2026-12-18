@@ -3,7 +3,7 @@
 import { expect, test } from "bun:test"
 import { ExtractInput, DecideInput } from "../../src/domain/contracts.js"
 import { loadConfig } from "../../src/domain/config.js"
-import { OPENROUTER_CAPABILITIES } from "../../src/provider/capabilities.js"
+import { MODELS_CAPABILITIES } from "../../src/provider/capabilities.js"
 import { decisionsAdapter } from "../../src/provider/decisions.js"
 import { extractionsAdapter, WIRE_REVISION } from "../../src/provider/extractions.js"
 import { snapshot, type FileAccess } from "../../src/runtime/sources.js"
@@ -57,33 +57,32 @@ test("a body that is not JSON has no entries; a deep or wide answer is bounded a
 })
 
 test("the adapter's exact refusal: its path, what it expects, and the type found there", async () => {
-  const clairic = OPENROUTER_CAPABILITIES.routes.find((route) => route.model === "cloudflare/clairic")!
-  const source = await snapshot({ kind: "text", text: SOURCE }, {} as FileAccess, clairic, new AbortController().signal)
-  const input = ExtractInput.parse({ model: "cloudflare/clairic", source: { kind: "text", text: SOURCE }, fields: { total: { type: "number", decimals: 2 } } })
+  const deepseek = MODELS_CAPABILITIES.routes.find((route) => route.model === "deepseek-v4.1-flash")!
+  const source = await snapshot({ kind: "text", text: SOURCE }, {} as FileAccess, deepseek, new AbortController().signal)
+  const input = extractionsAdapter.prepare!(ExtractInput.parse({ model: "deepseek-v4.1-flash", source: { kind: "text", text: SOURCE }, fields: { total: { type: "number", decimals: 2 } } }), loadConfig({}))
+  const chatAnswer = (content: unknown, extra: Record<string, unknown> = {}) => ({ model: "deepseek-v4.1-flash", choices: [{ index: 0, message: { role: "assistant", content: JSON.stringify(content) }, finish_reason: "stop" }], usage: { cost: 0.0001 }, ...extra })
   const refusal = (body: unknown) => {
     const response = answer(body)
     try {
-      extractionsAdapter.parse(response, { source, route: clairic, input })
+      extractionsAdapter.parse(response, { source, route: deepseek, input })
     } catch (error) {
       return failureOf(error, response.body)
     }
     throw new Error("the adapter accepted it")
   }
-  expect(refusal({ model: "cloudflare/clairic", answers: { total: { type: "number", value: 1, confidence: "high" } } })).toEqual({
+  expect(refusal(chatAnswer({ fields: { total: { value: 1, confidence: "high" } } }))).toEqual({
     code: "PROVIDER_CONTRACT_CHANGED",
-    message: `OpenRouter's extraction answer does not match the reviewed contract (${WIRE_REVISION}): answers.total.confidence is not a probability.`,
-    path: "answers.total.confidence",
+    message: `Models' extraction answer does not match the reviewed contract (${WIRE_REVISION}): fields.total.confidence is not a probability.`,
+    path: "fields.total.confidence",
     expected: "is not a probability",
-    received: "string",
+    received: "missing",
   })
-  // A shape the adapter never saw: the answers live somewhere else.
-  expect(refusal({ model: "cloudflare/clairic", result: { total: { value: "1.00" } } })).toMatchObject({ path: "answers", expected: "is missing or not an object", received: "missing" })
-  // A missing documented key: the path and "missing".
-  expect(refusal({ model: "cloudflare/clairic", answers: { total: { value: 1 } } })).toMatchObject({ path: "answers.total.type", expected: "is not number", received: "missing" })
+  // A shape the adapter never saw: the fields live somewhere else.
+  expect(refusal(chatAnswer({ result: { total: { value: "1.00" } } }))).toMatchObject({ code: "PROVIDER_CONTRACT_CHANGED" })
   // A refusal that names no path keeps only the code and the message.
-  expect(refusal({ model: "another/model", answers: {} })).toEqual({ code: "PROVIDER_CONTRACT_CHANGED", message: expect.stringMatching(/the answer came from another model\.$/) })
+  expect(refusal({ model: "another/model", choices: [], answers: {} })).toEqual({ code: "PROVIDER_CONTRACT_CHANGED", message: expect.stringMatching(/the answer came from another model\.$/) })
 
-  const jev = { ...OPENROUTER_CAPABILITIES.routes.find((route) => route.model === "typesafe/jev-1.14")!, effectiveContextTokens: 2048, contextAllowance: { tokens: 1024, source: "test" } }
+  const jev = { ...MODELS_CAPABILITIES.routes.find((route) => route.model === "jev-1.14")!, effectiveContextTokens: 2048, contextAllowance: { tokens: 1024, source: "test" } }
   const decide = decisionsAdapter.prepare!(DecideInput.parse({ model: jev.model, source: { kind: "text", text: SOURCE }, questions: { paid: { type: "noul", prompt: "Paid?" } } }), loadConfig({}))
   const decideSource = await snapshot({ kind: "text", text: SOURCE }, {} as FileAccess, jev, new AbortController().signal)
   const response = answer({ model: jev.model, answers: { paid: { type: "noul", noul: [0.9] } } })
@@ -99,11 +98,11 @@ test("the adapter's exact refusal: its path, what it expects, and the type found
 })
 
 test("--shape is accepted by both canaries and adds no request: a dry run sends nothing and counts the same", () => {
-  const base = Object.fromEntries(Object.entries(process.env).filter(([name]) => name !== "CI" && name !== "OPENROUTER_CANARY_KEY"))
+  const base = Object.fromEntries(Object.entries(process.env).filter(([name]) => name !== "CI" && name !== "MODELS_CANARY_KEY" && name !== "OPENROUTER_CANARY_KEY"))
   for (const script of ["canary-extractions", "canary-decisions"]) {
     const run = (extra: string[]) => {
       const child = Bun.spawnSync([process.execPath, new URL(`../../scripts/${script}.ts`, import.meta.url).pathname, "--yes-spend", "--budget-usd", "0.10", "--per-call-usd", "0.02", "--dry-run", ...extra], {
-        env: { ...base, OPENROUTER_CANARY_KEY: KEY } as Record<string, string>,
+        env: { ...base, MODELS_CANARY_KEY: KEY } as Record<string, string>,
         stdout: "pipe",
         stderr: "pipe",
       })

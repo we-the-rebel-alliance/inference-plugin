@@ -9,8 +9,7 @@ asks every repository to state the same five lines; this page is the full versio
   fields and decides bounded questions, and it keeps every nullable value, evidence span, probability, refusal,
   coverage and cost in the result. It reads nothing on its own and schedules nothing.
 
-- **Not for:** general chat, media generation, model catalogues or publishing results. OpenRouter's chat, media and
-  feedback tools belong to [`openrouter-plugin`](https://github.com/we-the-rebel-alliance/openrouter-plugin); the
+- **Not for:** general chat, media generation, model catalogues or publishing results. The
   model catalogue and endpoint choice belong to
   [`model-plugin`](https://github.com/we-the-rebel-alliance/model-plugin); and publishing pages, dashboards, decks
   and apps belongs to [`artifacts-plugin`](https://github.com/we-the-rebel-alliance/artifacts-plugin). Inference
@@ -34,10 +33,10 @@ asks every repository to state the same five lines; this page is the full versio
     dependency; the modules the plugin uses are bundled into `dist/index.js`.
   - OpenCode's `@opencode/plugin` 2.5.1 host API, pinned exactly in `devDependencies`; the plugin accepts hosts
     `>=2.4.5 <2.6.0` and is tested on 2.5.1.
-  - OpenRouter's alpha Extractions and Decisions APIs at `https://openrouter.ai/api/alpha/extractions` and
-    `https://openrouter.ai/api/alpha/decisions`, at wire revisions
-    `openrouter-alpha-extractions-2026-11-12.2` and `openrouter-alpha-decisions-2026-11-12.2`. The wire revision is
-    recorded in every evaluation report, and a route runs only while its canary matches.
+  - the Models gateway at `POST /v1/chat/completions` (schema-constrained extraction) and `POST /v1/systemone`
+    (bounded decisions), at wire revisions `models-chat-extraction-2026-12-18.1` and
+    `models-systemone-2026-12-18.1`. The wire revision is recorded in every evaluation report, and a route runs only
+    while its canary matches.
 
 - **Run by:** the OpenCode hosts that install it. For the hosted product, `deploy` pins a release in its environment
   and the OpenCode host installs it; `deploy` does not run the plugin itself. A person installs a release tag in
