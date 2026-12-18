@@ -1,7 +1,7 @@
 # Inference plugin for OpenCode
 
 <!-- header:start -->
-<!-- header:meta {"title":"Inference","tagline_1":"Typed extraction and decisions in OpenCode.","tagline_2":"Evidence-tracked fields and calibrated scoring.","strip":"plugin-contract \u00b7 OpenRouter \u00b7 OpenMono docs","licence":"MIT","lang":"TypeScript","has_release":true} -->
+<!-- header:meta {"title":"Inference","tagline_1":"Typed extraction and decisions in OpenCode.","tagline_2":"Evidence-tracked fields and calibrated scoring.","strip":"plugin-contract \u00b7 Models \u00b7 OpenMono docs","licence":"MIT","lang":"TypeScript","has_release":true} -->
 
 <div align="center">
 
@@ -27,7 +27,7 @@
 <div align="center">
 
 **Typed extraction and decisions in OpenCode. Evidence-tracked fields and calibrated scoring.**
-plugin-contract · OpenRouter · OpenMono docs
+plugin-contract · Models · OpenMono docs
 
 [Docs](https://we-the-rebel-alliance.github.io/inference-plugin/) · [Quickstart](#30-second-start) · [Contract](docs/reference/contract.md) · [Development](#development) · [Security](https://github.com/we-the-rebel-alliance/inference-plugin/security/policy)
 
@@ -36,10 +36,11 @@ plugin-contract · OpenRouter · OpenMono docs
 <!-- header:end -->
 
 Inference is an OpenCode plugin on [plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0. It
-sends text, a local file or an artifact that a call supplies to OpenRouter's alpha Extractions and Decisions APIs, and
-keeps every nullable value, evidence span, probability, refusal, coverage and cost in the result. It is for a person who
+sends text, a local file or an artifact that a call supplies to a self-hosted Models gateway, through chat completions
+with `response_format: json_schema` for extraction and `POST /v1/systemone` for bounded decisions, and keeps every
+nullable value, verified evidence span, probability, refusal, coverage and cost in the result. It is for a person who
 works in OpenCode and needs one field, one label or one probability out of a document, an email or a page, with the
-evidence and the price in front of them. Several OpenRouter accounts can be signed in at once, one per alias.
+evidence and the price in front of them. Several Models accounts, or host resource-token sessions, can be used at once, one per alias.
 
 ## What it does
 
@@ -50,24 +51,23 @@ evidence and the price in front of them. Several OpenRouter accounts can be sign
 - Quote a call before it is sent: `plan` names the route and its exclusions, what would be sent and where, the price,
   the expected coverage and the unknowns, and reads nothing.
 - Check what the installed version implements and what each reviewed route documents, with `capabilities`.
-- Keep several OpenRouter accounts apart, each with its own key, journal and spend ledger.
+- Keep several Models accounts apart, each with its own journal and spend ledger, authenticated through `resourceToken("models")` or an account sign-in.
 - Cap spend per request, per session or over a rolling 24 hours, and read the actual cost in every result.
 
 ## Contract
 
 - **For:** typed extraction and bounded decisions over content a call supplies, for a person or agent in OpenCode
   that needs one field, label or probability with its evidence and its price.
-- **Not for:** general chat, media generation, model catalogues or publishing results: `openrouter-plugin` passes
-  OpenRouter's chat, media and feedback tools through, `model-plugin` holds the model catalogue, and
-  `artifacts-plugin` publishes pages and files.
+- **Not for:** general chat, media generation, model catalogues or publishing results: `model-plugin` holds the model
+  catalogue and endpoint choice, and `artifacts-plugin` publishes pages, dashboards, decks and apps.
 - **Publishes:** a GitHub Release at tag `vX.Y.Z`, not an npm package: the tarball
   `we-the-rebel-alliance-inference-plugin-X.Y.Z.tgz` for `@we-the-rebel-alliance/inference-plugin`, with capability
   manifest version 1 and result `schemaVersion` 1; `conformance.json`, the plugin-contract v0 conformance report; and
   `SHA256SUMS`, the checksums of both files.
 - **Consumes:** plugin-contract v0.8.0 at commit `97fdf34a7deb0aebacf364b94174312a9ed41eff`, pinned in
-  `package-lock.json`; the OpenCode 2.5.1 plugin API, tested at 2.5.1 within `>=2.4.5 <2.6.0`; and OpenRouter's
-  alpha Extractions and Decisions APIs at wire revisions `openrouter-alpha-extractions-2026-11-12.2` and
-  `openrouter-alpha-decisions-2026-11-12.2`.
+  `package-lock.json`; the OpenCode 2.5.1 plugin API, tested at 2.5.1 within `>=2.4.5 <2.6.0`; and the Models gateway
+  at `POST /v1/chat/completions` and `POST /v1/systemone`, at wire revisions `models-chat-extraction-2026-12-18.1` and
+  `models-systemone-2026-12-18.1`.
 - **Run by:** the OpenCode hosts that install it: the hosted OpenCode that `deploy` provisions, and a person's
   OpenCode.
 
@@ -75,7 +75,8 @@ evidence and the price in front of them. Several OpenRouter accounts can be sign
 
 - **A nullable value stays null.** A guess never fills it, and the provider's null probability is kept when it reports
   one.
-- **Evidence is the source, not a paraphrase.** Every span is a Unicode code-point range into the exact text.
+- **Evidence is the source, not a paraphrase.** Every returned span is verified locally as an exact Unicode code-point
+  substring of the input text, and a hallucinated span is rejected.
 - **A route runs only on evidence.** It is enabled by a reviewed fixture and a passed canary for the adapter's wire
   revision; anything else refuses before a file is read, a key is resolved or a byte is sent.
 - **Cost is truthful.** Every result reports its own charge, and a call whose outcome is unknown keeps its reservation
@@ -92,8 +93,8 @@ evidence and the price in front of them. Several OpenRouter accounts can be sign
 # install the plugin from its release tag
 opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.10
 
-# open OpenCode, run /connect, choose Inference, and paste a key from
-# https://openrouter.ai/settings/keys; then ask for a field, for example:
+# open OpenCode, run /connect, choose Inference, and sign in or paste a Models gateway
+# credential (or configure a host resource-token bridge); then ask for a field, for example:
 # "Extract the total and the due date from this invoice text."
 opencode
 ```
@@ -126,8 +127,8 @@ send and can be charged. The table below is generated from the manifest.
 | `probe` | read | optional | none |
 | `capabilities` | read | none | none |
 | `plan` | read | none | none |
-| `extract` | send | optional | `openrouter.extractions` |
-| `decide` | send | optional | `openrouter.decisions` |
+| `extract` | send | optional | `models.chat` |
+| `decide` | send | optional | `models.systemone` |
 
 ### Sources
 
@@ -199,5 +200,4 @@ a GitHub Release with the package tarball, `conformance.json` and bare-filename 
 
 MIT. See [LICENSE](LICENSE) and [NOTICE](NOTICE) for the code bundled into `dist/`.
 
-Unofficial plugin: not affiliated with or endorsed by OpenCode or OpenRouter. OpenRouter is a trademark of OpenRouter,
-Inc., and this plugin is not endorsed by them.
+Unofficial plugin: not affiliated with or endorsed by OpenCode or Models.

@@ -1,6 +1,6 @@
 ---
 name: inference
-description: Typed extraction and bounded decisions with evidence through OpenRouter, when the user names Inference or needs reviewable fields or probabilities at scale. Not for text you can read or judge yourself, or answers that stay local.
+description: Typed extraction and bounded decisions with evidence through a Models gateway, when the user names Inference or needs reviewable verified fields or calibrated probabilities at scale. Not for text you can read or judge yourself, or answers that stay local.
 ---
 
 # Inference

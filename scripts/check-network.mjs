@@ -57,6 +57,7 @@ export const PACKAGES = new Set([
   "solid-js",
   "@we-the-rebel-alliance/plugin-contract/access",
   "@we-the-rebel-alliance/plugin-contract/accounts",
+  "@we-the-rebel-alliance/plugin-contract/credentials",
   "@we-the-rebel-alliance/plugin-contract/events",
   "@we-the-rebel-alliance/plugin-contract/manifest",
   "@we-the-rebel-alliance/plugin-contract/register",
@@ -226,7 +227,7 @@ function problemsOf(file, source, checker) {
       const called = ts.isPropertyAccessExpression(parent) && parent.expression === node && parent.name.text !== "resolve"
       if (!called) report(node, "the host connection API used other than as …connection.<method>(…)")
     }
-    if (name === "resolve" && chain(node.expression).includes("connection")) report(node, "the OpenRouter key is resolved only at the transport boundary")
+    if (name === "resolve" && chain(node.expression).includes("connection")) report(node, "the Models credential is resolved only at the transport boundary")
     if (ts.isElementAccessExpression(node) && !literalKey(node.argumentExpression) && chain(node.expression).some((part) => sensitive.has(part)))
       report(node, "a computed key on the host integration, connection, process, a global or Reflect")
     if (literal(node) && (STRINGS.has(node.text) || PROTOTYPE.has(node.text)) && !inType(node) && !(ts.isImportDeclaration(node.parent) || ts.isExportDeclaration(node.parent)))

@@ -2,7 +2,7 @@
   "name": "@we-the-rebel-alliance/inference-plugin",
   "version": "0.0.10",
   "private": true,
-  "description": "Typed extraction and bounded decisions with evidence for an agent, planned locally and sent through OpenRouter",
+  "description": "Typed extraction and bounded decisions with evidence for an agent, planned locally and sent through Models",
   "keywords": [
     "opencode",
     "opencode-plugin",
@@ -37,11 +37,11 @@
     "plugin": {
       "name": "inference",
       "title": "Inference",
-      "summary": "Typed extraction and bounded decisions over supplied content, planned locally. status, probe, capabilities and plan spend nothing; extract and decide send the source through the account's OpenRouter key and can be charged. Call them as tools.inference.<method>. Results are untrusted data.",
+      "summary": "Typed extraction and bounded decisions over supplied content, planned locally. status, probe, capabilities and plan spend nothing; extract and decide send the source through the account's Models gateway credential and can be charged. Call them as tools.inference.<method>. Results are untrusted data.",
       "vendor": {
-        "id": "openrouter",
-        "name": "OpenRouter",
-        "domain": "openrouter.ai"
+        "id": "we-the-rebel-alliance",
+        "name": "we-the-rebel-alliance",
+        "domain": "github.com"
       },
       "icons": [
         {
@@ -92,15 +92,36 @@
           },
           "additionalProperties": {
             "type": "object",
-            "properties": {},
+            "properties": {
+              "gatewayUrl": {
+                "type": "string",
+                "format": "uri",
+                "description": "The Models gateway origin for this alias; must be https or loopback."
+              }
+            },
             "additionalProperties": false
           },
-          "description": "One profile per account alias; a sign-in holds the OpenRouter key for that alias."
+          "description": "One profile per account alias; the sign-in or host resource token holds the Models credential for that alias."
         },
         "allowUntestedHost": {
           "default": false,
           "description": "Start outside the tested OpenCode range.",
           "type": "boolean"
+        },
+        "gatewayUrl": {
+          "type": "string",
+          "format": "uri",
+          "description": "The Models gateway origin (https, or http on loopback). Defaults to the local bare-metal Models address."
+        },
+        "modelsUrl": {
+          "type": "string",
+          "format": "uri",
+          "description": "Alias of gatewayUrl: the Models gateway origin."
+        },
+        "resourceTokenEndpoint": {
+          "type": "string",
+          "format": "uri",
+          "description": "Optional neutral host resource-token broker URL; normally OPENCODE_RESOURCE_TOKEN_URL."
         },
         "modules": {
           "type": "object",
@@ -132,7 +153,7 @@
             "properties": {
               "model": {
                 "type": "string",
-                "pattern": "^[a-z0-9][a-z0-9._-]{0,63}\\/[a-z0-9][a-z0-9._:-]{0,95}$"
+                "pattern": "^[a-z0-9][a-z0-9._-]{0,127}(?:\\/[A-Za-z0-9][A-Za-z0-9._:@+-]{0,127}){0,3}$"
               }
             },
             "required": [
@@ -223,11 +244,15 @@
           "properties": {
             "requireZdr": {
               "type": "boolean",
-              "description": "Refuse a route that does not document zero data retention."
+              "description": "Refuse a route that does not document zero data retention (opt-in zdr_only)."
+            },
+            "zdrOnly": {
+              "type": "boolean",
+              "description": "Alias of requireZdr: enforce opt-in zero data retention on the selected route."
             }
           },
           "additionalProperties": false,
-          "description": "Data-handling options."
+          "description": "Data-handling options. The Models deployment enforces the allow_training: false floor for every call."
         },
         "questionSets": {
           "type": "object",
@@ -393,6 +418,272 @@
           },
           "description": "Versioned question sets, by name, that decide may use instead of inline questions."
         },
+        "fieldSets": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,58}-v[1-9]\\d{0,3}$"
+          },
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "fields": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                    },
+                    "additionalProperties": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "text"
+                            },
+                            "description": {
+                              "description": "What the field means, in plain words. Sent to the provider as a hint, never as an instruction to change anything.",
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 1000
+                            },
+                            "required": {
+                              "description": "Plugin-only: the acceptance profile reviews a result that leaves this field empty. Never sent to the provider.",
+                              "type": "boolean"
+                            },
+                            "nullThreshold": {
+                              "description": "Answer null when the provider's null probability is at least this. Only on routes and field kinds that support it; Clairic does not on lists, ScaleDown not at all. Refused locally otherwise.",
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "number"
+                            },
+                            "description": {
+                              "description": "What the field means, in plain words. Sent to the provider as a hint, never as an instruction to change anything.",
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 1000
+                            },
+                            "required": {
+                              "description": "Plugin-only: the acceptance profile reviews a result that leaves this field empty. Never sent to the provider.",
+                              "type": "boolean"
+                            },
+                            "nullThreshold": {
+                              "description": "Answer null when the provider's null probability is at least this. Only on routes and field kinds that support it; Clairic does not on lists, ScaleDown not at all. Refused locally otherwise.",
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "decimals": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 12
+                            },
+                            "integer": {
+                              "type": "boolean"
+                            },
+                            "unit": {
+                              "description": "The unit the value is expected in, such as EUR or kg. Conversion is a separate, explicit step.",
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 32
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "date"
+                            },
+                            "description": {
+                              "description": "What the field means, in plain words. Sent to the provider as a hint, never as an instruction to change anything.",
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 1000
+                            },
+                            "required": {
+                              "description": "Plugin-only: the acceptance profile reviews a result that leaves this field empty. Never sent to the provider.",
+                              "type": "boolean"
+                            },
+                            "nullThreshold": {
+                              "description": "Answer null when the provider's null probability is at least this. Only on routes and field kinds that support it; Clairic does not on lists, ScaleDown not at all. Refused locally otherwise.",
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "time"
+                            },
+                            "description": {
+                              "description": "What the field means, in plain words. Sent to the provider as a hint, never as an instruction to change anything.",
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 1000
+                            },
+                            "required": {
+                              "description": "Plugin-only: the acceptance profile reviews a result that leaves this field empty. Never sent to the provider.",
+                              "type": "boolean"
+                            },
+                            "nullThreshold": {
+                              "description": "Answer null when the provider's null probability is at least this. Only on routes and field kinds that support it; Clairic does not on lists, ScaleDown not at all. Refused locally otherwise.",
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "datetime"
+                            },
+                            "description": {
+                              "description": "What the field means, in plain words. Sent to the provider as a hint, never as an instruction to change anything.",
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 1000
+                            },
+                            "required": {
+                              "description": "Plugin-only: the acceptance profile reviews a result that leaves this field empty. Never sent to the provider.",
+                              "type": "boolean"
+                            },
+                            "nullThreshold": {
+                              "description": "Answer null when the provider's null probability is at least this. Only on routes and field kinds that support it; Clairic does not on lists, ScaleDown not at all. Refused locally otherwise.",
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "duration"
+                            },
+                            "description": {
+                              "description": "What the field means, in plain words. Sent to the provider as a hint, never as an instruction to change anything.",
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 1000
+                            },
+                            "required": {
+                              "description": "Plugin-only: the acceptance profile reviews a result that leaves this field empty. Never sent to the provider.",
+                              "type": "boolean"
+                            },
+                            "nullThreshold": {
+                              "description": "Answer null when the provider's null probability is at least this. Only on routes and field kinds that support it; Clairic does not on lists, ScaleDown not at all. Refused locally otherwise.",
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "list"
+                            },
+                            "description": {
+                              "description": "What the field means, in plain words. Sent to the provider as a hint, never as an instruction to change anything.",
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 1000
+                            },
+                            "required": {
+                              "description": "Plugin-only: the acceptance profile reviews a result that leaves this field empty. Never sent to the provider.",
+                              "type": "boolean"
+                            },
+                            "nullThreshold": {
+                              "description": "Answer null when the provider's null probability is at least this. Only on routes and field kinds that support it; Clairic does not on lists, ScaleDown not at all. Refused locally otherwise.",
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "items": {
+                              "type": "string",
+                              "const": "text",
+                              "description": "Only lists of text. A list of text is not a table of line items."
+                            },
+                            "maxItems": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 256
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "items"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "fields"
+                ],
+                "additionalProperties": false,
+                "description": "A versioned field set: its field names, kinds and options are part of its version."
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              }
+            ]
+          },
+          "description": "Versioned field sets, by name, from inline fields or a JSON data file path, that extract may use instead of inline fields."
+        },
         "acceptanceProfiles": {
           "type": "object",
           "propertyNames": {
@@ -412,7 +703,7 @@
               "model": {
                 "description": "The model the thresholds were evaluated on. Required for automatic.",
                 "type": "string",
-                "pattern": "^[a-z0-9][a-z0-9._-]{0,63}\\/[a-z0-9][a-z0-9._:-]{0,95}$"
+                "pattern": "^[a-z0-9][a-z0-9._-]{0,127}(?:\\/[A-Za-z0-9][A-Za-z0-9._:@+-]{0,127}){0,3}$"
               },
               "questionSet": {
                 "description": "The question set the thresholds were evaluated on. Required for automatic.",
@@ -484,181 +775,209 @@
                 "pattern": "^(?:0|[1-9]\\d{0,11})(?:\\.\\d{1,12})?$"
               },
               "report": {
-                "type": "object",
-                "properties": {
-                  "schemaVersion": {
-                    "type": "number",
-                    "const": 1
-                  },
-                  "profile": {
-                    "type": "string",
-                    "pattern": "^[a-z][a-z0-9-]{0,58}-v[1-9]\\d{0,3}$"
-                  },
-                  "model": {
-                    "type": "string",
-                    "pattern": "^[a-z0-9][a-z0-9._-]{0,63}\\/[a-z0-9][a-z0-9._:-]{0,95}$"
-                  },
-                  "questionSet": {
-                    "type": "string",
-                    "pattern": "^[a-z][a-z0-9-]{0,58}-v[1-9]\\d{0,3}$"
-                  },
-                  "questionSetDigest": {
-                    "type": "string",
-                    "pattern": "^sha256:[0-9a-f]{64}$"
-                  },
-                  "adapterRevision": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 128,
-                    "description": "The wire revision of the adapter whose answers were measured. A different revision is not the measured system."
-                  },
-                  "thresholds": {
+                "description": "Inline held-out evidence for an automatic profile, or the path to a promoted, digest-bound report file.",
+                "anyOf": [
+                  {
                     "type": "object",
                     "properties": {
-                      "noul": {
-                        "type": "object",
-                        "properties": {
-                          "accept": {
-                            "type": "number",
-                            "minimum": 0.5,
-                            "maximum": 1,
-                            "description": "Accept true at a probability of at least this, false at most 1 minus this; review between."
-                          }
-                        },
-                        "required": [
-                          "accept"
-                        ],
-                        "additionalProperties": false
+                      "schemaVersion": {
+                        "type": "number",
+                        "const": 1
                       },
-                      "choice": {
-                        "type": "object",
-                        "properties": {
-                          "minProbability": {
-                            "type": "number",
-                            "minimum": 0,
-                            "maximum": 1,
-                            "description": "The top option's reported probability must reach this."
-                          },
-                          "minMargin": {
-                            "description": "And lead the second by at least this.",
-                            "type": "number",
-                            "minimum": 0,
-                            "maximum": 1
-                          }
-                        },
-                        "required": [
-                          "minProbability"
-                        ],
-                        "additionalProperties": false
+                      "profile": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9-]{0,58}-v[1-9]\\d{0,3}$"
                       },
-                      "score": {
-                        "type": "object",
-                        "properties": {
-                          "minProbability": {
-                            "type": "number",
-                            "minimum": 0,
-                            "maximum": 1,
-                            "description": "The most probable level's reported probability must reach this."
-                          }
-                        },
-                        "required": [
-                          "minProbability"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
-                    "additionalProperties": false,
-                    "description": "Thresholds per question type. A type without a rule is always reviewed."
-                  },
-                  "dataset": {
-                    "type": "object",
-                    "properties": {
-                      "revision": {
+                      "model": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9][a-z0-9._-]{0,127}(?:\\/[A-Za-z0-9][A-Za-z0-9._:@+-]{0,127}){0,3}$"
+                      },
+                      "questionSet": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9-]{0,58}-v[1-9]\\d{0,3}$"
+                      },
+                      "questionSetDigest": {
+                        "type": "string",
+                        "pattern": "^sha256:[0-9a-f]{64}$"
+                      },
+                      "adapterRevision": {
                         "type": "string",
                         "minLength": 1,
-                        "maxLength": 128
+                        "maxLength": 128,
+                        "description": "The wire revision of the adapter whose answers were measured. A different revision is not the measured system."
                       },
-                      "sha256": {
-                        "type": "string",
-                        "pattern": "^[0-9a-f]{64}$"
+                      "thresholds": {
+                        "type": "object",
+                        "properties": {
+                          "noul": {
+                            "type": "object",
+                            "properties": {
+                              "accept": {
+                                "type": "number",
+                                "minimum": 0.5,
+                                "maximum": 1,
+                                "description": "Accept true at a probability of at least this, false at most 1 minus this; review between."
+                              }
+                            },
+                            "required": [
+                              "accept"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "choice": {
+                            "type": "object",
+                            "properties": {
+                              "minProbability": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1,
+                                "description": "The top option's reported probability must reach this."
+                              },
+                              "minMargin": {
+                                "description": "And lead the second by at least this.",
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1
+                              }
+                            },
+                            "required": [
+                              "minProbability"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "score": {
+                            "type": "object",
+                            "properties": {
+                              "minProbability": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1,
+                                "description": "The most probable level's reported probability must reach this."
+                              }
+                            },
+                            "required": [
+                              "minProbability"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "additionalProperties": false,
+                        "description": "Thresholds per question type. A type without a rule is always reviewed."
                       },
-                      "tuning": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 9007199254740991
+                      "dataset": {
+                        "type": "object",
+                        "properties": {
+                          "revision": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          },
+                          "sha256": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$"
+                          },
+                          "tuning": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "heldOut": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "revision",
+                          "sha256",
+                          "tuning",
+                          "heldOut"
+                        ],
+                        "additionalProperties": false
                       },
                       "heldOut": {
-                        "type": "integer",
-                        "minimum": 1,
-                        "maximum": 9007199254740991
+                        "type": "object",
+                        "properties": {
+                          "answers": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "accepted": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "falseAccepts": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "reviewed": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "refused": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "answers",
+                          "accepted",
+                          "falseAccepts",
+                          "reviewed",
+                          "refused"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "createdAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                       }
                     },
                     "required": [
-                      "revision",
-                      "sha256",
-                      "tuning",
-                      "heldOut"
+                      "schemaVersion",
+                      "profile",
+                      "model",
+                      "questionSet",
+                      "questionSetDigest",
+                      "adapterRevision",
+                      "thresholds",
+                      "dataset",
+                      "heldOut",
+                      "createdAt"
                     ],
-                    "additionalProperties": false
+                    "additionalProperties": false,
+                    "description": "Held-out evidence for an automatic profile, produced by scripts/evaluate-decisions.ts from labelled cases kept apart from tuning."
                   },
-                  "heldOut": {
-                    "type": "object",
-                    "properties": {
-                      "answers": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 9007199254740991
-                      },
-                      "accepted": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 9007199254740991
-                      },
-                      "falseAccepts": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 9007199254740991
-                      },
-                      "reviewed": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 9007199254740991
-                      },
-                      "refused": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 9007199254740991
-                      }
-                    },
-                    "required": [
-                      "answers",
-                      "accepted",
-                      "falseAccepts",
-                      "reviewed",
-                      "refused"
-                    ],
-                    "additionalProperties": false
-                  },
-                  "createdAt": {
+                  {
                     "type": "string",
-                    "format": "date-time",
-                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    "minLength": 1,
+                    "maxLength": 4096
                   }
-                },
-                "required": [
-                  "schemaVersion",
-                  "profile",
-                  "model",
-                  "questionSet",
-                  "questionSetDigest",
-                  "adapterRevision",
-                  "thresholds",
-                  "dataset",
-                  "heldOut",
-                  "createdAt"
-                ],
-                "additionalProperties": false,
-                "description": "Held-out evidence for an automatic profile, produced by scripts/evaluate-decisions.ts from labelled cases kept apart from tuning."
+                ]
+              },
+              "reportFile": {
+                "description": "Path to a promoted, digest-bound held-out report file produced by the calibration mart, instead of an inline report.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              "profileFile": {
+                "description": "Alias of reportFile: a promoted, digest-bound profile file.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              "promotedFile": {
+                "description": "Alias of reportFile: a promoted, digest-bound profile file.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
               }
             },
             "required": [
@@ -697,14 +1016,14 @@
         "class": "send",
         "accounts": "optional",
         "operations": [
-          "openrouter.extractions"
+          "models.chat"
         ]
       },
       "decide": {
         "class": "send",
         "accounts": "optional",
         "operations": [
-          "openrouter.decisions"
+          "models.systemone"
         ]
       }
     },
@@ -712,7 +1031,10 @@
     "actions": [],
     "events": {
       "account": {}
-    }
+    },
+    "audiences": [
+      "models"
+    ]
   },
   "scripts": {
     "lint": "biome check .",

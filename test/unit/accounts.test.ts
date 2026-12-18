@@ -3,7 +3,7 @@ import { accountsOf, resolveAccount } from "@we-the-rebel-alliance/plugin-contra
 import { register as registerAccounts, type AccountListEntry, type AccountsHost, type InferenceAccountsRegistration } from "../../src/accounts.js"
 import { loadConfig } from "../../src/domain/config.js"
 import { createHandlers } from "../../src/handlers/index.js"
-import { OPENROUTER_CAPABILITIES } from "../../src/provider/capabilities.js"
+import { MODELS_CAPABILITIES } from "../../src/provider/capabilities.js"
 import type { OperationRuntime } from "../../src/runtime/operation.js"
 import { manifestOf } from "../support/manifest.js"
 
@@ -120,7 +120,7 @@ describe("multi-account registration, listing, resolution and revocation", () =>
         version: "0.0.10",
         hostVersion: "2.5.1",
         config: loadConfig(options),
-        fixture: OPENROUTER_CAPABILITIES,
+        fixture: MODELS_CAPABILITIES,
         profiles: plan.value.accounts,
         accountProblems: registration.problems,
         integration: host.integration as never,
@@ -143,7 +143,7 @@ describe("multi-account registration, listing, resolution and revocation", () =>
       await registration.revoke("work")
       expect(revoked).toHaveLength(1)
       expect(revoked[0]?.alias).toBe("work")
-      expect(revoked[0]?.scope).toMatch(/^openrouter:[0-9a-f]{16}$/)
+      expect(revoked[0]?.scope).toMatch(/^models:[0-9a-f]{16}$/)
 
       // Event-stream credential drop on personal revokes only personal.
       await ready

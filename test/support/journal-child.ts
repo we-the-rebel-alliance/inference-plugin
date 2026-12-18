@@ -8,7 +8,7 @@ import { createJournalStore } from "../../src/journal-store.js"
 import { admit } from "../../src/runtime/budget.js"
 import { Journal, type Draft } from "../../src/runtime/journal.js"
 
-export const SCOPE = "openrouter:00000000000000aa"
+export const SCOPE = "models:00000000000000aa"
 const SHA = "0".repeat(64)
 
 export const draft = (intent: string, amount: string, session: string): Draft => ({
@@ -16,7 +16,7 @@ export const draft = (intent: string, amount: string, session: string): Draft =>
   intentId: intent,
   initiatedBy: { sessionId: session },
   capability: "probe",
-  route: { provider: "openrouter", model: "test/probe", apiRoute: "POST /api/alpha/extractions", endpointProfile: "test", capabilityRevision: "test-1" },
+  route: { provider: "models", model: "test/probe", apiRoute: "POST /v1/chat/completions", endpointProfile: "test", capabilityRevision: "test-1" },
   sourceRefs: [{ sha256: SHA }],
   constraintsDigest: `sha256:${SHA}`,
   requestFingerprint: `sha256:${SHA}`,

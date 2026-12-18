@@ -11,7 +11,7 @@ import { ExtractInput, InferenceResult } from "../../src/domain/contracts.js"
 import { InferenceError } from "../../src/domain/errors.js"
 import { files as hostFiles } from "../../src/files.js"
 import { createJournalStore } from "../../src/journal-store.js"
-import { OPENROUTER_CAPABILITIES, type CapabilityFixture, type RouteCapability } from "../../src/provider/capabilities.js"
+import { MODELS_CAPABILITIES, type CapabilityFixture, type RouteCapability } from "../../src/provider/capabilities.js"
 import { TransportError, type Account, type Transport, type TransportRequest, type TransportResponse } from "../../src/provider/http.js"
 import { Journal } from "../../src/runtime/journal.js"
 import { runOperation, Slots, type Adapter, type OperationRuntime } from "../../src/runtime/operation.js"
@@ -22,12 +22,12 @@ export const PROBE_MODEL = "test/probe"
 const KiB = 1024
 
 export const probeRoute = (overrides: Partial<RouteCapability> = {}): RouteCapability => ({
-  id: "openrouter:extract:test/probe",
-  provider: "openrouter",
+  id: "models:extract:test/probe",
+  provider: "models",
   operation: "extract",
   model: PROBE_MODEL,
   canonicalSlug: null,
-  apiRoute: "POST /api/alpha/extractions",
+  apiRoute: "POST /v1/chat/completions",
   endpointProfile: "test-probe",
   status: "documented",
   enabled: true,
@@ -47,7 +47,7 @@ export const probeRoute = (overrides: Partial<RouteCapability> = {}): RouteCapab
   ...overrides,
 })
 
-export const probeFixture = (route = probeRoute()): CapabilityFixture => ({ ...OPENROUTER_CAPABILITIES, revision: "test-fixture-1", routes: [route] })
+export const probeFixture = (route = probeRoute()): CapabilityFixture => ({ ...MODELS_CAPABILITIES, revision: "test-fixture-1", routes: [route] })
 
 export const ProbeData = z.strictObject({ fields: z.record(z.string(), z.string().nullable()) })
 
@@ -72,7 +72,7 @@ export const probeAdapter = (quote: () => ReturnType<Adapter["quote"]> = () => (
   request: (input, source) => {
     const fields = Object.keys((input as { fields: Record<string, unknown> }).fields)
     const body = { model: PROBE_MODEL, fields, input: source.modality === "text" ? { text: source.text() } : { bytes: source.bytes, sha256: source.sha256 } }
-    return { path: "/api/alpha/extractions", body: new TextEncoder().encode(JSON.stringify(body)) }
+    return { path: "/v1/chat/completions", body: new TextEncoder().encode(JSON.stringify(body)) }
   },
   parse: (response, { source }) => {
     let answer: { fields?: unknown; cost?: unknown }
@@ -95,7 +95,7 @@ export const probeAdapter = (quote: () => ReturnType<Adapter["quote"]> = () => (
 export type Reply = TransportResponse | TransportError | ((request: TransportRequest) => Promise<TransportResponse>)
 
 /** A recording transport. Each `post` takes the next reply. */
-export const ACCOUNT: Account = { alias: "default", integrationID: "inference", scope: "openrouter:0123456789abcdef", connection: { type: "credential", id: "cred_test", label: "test", method: "key" } as never }
+export const ACCOUNT: Account = { alias: "default", integrationID: "inference", scope: "models:0123456789abcdef", connection: { type: "credential", id: "cred_test", label: "test", method: "key" } as never }
 
 export function fakeTransport(account: Account | "needs_auth" | undefined) {
   const sent: TransportRequest[] = []

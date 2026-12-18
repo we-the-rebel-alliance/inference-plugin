@@ -91,6 +91,8 @@ interface Call {
   readonly messageID: string
   readonly id: string
   readonly signal: AbortSignal
+  readonly traceparent?: string
+  readonly tracestate?: string
 }
 
 /** The fields every operation input shares (handoff §15.1). */
@@ -210,27 +212,27 @@ function transportOutcome(error: TransportError, record: OperationRecord): { out
   const kept = `Operation ${record.id} keeps its reservation.`
   switch (error.kind) {
     case "auth_missing":
-      return { outcome: { state: "failed", code: "AUTH_REQUIRED", sent: false }, failure: new InferenceError("AUTH_REQUIRED", "No usable OpenRouter key is connected for Inference; nothing was sent.") }
+      return { outcome: { state: "failed", code: "AUTH_REQUIRED", sent: false }, failure: new InferenceError("AUTH_REQUIRED", "No usable Models credential is connected for Inference; nothing was sent.") }
     case "path_refused":
       return { outcome: { state: "failed", code: "PROVIDER_CONTRACT_CHANGED", sent: false }, failure: new InferenceError("PROVIDER_CONTRACT_CHANGED", "The adapter asked for an API path that is not reviewed for the trusted origin; nothing was sent.") }
     case "request_too_large":
       return { outcome: { state: "failed", code: "CONTEXT_LIMIT", sent: false }, failure: new InferenceError("CONTEXT_LIMIT", "The request is larger than the route accepts; nothing was sent.") }
     case "not_sent":
-      return { outcome: { state: "failed", code: "PROVIDER_ERROR", sent: false }, failure: new InferenceError("PROVIDER_ERROR", "OpenRouter could not be reached; nothing was sent.", "Check the network connection, then call the tool again.") }
+      return { outcome: { state: "failed", code: "PROVIDER_ERROR", sent: false }, failure: new InferenceError("PROVIDER_ERROR", "Models could not be reached; nothing was sent.", "Check the network connection, then call the tool again.") }
     case "cancelled":
       return error.sent
-        ? { outcome: { state: "submission_unknown", code: "CANCELLED" }, failure: new InferenceError("CANCELLED", `The call was cancelled after the request may have reached OpenRouter. ${kept}`, "Do not resubmit: OpenRouter may still have run and charged it.") }
+        ? { outcome: { state: "submission_unknown", code: "CANCELLED" }, failure: new InferenceError("CANCELLED", `The call was cancelled after the request may have reached Models. ${kept}`, "Do not resubmit: Models may still have run and charged it.") }
         : { outcome: { state: "failed", code: "CANCELLED", sent: false }, failure: new InferenceError("CANCELLED") }
     case "timeout":
       return error.sent
         ? { outcome: { state: "submission_unknown", code: "DEADLINE_EXCEEDED" }, failure: new InferenceError("DEADLINE_EXCEEDED", `The request ran past its deadline and its outcome is unknown. ${kept}`) }
         : { outcome: { state: "failed", code: "DEADLINE_EXCEEDED", sent: false }, failure: new InferenceError("DEADLINE_EXCEEDED", "The deadline passed before the request was sent; nothing was sent.", "Call the tool again, or raise limits.deadlineMs in the trusted options.") }
     case "ambiguous":
-      return { outcome: { state: "submission_unknown", code: "SUBMISSION_UNKNOWN" }, failure: new InferenceError("SUBMISSION_UNKNOWN", `The connection failed after the request may have reached OpenRouter. ${kept}`) }
+      return { outcome: { state: "submission_unknown", code: "SUBMISSION_UNKNOWN" }, failure: new InferenceError("SUBMISSION_UNKNOWN", `The connection failed after the request may have reached Models. ${kept}`) }
     case "redirect":
-      return { outcome: { state: "failed", code: "PROVIDER_CONTRACT_CHANGED", sent: true }, failure: new InferenceError("PROVIDER_CONTRACT_CHANGED", `OpenRouter answered with a redirect, which is never followed. ${kept}`) }
+      return { outcome: { state: "failed", code: "PROVIDER_CONTRACT_CHANGED", sent: true }, failure: new InferenceError("PROVIDER_CONTRACT_CHANGED", `Models answered with a redirect, which is never followed. ${kept}`) }
     case "response_too_large":
-      return { outcome: { state: "failed", code: "PROVIDER_CONTRACT_CHANGED", sent: true }, failure: new InferenceError("PROVIDER_CONTRACT_CHANGED", `OpenRouter's answer was larger than the response cap and was discarded. ${kept}`) }
+      return { outcome: { state: "failed", code: "PROVIDER_CONTRACT_CHANGED", sent: true }, failure: new InferenceError("PROVIDER_CONTRACT_CHANGED", `Models' answer was larger than the response cap and was discarded. ${kept}`) }
   }
 }
 
@@ -249,7 +251,7 @@ export async function runOperation(tool: { readonly name: string }, adapter: Ada
   // What the input names in the trusted options, resolved first: an unknown question set or profile sends nothing.
   const prepared = adapter.prepare ? adapter.prepare(input, config) : input
   const route = resolveRoute(adapter.operation, input, config, fixture, adapter.revision)
-  const connected = await runtime.transport.account(call.account)
+  const connected = await runtime.transport.account(call.account, { sessionID: call.sessionID, ...(call.traceparent === undefined ? {} : { traceparent: call.traceparent }), ...(call.tracestate === undefined ? {} : { tracestate: call.tracestate }) })
   if (connected === undefined) throw new InferenceError("AUTH_REQUIRED")
   if (connected === "needs_auth") throw new InferenceError("AUTH_REJECTED")
   const account: Account = connected
@@ -322,6 +324,9 @@ export async function runOperation(tool: { readonly name: string }, adapter: Ada
         maxRequestBytes: route.maxRequestBytes ?? Number.MAX_SAFE_INTEGER,
         maxResponseBytes: runtime.maxResponseBytes ?? MAX_RESPONSE_BYTES,
         signal: call.signal,
+        sessionID: call.sessionID,
+        ...(call.traceparent === undefined ? {} : { traceparent: call.traceparent }),
+        ...(call.tracestate === undefined ? {} : { tracestate: call.tracestate }),
       })
     } catch (error) {
       const { outcome, failure } = isTransportError(error)
@@ -343,7 +348,7 @@ export async function runOperation(tool: { readonly name: string }, adapter: Ada
         ...(response.requestId ? { providerRequestId: response.requestId } : {}),
       })
       if (auth) throw new InferenceError("AUTH_REJECTED")
-      throw new InferenceError("PROVIDER_ERROR", `OpenRouter answered with HTTP ${response.status}.${cost?.costStatus === "known" ? "" : ` Operation ${record.id} keeps its reservation: the cost is unknown.`}`)
+      throw new InferenceError("PROVIDER_ERROR", `Models answered with HTTP ${response.status}.${cost?.costStatus === "known" ? "" : ` Operation ${record.id} keeps its reservation: the cost is unknown.`}`)
     }
     let result: AdapterResult
     try {

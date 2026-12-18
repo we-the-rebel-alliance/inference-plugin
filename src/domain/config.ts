@@ -1,7 +1,12 @@
+import { createHash } from "node:crypto"
+import { readFileSync } from "node:fs"
+import { isAbsolute, resolve } from "node:path"
 import * as z from "zod"
 import { ACCESS_LEVELS, DEFAULT_ACCESS, type AccessLevel } from "@we-the-rebel-alliance/plugin-contract/access"
-import { AcceptanceProfile, automaticProblem, QuestionSet } from "./acceptance.js"
+import { canonicalJson } from "@we-the-rebel-alliance/plugin-contract/manifest"
+import { AcceptanceProfile, automaticProblem, HeldOutReport, QuestionSet } from "./acceptance.js"
 import { Decimal, MAX_KEYS, ModelId, ProfileName, VersionedName } from "./contracts.js"
+import { FieldSet } from "./fields.js"
 import { InferenceError } from "./errors.js"
 import { MODULES, type Module } from "./ids.js"
 
@@ -10,10 +15,13 @@ import { MODULES, type Module } from "./ids.js"
 
 /** The profiles used when `profiles` is not set. Setting `profiles` replaces them. */
 export const DEFAULT_PROFILES = {
-  "extract-typed": { model: "cloudflare/clairic" },
-  "extract-pdf": { model: "scaledown/extract" },
-  "decide-text": { model: "typesafe/jev-1.14" },
+  "extract-typed": { model: "deepseek-v4.1-flash" },
+  "extract-pdf": { model: "byok/vllm/extractor" },
+  "decide-text": { model: "jev-1.14" },
 } as const satisfies Record<string, { model: string }>
+
+/** The default Models gateway origin: the self-hosted bare-metal default; a deployment sets gatewayUrl. */
+export const DEFAULT_GATEWAY_URL = "http://127.0.0.1:8080"
 
 export const DEFAULTS = {
   access: DEFAULT_ACCESS,
@@ -24,24 +32,31 @@ export const DEFAULTS = {
   spend: { requestUsd: null, sessionUsd: null, rolling24hUsd: null, requirePricedRoute: true, requireUpperBound: false },
   data: { requireZdr: false },
   allowUntestedHost: false,
+  gatewayUrl: DEFAULT_GATEWAY_URL,
   questionSets: {} as Record<string, never>,
+  fieldSets: {} as Record<string, never>,
   acceptanceProfiles: {} as Record<string, never>,
 } as const
 
 /** Option names that look like a secret are refused with a pointer to sign-in, never echoed. */
 const SECRET_KEY = /(?:api[_-]?key|token|secret|password|credential|authorization|bearer)/i
 
-/** The account profile: this plugin's key belongs to the alias, so a profile has no fields of its own. */
-export const AccountProfileSchema = z.strictObject({})
+/** The account profile: credentials belong to the sign-in; a profile may override the Models gateway address. */
+export const AccountProfileSchema = z.strictObject({
+  gatewayUrl: z.url().describe("The Models gateway origin for this alias; must be https or loopback.").optional(),
+})
 
 /** Every option the plugin reads, including the accounts map the contract module owns. */
 export const Options = z.strictObject({
   access: z.enum(ACCESS_LEVELS).default(DEFAULTS.access).describe("How much the plugin's methods may do without asking."),
   accounts: z
     .record(z.string(), AccountProfileSchema)
-    .describe("One profile per account alias; a sign-in holds the OpenRouter key for that alias.")
+    .describe("One profile per account alias; the sign-in or host resource token holds the Models credential for that alias.")
     .optional(),
   allowUntestedHost: z.boolean().default(DEFAULTS.allowUntestedHost).describe("Start outside the tested OpenCode range."),
+  gatewayUrl: z.url().describe("The Models gateway origin (https, or http on loopback). Defaults to the local bare-metal Models address.").optional(),
+  modelsUrl: z.url().describe("Alias of gatewayUrl: the Models gateway origin.").optional(),
+  resourceTokenEndpoint: z.url().describe("Optional neutral host resource-token broker URL; normally OPENCODE_RESOURCE_TOKEN_URL.").optional(),
   modules: z
     .strictObject({ extractions: z.boolean().default(true), decisions: z.boolean().default(true), understanding: z.boolean().default(false) })
     .describe("Which operations are on. understanding is reserved and has no method in this version.")
@@ -71,12 +86,24 @@ export const Options = z.strictObject({
     .partial()
     .describe("The spend caps and the truthful-cost guards.")
     .optional(),
-  data: z.strictObject({ requireZdr: z.boolean().describe("Refuse a route that does not document zero data retention.") }).partial().describe("Data-handling options.").optional(),
+  data: z
+    .strictObject({
+      requireZdr: z.boolean().describe("Refuse a route that does not document zero data retention (opt-in zdr_only)."),
+      zdrOnly: z.boolean().describe("Alias of requireZdr: enforce opt-in zero data retention on the selected route."),
+    })
+    .partial()
+    .describe("Data-handling options. The Models deployment enforces the allow_training: false floor for every call.")
+    .optional(),
   questionSets: z
     .record(VersionedName, QuestionSet)
     .refine((value) => Object.keys(value).length <= 32, "at most 32 question sets")
     .refine((value) => Object.values(value).every((set) => Object.keys(set.questions).length >= 1 && Object.keys(set.questions).length <= MAX_KEYS), `each question set has 1 to ${MAX_KEYS} questions`)
     .describe("Versioned question sets, by name, that decide may use instead of inline questions.")
+    .optional(),
+  fieldSets: z
+    .record(VersionedName, z.union([FieldSet, z.string().min(1).max(4096)]))
+    .refine((value) => Object.keys(value).length <= 32, "at most 32 field sets")
+    .describe("Versioned field sets, by name, from inline fields or a JSON data file path, that extract may use instead of inline fields.")
     .optional(),
   acceptanceProfiles: z
     .record(VersionedName, AcceptanceProfile)
@@ -103,14 +130,22 @@ export interface Config {
   }
   readonly data: { readonly requireZdr: boolean }
   readonly allowUntestedHost: boolean
+  /** The Models gateway origin, https or loopback, without a trailing slash. */
+  readonly gatewayUrl: string
+  /** Per-alias gateway origins, from the trusted accounts profiles. */
+  readonly accountGatewayUrls: Readonly<Record<string, string>>
   /** Versioned question sets, by name. */
   readonly questionSets: Readonly<Record<string, QuestionSet>>
+  /** Versioned field sets, by name. */
+  readonly fieldSets: Readonly<Record<string, FieldSet>>
   /** Versioned acceptance profiles, by name; review-first-v1 is built in. */
   readonly acceptanceProfiles: Readonly<Record<string, AcceptanceProfile>>
 }
 
 /** A configured question set by name, or undefined. */
 export const questionSetOf = (config: Pick<Config, "questionSets">, name: string) => new Map(Object.entries(config.questionSets)).get(name)
+/** A configured field set by name, or undefined. */
+export const fieldSetOf = (config: Pick<Config, "fieldSets">, name: string) => new Map(Object.entries(config.fieldSets)).get(name)
 /** A configured acceptance profile by name, or undefined. */
 export const acceptanceProfileOf = (config: Pick<Config, "acceptanceProfiles">, name: string) => new Map(Object.entries(config.acceptanceProfiles)).get(name)
 
@@ -118,9 +153,14 @@ export const acceptanceProfileOf = (config: Pick<Config, "acceptanceProfiles">, 
 export const profileModel = (config: Pick<Config, "profiles">, name: string) => new Map(Object.entries(config.profiles)).get(name)?.model
 
 /** The keys of a value, at any depth, that look like secrets. Only key paths are reported, never values. */
+const JSON_SAFE_OPTION_KEYS = new Set(["resourceTokenEndpoint"])
 function secretPaths(value: unknown, path: string[] = []): string[] {
   if (typeof value !== "object" || value === null) return []
-  return Object.entries(value).flatMap(([key, child]) => [...(SECRET_KEY.test(key) ? [[...path, key].join(".")] : []), ...secretPaths(child, [...path, key])])
+  return Object.entries(value).flatMap(([key, child]) => {
+    const joined = [...path, key].join(".")
+    const isSecret = SECRET_KEY.test(key) && !(path.length === 0 && JSON_SAFE_OPTION_KEYS.has(key))
+    return [...(isSecret ? [[...path, key].join(".")] : []), ...secretPaths(child, [...path, key])]
+  })
 }
 
 /** Validates the plugin options. An invalid option fails setup with every offending key named, never its value. */
@@ -144,7 +184,12 @@ export function loadConfig(options: unknown): Config {
   }
   const value = parsed.data
   const questionSets = value.questionSets ?? {}
-  const acceptanceProfiles = value.acceptanceProfiles ?? {}
+  const fieldSets = resolveFieldSets(value.fieldSets ?? {})
+  const loaded = Object.entries(value.acceptanceProfiles ?? {}).map(([name, profile]) => {
+    const resolved = resolveAcceptedProfile(name, profile)
+    return [name, resolved] as const
+  })
+  const acceptanceProfiles = Object.fromEntries(loaded)
   const untrusted = Object.entries(acceptanceProfiles).flatMap(([name, profile]) => {
     const problem = automaticProblem(name, profile, questionSets)
     return problem ? [`options.acceptanceProfiles.${name}: ${problem}`] : []
@@ -153,19 +198,115 @@ export function loadConfig(options: unknown): Config {
     throw new InferenceError(
       "OPTIONS_INVALID",
       `The plugin options are invalid: ${untrusted.join("; ")}.`,
-      "Evaluate the profile with scripts/evaluate-decisions.ts on held-out data and put its report in the profile, or set its mode to review.",
+      "Evaluate the profile on held-out data with the exact one-sided 95% Clopper-Pearson gate, put its promoted report in the profile, or set its mode to review.",
     )
+  const gatewayUrl = checkGatewayUrl(value.gatewayUrl ?? value.modelsUrl ?? DEFAULTS.gatewayUrl, "options.gatewayUrl")
+  const accountGatewayUrls = Object.fromEntries(
+    Object.entries(value.accounts ?? {}).flatMap(([alias, profile]) => (profile.gatewayUrl === undefined ? [] : [[alias, checkGatewayUrl(profile.gatewayUrl, `options.accounts.${alias}.gatewayUrl`)]] as const)),
+  )
+  const data = { ...DEFAULTS.data, ...value.data }
   return {
     access: value.access,
     modules: Object.fromEntries(MODULES.map((name) => [name, value.modules?.[name] ?? DEFAULTS.modules[name]])) as Config["modules"],
     profiles: value.profiles ?? DEFAULT_PROFILES,
     limits: { ...DEFAULTS.limits, ...value.limits },
     spend: { ...DEFAULTS.spend, ...value.spend },
-    data: { ...DEFAULTS.data, ...value.data },
+    data: { requireZdr: data.requireZdr === true || data.zdrOnly === true },
     allowUntestedHost: value.allowUntestedHost,
+    gatewayUrl,
+    accountGatewayUrls,
     questionSets,
+    fieldSets,
     acceptanceProfiles,
   }
+}
+
+const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"])
+function resolveFieldSets(raw: Readonly<Record<string, z.infer<typeof FieldSet> | string>>): Record<string, FieldSet> {
+  const sets = new Map<string, FieldSet>()
+  for (const [name, entry] of Object.entries(raw)) {
+    let value: unknown = entry
+    if (typeof entry === "string") {
+      let parsed: unknown
+      try {
+        parsed = JSON.parse(readFileSync(isAbsolute(entry) ? entry : resolve(process.cwd(), entry), "utf8")) as unknown
+      } catch {
+        throw new InferenceError("OPTIONS_INVALID", `The plugin options are invalid: options.fieldSets.${name} is not a readable JSON field set file.`, "Check the field set file path and permissions, or inline the fields in the options.")
+      }
+      value = typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) && "fields" in parsed ? parsed : { fields: parsed }
+    }
+    const checked = FieldSet.safeParse(value)
+    if (!checked.success || Object.keys(checked.data.fields).length < 1 || Object.keys(checked.data.fields).length > MAX_KEYS)
+      throw new InferenceError("OPTIONS_INVALID", `The plugin options are invalid: options.fieldSets.${name} is not a valid field set of 1 to ${MAX_KEYS} fields.`, "Fix the field set fields or its data file.")
+    sets.set(name, checked.data)
+  }
+  return Object.fromEntries(sets)
+}
+const trimOrigin = (url: string) => url.replace(/\/+$/, "")
+function checkGatewayUrl(url: string, where: string): string {
+  const origin = trimOrigin(url)
+  try {
+    const parsed = new URL(origin)
+    if (parsed.origin !== origin || (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && LOOPBACK.has(parsed.hostname)))) throw new Error("bad origin")
+  } catch {
+    throw new InferenceError("OPTIONS_INVALID", `The plugin options are invalid: ${where} must be a bare https origin or a loopback http origin.`, "Set the Models gateway origin such as https://models.example.com, or the default loopback address.")
+  }
+  return origin
+}
+
+const sha256 = (value: unknown) => createHash("sha256").update(canonicalJson(value)).digest("hex")
+const DIGEST_KEY = /^(?:digest|sha256|report[_-]?digest|profile[_-]?digest|content[_-]?digest)$/i
+
+/**
+ * Read the promoted, digest-bound report file a calibration mart writes, or accept an inline report object. A wrapper
+ * may carry `report`, an optional digest over its canonical content (or the report's), and a promotion stage; a
+ * non-promoted or digest-mismatched file is refused.
+ */
+function promotedReport(path: string, profile: string): HeldOutReport {
+  let text: string
+  try {
+    text = readFileSync(isAbsolute(path) ? path : resolve(process.cwd(), path), "utf8")
+  } catch {
+    throw new InferenceError("OPTIONS_INVALID", `The plugin options are invalid: options.acceptanceProfiles.${profile} report file could not be read.`, "Check the promoted profile file path and permissions, or set its mode to review.")
+  }
+  let raw: unknown
+  try {
+    raw = JSON.parse(text) as unknown
+  } catch {
+    throw new InferenceError("OPTIONS_INVALID", `The plugin options are invalid: options.acceptanceProfiles.${profile} report file is not JSON.`, "Write a valid promoted HeldOutReport JSON file, or set its mode to review.")
+  }
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) throw new InferenceError("OPTIONS_INVALID", `The plugin options are invalid: options.acceptanceProfiles.${profile} report file is not an object.`)
+  const object = raw as Record<string, unknown>
+  const stage = object["stage"] ?? object["status"] ?? object["promotion"]
+  if (typeof stage === "string" && !["promote", "promoted", "production"].includes(stage.toLowerCase()))
+    throw new InferenceError("OPTIONS_INVALID", `The plugin options are invalid: options.acceptanceProfiles.${profile} report file is at stage ${stage}, not promoted.`, "Only a promoted profile file from the calibration mart may load with mode automatic; otherwise set its mode to review.")
+  if (object["promoted"] === false)
+    throw new InferenceError("OPTIONS_INVALID", `The plugin options are invalid: options.acceptanceProfiles.${profile} report file is not promoted.`, "Only a promoted profile file from the calibration mart may load with mode automatic; otherwise set its mode to review.")
+  const direct = object["report"] ?? object["heldOutReport"] ?? object["held_out_report"]
+  const nested = typeof direct === "object" && direct !== null && !Array.isArray(direct) ? direct : object["profile"] && typeof object["profile"] === "object" && ((object["profile"] as Record<string, unknown>)["report"] ?? (object["profile"] as Record<string, unknown>)["heldOutReport"])
+  const reportRaw = nested === undefined ? object : nested
+  const report = HeldOutReport.safeParse(reportRaw)
+  if (!report.success) throw new InferenceError("OPTIONS_INVALID", `The plugin options are invalid: options.acceptanceProfiles.${profile} report file is not a HeldOutReport.`, "Write a valid promoted HeldOutReport JSON file, or set its mode to review.")
+  const digestEntry = Object.entries(object).find(([key, value]) => DIGEST_KEY.test(key) && typeof value === "string")
+  if (digestEntry) {
+    const claimed = String(digestEntry[1]).replace(/^sha256:/i, "").toLowerCase()
+    const withoutDigest = Object.fromEntries(Object.entries(object).filter(([key]) => !DIGEST_KEY.test(key)))
+    const candidates = [sha256(reportRaw), sha256(withoutDigest), sha256(object), createHash("sha256").update(text).digest("hex")]
+    if (!candidates.includes(claimed))
+      throw new InferenceError("OPTIONS_INVALID", `The plugin options are invalid: options.acceptanceProfiles.${profile} report file digest does not match its content.`, "Promote the profile again from the calibration mart so its digest and report match.")
+  }
+  return report.data
+}
+
+function resolveAcceptedProfile(name: string, profile: z.infer<typeof AcceptanceProfile>): AcceptanceProfile {
+  const file = profile.reportFile ?? profile.profileFile ?? profile.promotedFile
+  if (file !== undefined) {
+    if (profile.report !== undefined)
+      throw new InferenceError("OPTIONS_INVALID", `The plugin options are invalid: options.acceptanceProfiles.${name} has both report and a report file.`, "Pass either an inline report or a promoted file path.")
+    return { ...profile, report: promotedReport(file, name) }
+  }
+  if (typeof profile.report === "string") return { ...profile, report: promotedReport(profile.report, name) }
+  return profile as AcceptanceProfile
 }
 
 /** The options as JSON Schema: the manifest carries exactly this, and a test keeps the two equal. */

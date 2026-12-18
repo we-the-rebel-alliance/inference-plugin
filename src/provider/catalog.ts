@@ -1,6 +1,6 @@
 import type { CapabilityFixture } from "./capabilities.js"
 
-// Catalog drift (handoff §3.1 A3, §7.3): compare OpenRouter's model catalog for an endpoint with the reviewed fixture,
+// Catalog drift: compare the Models catalogue with the reviewed fixture,
 // and report the difference as a compatibility status. Pure: the catalog is passed in (the opt-in canary fetches it;
 // the plugin never does), and the result never enables anything. A model new to the catalog is a candidate, disabled
 // until it is reviewed and its canary passes; a reviewed model missing from the catalog is reported, not removed.
@@ -55,7 +55,7 @@ export interface CatalogDrift {
   readonly enables: false
 }
 
-const MODEL_BODY = "[a-z0-9][a-z0-9._-]{0,63}\\/[a-z0-9][a-z0-9._:-]{0,95}"
+const MODEL_BODY = "[a-z0-9][a-z0-9._-]{0,127}(?:\\/[A-Za-z0-9][A-Za-z0-9._:@+-]{0,127}){0,3}"
 const MODEL = new RegExp(`^${MODEL_BODY}$`)
 const ALIAS = new RegExp(`^~${MODEL_BODY}$`)
 
@@ -72,7 +72,7 @@ export function idShape(id: unknown): string {
 }
 
 /**
- * The models, aliases and unexpected entries in a /api/v1/models answer. Only a whole answer that is not a bounded
+ * The models, aliases and unexpected entries in a Models catalogue answer. Only a whole answer that is not a bounded
  * `{ data: [...] }` list is refused; one odd entry is reported, so the drift report still covers the reviewed models.
  */
 export function catalogModels(answer: unknown): Catalog {
@@ -119,7 +119,7 @@ export function catalogDrift(fixture: CapabilityFixture, operation: "extract" | 
     .map((route) => ({ model: route.model, reviewed: route.canonicalSlug!, listed: slugs.get(route.model)! }))
     .sort((a, b) => a.model.localeCompare(b.model))
   return {
-    endpoint: operation === "extract" ? "/api/alpha/extractions" : "/api/alpha/decisions",
+    endpoint: operation === "extract" ? "/v1/chat/completions" : "/v1/systemone",
     reviewed,
     candidates,
     missing,

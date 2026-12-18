@@ -5,11 +5,11 @@ import type { HandlerDeps } from "./deps.js"
 import { EMPTY_INPUT } from "./schemas.js"
 
 // `probe` (contract §11): whose the account is and whether its sign-in is usable. It reads no content. OpenCode knows
-// the integration is signed in, not whose OpenRouter account the key belongs to, so the owner is unverified (see
+// the integration is signed in, not whose Models account the credential belongs to, so the owner is unverified (see
 // src/accounts.ts ownerOf).
 
 const DESCRIPTION =
-  "Probe one account's sign-in: whether OpenCode holds a usable OpenRouter key for that alias, and the integration that holds it. It reads no content and never the key."
+  "Probe one account's sign-in: whether OpenCode holds a usable Models gateway credential for that alias, and the integration that holds it. It reads no content and never the key."
 
 export function probeHandler(deps: HandlerDeps): MethodHandler {
   return {
@@ -24,13 +24,13 @@ export function probeHandler(deps: HandlerDeps): MethodHandler {
         throw new RegisterError(
           refusal(
             "NEEDS_SIGN_IN",
-            `${call.account} is not signed in to OpenRouter${signal.reason === undefined ? "" : `: ${signal.reason}`}`,
-            `Run /connect and choose ${integrationName(call.account)}, then enter an OpenRouter API key.`,
+            `${call.account} is not signed in to Models${signal.reason === undefined ? "" : `: ${signal.reason}`}`,
+            `Run /connect and choose ${integrationName(call.account)}, then enter a Models gateway key or sign in through the host.`,
           ),
         )
       }
       await call.bus.emit("account", { account: call.account, state: "ready" })
-      return probeResult({ source: "openrouter", account: call.account, owner: ownerOf(call.account) })
+      return probeResult({ source: "models", account: call.account, owner: ownerOf(call.account) })
     },
   }
 }

@@ -1,36 +1,33 @@
-// An answer names its model by the catalog's dated canonical slug (cloudflare/clairic-20261029 for cloudflare/clairic,
-// as the live canary of 2026-11-12 showed). Each adapter accepts exactly the route's model id or its reviewed canonical
-// slug: never a prefix, another date, another model, or any slug on a route whose slug is not reviewed.
+// Each adapter accepts only the route's reviewed Model id or its reviewed canonical id; never another model.
 import { expect, test } from "bun:test"
 import { loadConfig } from "../../src/domain/config.js"
 import { DecideInput, ExtractInput } from "../../src/domain/contracts.js"
-import { OPENROUTER_CAPABILITIES, type RouteCapability } from "../../src/provider/capabilities.js"
+import { MODELS_CAPABILITIES, type RouteCapability } from "../../src/provider/capabilities.js"
 import { decisionsAdapter } from "../../src/provider/decisions.js"
 import { extractionsAdapter } from "../../src/provider/extractions.js"
 import { snapshot, type FileAccess } from "../../src/runtime/sources.js"
 
-const route = (model: string) => OPENROUTER_CAPABILITIES.routes.find((item) => item.model === model)!
+const route = (model: string) => MODELS_CAPABILITIES.routes.find((item) => item.model === model)!
 const TEXT = "Total EUR 1.00"
 
-test("the fixture records the reviewed canonical slugs from the catalog (source C1), and none for unreviewed routes", () => {
-  expect(Object.fromEntries(OPENROUTER_CAPABILITIES.routes.map((item) => [item.model, item.canonicalSlug]))).toEqual({
-    "cloudflare/clairic": "cloudflare/clairic-20261029",
-    "scaledown/extract": "scaledown/extract-20260928",
-    "inception/mercury-decide": null,
-    "levanto/sage-2": null,
-    "typesafe/jev-1.14": "typesafe/jev-1.14-20261014",
+test("the fixture records the reviewed canonical ids, and none for unreviewed routes", () => {
+  expect(Object.fromEntries(MODELS_CAPABILITIES.routes.map((item) => [item.model, item.canonicalSlug]))).toEqual({
+    "deepseek-v4.1-flash": "deepseek-v4.1-flash",
+    "byok/vllm/extractor": null,
+    "jev-1.14": "typesafe/jev-1.14",
   })
-  expect(OPENROUTER_CAPABILITIES.sources.map((source) => source.id)).toContain("C1")
+  expect(MODELS_CAPABILITIES.sources.map((source) => source.id)).toContain("M3")
 })
 
 /** Whether the adapter refused the answer as coming from another model (it may refuse it later for other reasons). */
 const refusalOf = async (kind: "extract" | "decide", capability: RouteCapability, model: string | undefined) => {
   const source = await snapshot({ kind: "text", text: TEXT }, {} as FileAccess, capability, new AbortController().signal)
   const response = { status: 200, contentType: "application/json", body: new TextEncoder().encode(JSON.stringify({ model, answers: {} })), elapsedMs: 1 }
-  // The input must be valid, or the test would pass without reaching the model check.
   try {
-    if (kind === "extract") extractionsAdapter.parse(response, { source, route: capability, input: ExtractInput.parse({ model: capability.model, source: { kind: "text", text: TEXT }, fields: { total: { type: "number" } } }) })
-    else {
+    if (kind === "extract") {
+      const input = extractionsAdapter.prepare!(ExtractInput.parse({ model: capability.model, source: { kind: "text", text: TEXT }, fields: { total: { type: "number" } } }), loadConfig({}))
+      extractionsAdapter.parse(response, { source, route: capability, input })
+    } else {
       const input = decisionsAdapter.prepare!(DecideInput.parse({ model: capability.model, source: { kind: "text", text: TEXT }, questions: { paid: { type: "noul", prompt: "Paid?" } } }), loadConfig({}))
       decisionsAdapter.parse(response, { source, route: capability, input })
     }
@@ -42,26 +39,22 @@ const refusalOf = async (kind: "extract" | "decide", capability: RouteCapability
 }
 const fromAnotherModel = async (kind: "extract" | "decide", capability: RouteCapability, model: string) => (await refusalOf(kind, capability, model)).includes("the answer came from another model")
 
-test("each adapter accepts exactly the model id or its reviewed canonical slug", async () => {
+test("each adapter accepts the model id or its reviewed canonical id", async () => {
   const cases: ["extract" | "decide", RouteCapability, string, boolean][] = [
-    ["extract", route("cloudflare/clairic"), "cloudflare/clairic", false],
-    ["extract", route("cloudflare/clairic"), "cloudflare/clairic-20261029", false],
-    ["extract", route("cloudflare/clairic"), "cloudflare/clairic-20261130", true],
-    ["extract", route("cloudflare/clairic"), "cloudflare/clairic-2026", true],
-    ["extract", route("cloudflare/clairic"), "cloudflare/clairic-20261029x", true],
-    ["extract", route("cloudflare/clairic"), "scaledown/extract-20260928", true],
-    ["extract", route("cloudflare/clairic"), "~cloudflare/clairic-latest", true],
-    // A route with no reviewed slug accepts only its id.
-    ["extract", route("levanto/sage-2"), "levanto/sage-2", false],
-    ["extract", route("levanto/sage-2"), "levanto/sage-2-20261101", true],
-    ["decide", route("typesafe/jev-1.14"), "typesafe/jev-1.14-20261014", false],
-    ["decide", route("typesafe/jev-1.14"), "typesafe/jev-1.13-20260917", true],
-    ["decide", route("typesafe/jev-1.14"), "typesafe/jev-1.14-20261201", true],
+    ["extract", route("deepseek-v4.1-flash"), "deepseek-v4.1-flash", false],
+    ["extract", route("deepseek-v4.1-flash"), "deepseek-v4.1-flash-20261201", true],
+    ["extract", route("deepseek-v4.1-flash"), "anthropic/claude-sonnet-5-5", true],
+    ["extract", route("byok/vllm/extractor"), "byok/vllm/extractor", false],
+    ["extract", route("byok/vllm/extractor"), "byok/vllm/extractor-2026", true],
+    ["decide", route("jev-1.14"), "jev-1.14", false],
+    ["decide", route("jev-1.14"), "typesafe/jev-1.14", false],
+    ["decide", route("jev-1.14"), "typesafe/jev-1.13", true],
+    ["decide", route("jev-1.14"), "jev-2", true],
   ]
   for (const [kind, capability, model, refused] of cases) expect({ kind, model, refused: await fromAnotherModel(kind, capability, model) }).toEqual({ kind, model, refused })
 })
 
-test("an answer without a model is refused: both API references require it", async () => {
-  expect(await refusalOf("extract", route("cloudflare/clairic"), undefined)).toMatch(/: model is missing\./)
-  expect(await refusalOf("decide", route("typesafe/jev-1.14"), undefined)).toMatch(/: model is missing\./)
+test("an answer without a model is refused: both Models routes require it", async () => {
+  expect(await refusalOf("extract", route("deepseek-v4.1-flash"), undefined)).toMatch(/: model is missing\./)
+  expect(await refusalOf("decide", route("jev-1.14"), undefined)).toMatch(/: model is missing\./)
 })

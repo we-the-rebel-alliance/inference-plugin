@@ -1,0 +1,34 @@
+{
+  "id": "chatcmpl-extract-fixture-0001",
+  "object": "chat.completion",
+  "created": 1794000000,
+  "model": "deepseek-v4.1-flash",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\"fields\": {\"name\": {\"value\": \"Zoé\", \"confidence\": 0.91, \"span\": [2, 6]}, \"currency\": {\"value\": \"EUR\", \"confidence\": 0.97, \"nullProbability\": 0.01, \"span\": [10, 13]}, \"total\": {\"value\": 120.0, \"exact\": \"120.00\", \"guess\": 120.0, \"nullProbability\": 2.3e-08, \"confidence\": 0.88, \"span\": [14, 20]}, \"due_on\": {\"value\": null, \"nullProbability\": 0.93, \"guess\": \"2026-12-01\"}, \"items\": {\"value\": [\"pens\", \"ink\"], \"confidence\": 0.7, \"spans\": [[40, 44], null], \"confidences\": [0.8, 0.6]}}}"
+      },
+      "finish_reason": "stop"
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 61,
+    "completion_tokens": 40,
+    "cost": 0.000012345678901234,
+    "router": {
+      "request_id": "req_extract_fixture_0001",
+      "payer": "credits",
+      "list_cost": 0.000012345678901234,
+      "allowance": null,
+      "tokens": {
+        "input": 61,
+        "output": 40
+      }
+    }
+  },
+  "diagnostics": {
+    "latency_ms": 812
+  }
+}

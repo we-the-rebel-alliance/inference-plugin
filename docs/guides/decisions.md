@@ -1,7 +1,7 @@
 # Decisions
 
-`decide` takes a source and bounded questions, and returns one answer for each question. It sends the source to
-OpenRouter's alpha Decisions route and can be charged, so quote the call with `plan` first.
+`decide` takes a source and bounded questions, and returns one answer for each question. It sends the source to the
+Models gateway at `POST /v1/systemone` and can be charged, so quote the call with `plan` first.
 
 ## The request
 
@@ -23,11 +23,12 @@ OpenRouter's alpha Decisions route and can be charged, so quote the call with `p
 }
 ```
 
-Pass exactly one of `profile` and `model`. The built-in profile `decide-text` names `typesafe/jev-1.14`; setting
+Pass exactly one of `profile` and `model`. The built-in profile `decide-text` names `jev-1.14`; setting
 `profiles` in the plugin's options replaces the built-in set.
 
 Pass either `questions` or `questionSet`, never both. A question set is declared once in the plugin's options, carries
-its version in its name (`document-kind-v1`), and its name and digest of its exact questions are kept in every result.
+its version in its name (`document-kind-v1`), and its name and the canonical `questionSetDigest` of its exact wire
+questions are kept in every result, matching Models' `question_set_digest`.
 
 ## Question kinds
 
@@ -36,9 +37,9 @@ its version in its name (`document-kind-v1`), and its name and digest of its exa
 - **`score`** gives the expected zero-based position on an ordered rubric of 2 to 11 levels, from low to high. The
   expectation can be fractional, and it is not a measurement.
 
-`box` is documented by OpenRouter and not adopted in this version. A call names at most `limits.maxFields` questions, 32
-by default and never more than the schema's 64. The enabled route reads text and refuses a request whose state and
-questions exceed 32,000 bytes, which is its per-question limit read at the lower value.
+`box` is not adopted in this version. A call names at most `limits.maxFields` questions, 32 by default and never more
+than the schema's 64. The enabled route reads text and refuses a request whose state and questions exceed the reviewed
+64,000-token context of the model; the end of the source is never truncated silently.
 
 ## The answer
 
@@ -58,7 +59,10 @@ Each answer holds:
 
 `review-first-v1` is built in and accepts nothing: every judgement is reviewed. An `automatic` profile accepts an answer
 only when it carries a held-out report for the same profile, model, question set (by digest), adapter wire revision and
-thresholds. Anything else turns the answer back to review, and a refusal is refused.
+thresholds. The report must pass the exact one-sided 95% Clopper-Pearson upper confidence bound, so certifying a 1%
+false-accept ceiling needs at least 299 zero-error held-out accepts, and 473 cases at one error. A promoted, digest-bound
+report file from the external dbt calibration mart may be read with `reportFile`; raw point estimates over tiny samples
+are refused.
 
 A disposition is `accepted`, `review` or `refused`. Its reasons are `REFUSED`, `CONFIDENCE_MISSING`, `LOW_PROBABILITY`,
 `AMBIGUOUS`, `INCONSISTENT`, `CALIBRATION_UNAVAILABLE`, `CALIBRATION_MISMATCH` or `PROVIDER_TRUNCATED`.

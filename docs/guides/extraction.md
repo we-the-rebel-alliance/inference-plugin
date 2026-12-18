@@ -1,7 +1,8 @@
 # Extraction
 
-`extract` takes a source and named typed fields, and returns one result for each field. It sends the source to
-OpenRouter's alpha Extractions route and can be charged, so quote the call with `plan` first.
+`extract` takes a source and named typed fields, and returns one result for each field. It sends the source to the
+Models gateway at `POST /v1/chat/completions` with `response_format: json_schema`, and can be charged, so quote the
+call with `plan` first.
 
 ## The request
 
@@ -16,9 +17,12 @@ OpenRouter's alpha Extractions route and can be charged, so quote the call with 
 }
 ```
 
-Pass exactly one of `profile` and `model`. The built-in profiles are `extract-typed`, which names
-`cloudflare/clairic`, and `extract-pdf`, whose route is disabled in this version. Setting `profiles` in the plugin's
-options replaces the built-in set.
+Pass exactly one of `profile` and `model`, and exactly one of `fields` and `fieldSet`. The built-in profiles are
+`extract-typed`, which names `deepseek-v4.1-flash`, and `extract-pdf`, which names the disabled compatible route
+`byok/vllm/extractor`. Setting `profiles` in the plugin's options replaces the built-in set.
+
+A versioned `fieldSet` is declared in the trusted options like a question set, and its exact fields carry a canonical
+SHA-256 `fieldSetDigest` in the result.
 
 `referenceDate` sets the date that a relative date is read against. The plugin never uses the wall clock.
 
@@ -32,9 +36,9 @@ options replaces the built-in set.
 - **`bundle`** is planned only: no route in this version accepts one, and `plan` reports `BUNDLE_UNSUPPORTED` with the
   preparation it would need.
 
-The enabled route reads text. It has no PDF input and its image input is not adopted in this version, so prepare a
-document as text first. Its request cap is 16 MiB and its context is 65,536 tokens; a prefix-only read is reported as
-partial coverage.
+The enabled route reads text through Models chat completions and works with any Models text model, including
+self-hosted compatible vLLM endpoints routed by Models. It has no PDF input and leaves images unreviewed in this
+version, so prepare a document as text first. Its request cap is 16 MiB.
 
 ## Fields
 
@@ -55,8 +59,7 @@ Each key names one field. There are seven kinds:
 - **`nullThreshold`** answers `null` when the provider's null probability is at least that value. It is refused
   locally on a kind or route that does not support it, and Clairic does not support it on a list.
 
-`duration` is documented by OpenRouter and not adopted on the enabled route: `plan` names `FIELD_TYPE_UNSUPPORTED` and
-nothing is read. A call names at most `limits.maxFields` fields, 32 by default and never more than the schema's 64.
+`duration` is not adopted on the enabled route: `plan` names `FIELD_TYPE_UNSUPPORTED` and nothing is read. A call names at most `limits.maxFields` fields, 32 by default and never more than the schema's 64.
 
 ## The answer
 
@@ -69,7 +72,7 @@ Every field holds:
 - **`confidence`** and **`nullProbability`**, as the provider reported them. A model statistic is not calibrated
   accuracy, and a missing one is absent, never 0.
 - **`evidence`**, up to 64 spans of the exact source: a basis, the source's SHA-256 and a `textRange` in Unicode code
-  points.
+  points. Every returned span is verified locally as an exact substring of the input; a hallucinated span is rejected.
 - **`review`**, the field's reasons: `FIELD_ABSENT`, `REQUIRED_FIELD_ABSENT`, `CONFIDENCE_MISSING`,
   `EVIDENCE_UNAVAILABLE`, `EVIDENCE_MISMATCH`, `VALIDATION_FAILED` or `PROVIDER_TRUNCATED`.
 

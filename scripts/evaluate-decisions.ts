@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 // Measures an acceptance profile's thresholds on labelled cases and prints the held-out report an automatic profile
 // needs (src/domain/evaluation.ts). Offline: it reads recorded answers and sends nothing. Collecting the answers needs
-// an OpenRouter key and spends; do that separately and deliberately.
+// a Models credential and spends; do that separately and deliberately.
 //
 //   bun scripts/evaluate-decisions.ts --options <options.json> --profile <name> --dataset <dataset.json> --answers <answers.json>
 //

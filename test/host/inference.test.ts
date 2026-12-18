@@ -93,7 +93,7 @@ describe("the plugin on OpenCode 2.5.1", () => {
     expect(answer.ok).toBe(true)
     const output = answer.ok ? (answer.output as { task: string; route: { status: string; selected?: { route: { model: string } } }; execution: { available: boolean } }) : undefined
     expect(output?.task).toBe("extract")
-    expect(output?.route.selected?.route.model).toBe("cloudflare/clairic")
+    expect(output?.route.selected?.route.model).toBe("deepseek-v4.1-flash")
     expect(output?.execution.available).toBe(true)
   })
 
@@ -104,7 +104,7 @@ describe("the plugin on OpenCode 2.5.1", () => {
   })
 
   test("a non-read method over RPC with an allow rule and no grant is refused", async () => {
-    const answer = await run.call("extract", { account: "work", model: "cloudflare/clairic", source: { kind: "text", text: "Total EUR 1.00" }, fields: { total: { type: "number" } } }, { rules: [{ action: "*", resource: "*", effect: "allow" }] })
+    const answer = await run.call("extract", { account: "work", model: "deepseek-v4.1-flash", source: { kind: "text", text: "Total EUR 1.00" }, fields: { total: { type: "number" } } }, { rules: [{ action: "*", resource: "*", effect: "allow" }] })
     expect(answer.ok).toBe(false)
     expect(answer.ok === false ? answer.code : undefined).toBe("PERMISSION_DENIED")
   })

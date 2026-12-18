@@ -1,4 +1,4 @@
-// The arguments every opt-in canary takes, checked the same way: an explicit key from OPENROUTER_CANARY_KEY, a budget of
+// The arguments every opt-in canary takes, checked the same way: an explicit key from MODELS_CANARY_KEY, a budget of
 // at most 0.10, a per-call worst case of at most the budget, --yes-spend, never in CI. Anything missing exits 2 before
 // any request exists.
 import { spawnSync } from "node:child_process"
@@ -22,7 +22,7 @@ export interface CanaryArgs<C extends string> {
 export function canaryArgs<C extends string>(script: string, canaries: readonly C[], argv: readonly string[], env: NodeJS.ProcessEnv): CanaryArgs<C> {
   const refuse = (reason: string): never => {
     console.error(`${script}: refused: ${reason}`)
-    console.error(`usage: OPENROUTER_CANARY_KEY=<key> bun scripts/${script}.ts --budget-usd <at most 0.10> --per-call-usd <worst case per call> --yes-spend [--only ${canaries.join(",")}] [--shape] [--dry-run]`)
+    console.error(`usage: MODELS_CANARY_KEY=<key> bun scripts/${script}.ts --budget-usd <at most 0.10> --per-call-usd <worst case per call> --yes-spend [--only ${canaries.join(",")}] [--shape] [--dry-run]`)
     process.exit(2)
   }
   const flag = (name: string) => argv.includes(name)
@@ -47,8 +47,8 @@ export function canaryArgs<C extends string>(script: string, canaries: readonly 
   if (budget.units === 0n) refuse("--budget-usd must be above zero")
   const perCall = amount("--per-call-usd", "0.005") ?? refuse("--per-call-usd is required: the worst case of one call, checked before each call")
   if (perCall.units === 0n || compare(perCall, budget) > 0) refuse("--per-call-usd must be above zero and at most --budget-usd")
-  const key = env.OPENROUTER_CANARY_KEY
-  if (!key) refuse("OPENROUTER_CANARY_KEY is not set: the canary uses only an explicitly given key, never OpenCode's")
+  const key = env.MODELS_CANARY_KEY ?? env.OPENROUTER_CANARY_KEY
+  if (!key) refuse("MODELS_CANARY_KEY is not set: the canary uses only an explicitly given key, never OpenCode's")
   const only = (value("--only") ?? canaries.join(",")).split(",")
   for (const name of only) if (!(canaries as readonly string[]).includes(name)) refuse(`unknown canary ${name}`)
   return { key: key!, budget, perCall, spend: new CanaryBudget(budget, perCall), selected: new Set(only as C[]), dryRun: flag("--dry-run"), shape: flag("--shape") }

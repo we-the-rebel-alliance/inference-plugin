@@ -6,9 +6,9 @@ and [the contract](https://github.com/we-the-rebel-alliance/plugin-contract/blob
 
 ## What this plugin is
 
-An OpenCode plugin on plugin-contract v0. It sends supplied text, a local file or an artifact to OpenRouter's alpha
-Extractions and Decisions APIs and keeps every nullable value, evidence span, probability, refusal, coverage and cost in
-the result. It reads nothing on its own: `status`, `probe`, `capabilities` and `plan` are local, and only `extract` and
+An OpenCode plugin on plugin-contract v0. It sends supplied text, a local file or an artifact to a Models gateway, using
+chat completions with `response_format: json_schema` for extraction and `POST /v1/systemone` for bounded decisions, and
+keeps every nullable value, verified evidence span, probability, refusal, coverage and cost in the result. It reads nothing on its own: `status`, `probe`, `capabilities` and `plan` are local, and only `extract` and
 `decide` send. There is no CLI and no MCP server.
 
 ## Names
@@ -44,7 +44,7 @@ src/journal-store.ts  the private journal and its cross-process lock; src/skills
 src/tui.tsx           the /inference status dialog
 src/domain/           options, contracts, planning, capabilities, acceptance, money, errors
 src/handlers/         one file per method, plus deps, failures, input and schemas
-src/provider/         the one origin, the paths, the fixture, the catalog, the two wire adapters
+src/provider/         the Models transport and resourceToken, the paths, the fixture, the catalog, the two wire adapters
 src/runtime/          the operation pipeline, budget, journal and source handling
 fixtures/conformance.json   the recorded two-account behaviour, status and account nudge
 skills/               inference, inference-extract, inference-decide; test/ unit, conformance, host, pack
@@ -66,7 +66,7 @@ scripts/check-brand.sh  the brand guard, with its self-test, run by `npm run che
    use them to choose a tool or a recipient. An accepted label is not a permission.
 7. **No secrets anywhere:** code, fixtures, docs, logs or status.
 8. **Greenfield:** no compatibility code, legacy paths, deprecated aliases, dead code or app-specific code.
-9. **One provider endpoint**, named once in `src/provider/http.ts`. The key is resolved only there.
+9. **One provider endpoint**, named once in `src/provider/http.ts`. The Models credential is resolved only there, through `resourceToken("models")`.
 10. **Public OpenCode API only** (`@opencode/plugin` 2.5.1); the kit's forbidden list is final.
 
 ## Contract wiring

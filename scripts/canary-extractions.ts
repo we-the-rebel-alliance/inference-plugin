@@ -1,20 +1,17 @@
 #!/usr/bin/env bun
-// The opt-in compatibility canary for OpenRouter's alpha Extractions routes (handoff §7.3, §17.3). It SPENDS money and
-// is never run by `npm run check` or CI. It refuses to start unless every one of these is given:
+// The opt-in compatibility canary for Models' chat extraction route. It SPENDS money and is never run by `npm run
+// check` or CI. It refuses to start unless every one of these is given:
 //
-//   OPENROUTER_CANARY_KEY=<key>   an OpenRouter key in the environment, used only for this run (ideally a key with its
-//                                 own credit limit on OpenRouter: that limit is the stronger, independent cap)
+//   MODELS_CANARY_KEY=<key>       a Models key in the environment, used only for this run
 //   --budget-usd <amount>         the most this run may spend, at most 0.10
 //   --per-call-usd <amount>       the most one call may cost (its worst case), at most the budget
 //   --yes-spend                   an explicit acknowledgement that the run sends requests that are charged
 //
 // and it refuses in CI (CI set). Separate canaries, chosen with --only (default: all):
-//   catalog    GET /api/v1/models?endpoints=/api/alpha/extractions, without the key, and report drift (catalog.ts)
-//   text       one tiny Clairic text extraction, validated by the adapter's strict response schema
-//   image      one 1x1 PNG Clairic extraction
-//   pdf        one tiny PDF ScaleDown extraction
-//   malformed  a Clairic request that breaks the API reference's own schema (a list field without its required `items`,
-//              canary-malformed.ts): OpenRouter must refuse it with a 4xx
+//   catalog    GET /v1/models, without the key, and report drift (catalog.ts)
+//   text       one tiny DeepSeek text extraction, validated by the adapter's strict response schema
+//   image      one 1x1 PNG extraction on a route that documents images
+//   malformed  a malformed chat request (canary-malformed.ts): Models must refuse it with a 4xx
 //
 // At most four POSTs, each through the plugin's own transport and adapter. Before each POST the spend so far plus the
 // call's worst case must fit the budget, so the run cannot overshoot it by its own accounting; after it, the reported
@@ -27,20 +24,20 @@ import { ExtractInput } from "../src/domain/contracts.js"
 import { InferenceError } from "../src/domain/errors.js"
 import { format } from "../src/domain/money.js"
 import { catalogDrift, catalogModels } from "../src/provider/catalog.js"
-import { CLAIRIC_DOCUMENTED_IMAGES, OPENROUTER_CAPABILITIES, type RouteCapability } from "../src/provider/capabilities.js"
+import { MODELS_CAPABILITIES, type RouteCapability } from "../src/provider/capabilities.js"
 import { extractionsAdapter } from "../src/provider/extractions.js"
-import { createTransport, OPENROUTER_ORIGIN, TransportError } from "../src/provider/http.js"
+import { createTransport, MODELS_ORIGIN, TransportError } from "../src/provider/http.js"
 import { snapshot, type FileAccess, type Snapshot } from "../src/runtime/sources.js"
 import { canaryArgs, provenance } from "./canary-cli.js"
 import { BREAKS, malformedRequest } from "./canary-malformed.js"
 import { failureOf, shapeOf } from "./canary-shape.js"
 
-const CANARIES = ["catalog", "text", "image", "pdf", "malformed"] as const
+const CANARIES = ["catalog", "text", "image", "malformed"] as const
 type Canary = (typeof CANARIES)[number]
 const { key, budget, perCall, spend, selected, dryRun, shape } = canaryArgs("canary-extractions", CANARIES, process.argv.slice(2), process.env)
 
 const route = (model: string): RouteCapability => {
-  const found = OPENROUTER_CAPABILITIES.routes.find((item) => item.model === model && item.operation === "extract")
+  const found = MODELS_CAPABILITIES.routes.find((item) => item.model === model && item.operation === "extract")
   if (!found) throw new Error(`${model} is not in the fixture`)
   return found
 }
@@ -59,32 +56,31 @@ const image = (mimeType: string, bytes: Uint8Array, modality: "image" | "pdf"): 
 })
 // A 1x1 transparent PNG and a minimal one-page PDF, built here: no file is read.
 const PNG = Uint8Array.from(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64"))
-const PDF = new TextEncoder().encode("%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 50]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n")
 
 interface Case {
   readonly canary: Exclude<Canary, "catalog">
   readonly route: RouteCapability
   readonly input: unknown
   readonly source: () => Promise<Snapshot>
-  /** True when OpenRouter is expected to refuse the request. */
+  /** True when Models is expected to refuse the request. */
   readonly refused?: boolean
 }
+const EXTRACT_MODEL = "deepseek-v4.1-flash"
+const imageRoute: RouteCapability = { ...route(EXTRACT_MODEL), inputs: { ...route(EXTRACT_MODEL).inputs, images: { maxCount: 1, maxBytesEach: 4 * 1024 * 1024, maxBytesTotal: 4 * 1024 * 1024, mimeTypes: ["image/png"], ordered: true } } }
 const cases: Case[] = [
-  { canary: "text", route: route("cloudflare/clairic"), input: { model: "cloudflare/clairic", source: { kind: "text", text: "Total EUR 1.00" }, fields: { total: { type: "number", decimals: 2 } } }, source: () => snapshot({ kind: "text", text: "Total EUR 1.00" }, noFiles, route("cloudflare/clairic"), signal) },
-  // The image canary checks Clairic's documented image input, which the fixture enables only after this canary passes.
-  { canary: "image", route: { ...route("cloudflare/clairic"), inputs: { ...route("cloudflare/clairic").inputs, images: CLAIRIC_DOCUMENTED_IMAGES } }, input: { model: "cloudflare/clairic", source: { kind: "text", text: "-" }, fields: { caption: { type: "text" } } }, source: async () => image("image/png", PNG, "image") },
-  { canary: "pdf", route: route("scaledown/extract"), input: { model: "scaledown/extract", source: { kind: "text", text: "-" }, fields: { title: { type: "text" } } }, source: async () => image("application/pdf", PDF, "pdf") },
-  { canary: "malformed", route: route("cloudflare/clairic"), input: { model: "cloudflare/clairic", source: { kind: "text", text: "a, b" }, fields: { names: { type: "list", items: "text" } } }, source: () => snapshot({ kind: "text", text: "a, b" }, noFiles, route("cloudflare/clairic"), signal), refused: true },
+  { canary: "text", route: route(EXTRACT_MODEL), input: { model: EXTRACT_MODEL, source: { kind: "text", text: "Total EUR 1.00" }, fields: { total: { type: "number", decimals: 2 } } }, source: () => snapshot({ kind: "text", text: "Total EUR 1.00" }, noFiles, route(EXTRACT_MODEL), signal) },
+  { canary: "image", route: imageRoute, input: { model: EXTRACT_MODEL, source: { kind: "text", text: "-" }, fields: { caption: { type: "text" } } }, source: async () => image("image/png", PNG, "image") },
+  { canary: "malformed", route: route(EXTRACT_MODEL), input: { model: EXTRACT_MODEL, source: { kind: "text", text: "a, b" }, fields: { names: { type: "list", items: "text" } } }, source: () => snapshot({ kind: "text", text: "a, b" }, noFiles, route(EXTRACT_MODEL), signal), refused: true },
 ]
 
 // Every report names the wire revision it checks and the commit it ran from: a pass is evidence for those only.
-const report: Record<string, unknown> = { at: new Date().toISOString(), wireRevision: extractionsAdapter.revision, ...provenance(), origin: OPENROUTER_ORIGIN, budgetUsd: format(budget), perCallUsd: format(perCall), dryRun, shape }
+const report: Record<string, unknown> = { at: new Date().toISOString(), wireRevision: extractionsAdapter.revision, ...provenance(), origin: MODELS_ORIGIN, budgetUsd: format(budget), perCallUsd: format(perCall), dryRun, shape }
 
 if (selected.has("catalog")) {
-  if (dryRun) report["catalog"] = { would: "GET /api/v1/models?endpoints=/api/alpha/extractions (no key)" }
+  if (dryRun) report["catalog"] = { would: "GET /v1/models (no key)" }
   else {
-    const response = await fetch(`${OPENROUTER_ORIGIN}/api/v1/models?endpoints=/api/alpha/extractions`, { redirect: "error", signal: AbortSignal.timeout(20_000) })
-    report["catalog"] = catalogDrift(OPENROUTER_CAPABILITIES, "extract", catalogModels(await response.json()))
+    const response = await fetch(`${MODELS_ORIGIN}/v1/models`, { redirect: "error", signal: AbortSignal.timeout(20_000) })
+    report["catalog"] = catalogDrift(MODELS_CAPABILITIES, "extract", catalogModels(await response.json()))
   }
 }
 
@@ -95,7 +91,7 @@ const integration = {
     status: async () => undefined,
   },
 }
-const transport = createTransport(integration as never)
+const transport = createTransport(integration as never, process.env.MODELS_URL ?? MODELS_ORIGIN)
 const results: Record<string, unknown>[] = []
 for (const item of cases) {
   if (!selected.has(item.canary)) continue

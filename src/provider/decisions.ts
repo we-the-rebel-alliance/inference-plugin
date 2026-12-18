@@ -1,5 +1,8 @@
 import type * as z from "zod"
 import { accept, questionSetDigest, REVIEW_FIRST, type ResolvedProfile, type Unaccepted } from "../domain/acceptance.js"
+import { wireQuestions } from "../domain/question-wire.js"
+import { createHash } from "node:crypto"
+import { canonicalJson } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import { acceptanceProfileOf, questionSetOf, type Config } from "../domain/config.js"
 import type { DecidedAnswer, DecideInput, QuestionInput } from "../domain/contracts.js"
 import { InferenceError } from "../domain/errors.js"
@@ -13,17 +16,15 @@ import { decimal, isPlain, ONE, units } from "../domain/decimal.js"
 import { decimalOf } from "../domain/json.js"
 import { answeredBy, entries, exactProbabilityOf, isObject, quoteOf, REQUEST_ID, usageOf } from "./wire.js"
 
-// The OpenRouter alpha Decisions adapter (POST /api/alpha/decisions, handoff §5, §8, §15.1, §16.3).
+// The Models System One decisions adapter (POST /v1/systemone, ADR 0064).
 //
-// WIRE CONTRACT, from OpenRouter's API reference (D1, its OpenAPI DecisionsRequest and DecisionsResponse) as read on
-// 2026-11-12, after the live canary of that day refused the earlier, summary-derived request with a 400. The request
-// carries `model`, the text as `state`, named `questions` and `provider.allow_fallbacks: false`; each question has its
-// `type` and `instructions` (the prompt), a choice its `criteria` as a map of option id to description, a score its
-// `criteria` as the ordered list of level descriptions. The answer is `answers`, one per question key, each naming its
-// `type`: `{ type: "noul", noul }`; `{ type: "choice", choice, probabilities? }` keyed by option id; `{ type: "score",
-// score, probabilities?, legend? }` with the score the expected zero-based level index and probabilities keyed by level
-// index ("0", "1", ...); each with an optional `confidence`; or `{ type: "refusal" }` when the model declines. `model`
-// names the route's model id or its reviewed canonical slug; usage reports `input_tokens`, `output_tokens` and `cost`.
+// The request carries `model`, the text as `state` and named `questions`; each question has its `type` and
+// `instructions` (the prompt), a choice its `criteria` as a map of option id to description, and a score its `criteria`
+// as the ordered list of level descriptions. Models passes the answers through untouched and annotates usage with its
+// charge and trace. The answer is `answers`, one per question key: `{ type: "noul", noul }`; `{ type: "choice", choice,
+// probabilities? }` keyed by option id; `{ type: "score", score, probabilities?, legend? }`; each with an optional
+// `confidence`; or `{ type: "refusal" }` when the model declines. Probabilities are read as exact decimal strings from
+// the JSON literal. The canonical SHA-256 digest of the exact `questions` map is preserved as `question_set_digest`.
 // Every route stays disabled until the opt-in canary (scripts/canary-decisions.ts) passes.
 //
 // Probability semantics are kept exactly: a distribution is checked (known labels, 0..1, a total of at most 1) and
@@ -33,8 +34,8 @@ import { answeredBy, entries, exactProbabilityOf, isObject, quoteOf, REQUEST_ID,
 // token limit, net of a documented template allowance, counted as UTF-8 bytes (no tokenizer emits more tokens than
 // bytes); an unreviewed limit or an undocumented allowance refuses.
 
-export const DECISIONS_PATH = "/api/alpha/decisions"
-export const WIRE_REVISION = "openrouter-alpha-decisions-2026-11-12.2"
+export const DECISIONS_PATH = "/v1/systemone"
+export const WIRE_REVISION = "models-systemone-2026-12-18.1"
 
 type Input = z.infer<typeof DecideInput>
 type Question = z.infer<typeof QuestionInput>
@@ -47,7 +48,7 @@ export interface PreparedDecision extends Input {
   readonly resolvedProfile: ResolvedProfile
 }
 
-const changed = (what: string) => new InferenceError("PROVIDER_CONTRACT_CHANGED", `OpenRouter's decision answer does not match the reviewed contract (${WIRE_REVISION}): ${what}.`)
+const changed = (what: string) => new InferenceError("PROVIDER_CONTRACT_CHANGED", `Models' decision answer does not match the reviewed contract (${WIRE_REVISION}): ${what}.`)
 const unsupported = (what: string) => new InferenceError("CAPABILITY_UNSUPPORTED", what)
 /** A distribution's total may exceed 1 by a provider's float serialisation only (10^-9); anything more is refused. */
 const SUM_TOLERANCE = ONE / 1_000_000_000n
@@ -71,20 +72,6 @@ function prepare(raw: unknown, config: Config): PreparedDecision {
   return { ...input, resolvedQuestions: questions ?? {}, ...(resolvedSet ? { resolvedSet } : {}), resolvedProfile: { name, profile } }
 }
 
-/** One question in the documented vocabulary (D1): `instructions`, and `criteria` keyed by option id or ordered by level. */
-function wireQuestion(question: Question): Record<string, unknown> {
-  switch (question.type) {
-    case "noul":
-      return { type: "noul", instructions: question.prompt }
-    case "choice":
-      return { type: "choice", instructions: question.prompt, criteria: Object.fromEntries(question.options.map((option) => [option.id, option.description])) }
-    case "score":
-      // Levels are positions: the answer's score and probabilities index this list, low to high.
-      return { type: "score", instructions: question.prompt, criteria: question.levels.map((level) => level.description) }
-    case "box":
-      throw unsupported("Box questions are not supported in this version: there is no reviewed image-region representation.")
-  }
-}
 
 function request(raw: unknown, source: Snapshot, route: RouteCapability) {
   const input = raw as PreparedDecision
@@ -94,8 +81,7 @@ function request(raw: unknown, source: Snapshot, route: RouteCapability) {
   const body = {
     model: route.model,
     state: source.text(),
-    questions: Object.fromEntries(Object.entries(input.resolvedQuestions).map(([key, question]) => [key, wireQuestion(question)])),
-    provider: { allow_fallbacks: false },
+    questions: wireQuestions(input.resolvedQuestions),
   }
   // The effective context, enforced by refusing: an unreviewed limit, or a request that may not fit, sends nothing.
   const prompt = new TextEncoder().encode(JSON.stringify({ state: body.state, questions: body.questions })).byteLength
@@ -142,7 +128,7 @@ function distributionOf(value: Json | undefined, labels: readonly string[], what
 const levelAt = (levels: readonly string[]) => (key: string) => (/^(?:0|[1-9]\d{0,3})$/.test(key) ? levels[Number(key)] : undefined)
 
 /** The documented answer keys (D1), and `truncated`, which an answer may carry. */
-const ANSWER_KEYS = new Set(["type", "noul", "choice", "score", "probabilities", "legend", "confidence", "truncated"])
+const ANSWER_KEYS = new Set(["type", "noul", "choice", "score", "probabilities", "legend", "confidence", "truncated", "message", "reason"])
 
 function answerOf(key: string, question: Question, raw: Json | undefined, warnings: string[]): { answer: Unaccepted; truncated: boolean } {
   const what = `answers.${key}`
@@ -161,7 +147,9 @@ function answerOf(key: string, question: Question, raw: Json | undefined, warnin
   if (type === "refusal") {
     // A refusal carries no answer: one with a value is ambiguous, not a refusal.
     if (["noul", "choice", "score", "probabilities"].some((name) => answer.get(name) !== undefined && answer.get(name) !== null)) throw changed(`${what} both refuses and answers`)
-    const refusal = {}
+    const reason = answer.get("reason") ?? answer.get("message")
+    if (reason !== undefined && reason !== null && (typeof reason !== "string" || reason.length > 1000)) throw changed(`${what} refusal reason is not bounded text`)
+    const refusal = typeof reason === "string" ? { reason } : {}
     const extra = confidence !== undefined ? { confidence } : {}
     if (question.type === "score") return { truncated, answer: { type: "score", levels: question.levels.map((level) => level.id), refusal, ...extra } }
     if (question.type === "choice") return { truncated, answer: { type: "choice", refusal, ...extra } }
@@ -212,7 +200,7 @@ function answerOf(key: string, question: Question, raw: Json | undefined, warnin
 }
 
 /** The documented top-level keys (D1), and `truncated`, which an answer may carry. */
-const TOP_KEYS = new Set(["id", "model", "provider", "answers", "usage", "annotations", "truncated"])
+const TOP_KEYS = new Set(["id", "model", "provider", "answers", "usage", "annotations", "truncated", "api_version", "question_set_digest"])
 
 function parse(response: TransportResponse, context: { readonly source: Snapshot; readonly route: RouteCapability; readonly input: unknown }): AdapterResult {
   const input = context.input as PreparedDecision
@@ -250,6 +238,9 @@ function parse(response: TransportResponse, context: { readonly source: Snapshot
 
   const parsed = [...asked].map(([key, question]) => ({ key, question, ...answerOf(key, question, answerMap.get(key), warnings) }))
   const truncated = truncatedTop === true || parsed.some((item) => item.truncated)
+  const computedDigest = `sha256:${createHash("sha256").update(canonicalJson(wireQuestions(input.resolvedQuestions))).digest("hex")}`
+  const answerDigest = top.get("question_set_digest")
+  if (answerDigest !== undefined && answerDigest !== null && answerDigest !== computedDigest) throw changed("question_set_digest is not the digest of the questions sent")
   const out = new Map<string, Answer>()
   for (const { key, question, answer } of parsed) {
     const acceptance = accept(answer, question, input.resolvedProfile, { model: route.model, adapterRevision: WIRE_REVISION, ...(input.resolvedSet ? { questionSet: input.resolvedSet } : {}), truncated })
@@ -261,7 +252,8 @@ function parse(response: TransportResponse, context: { readonly source: Snapshot
   return {
     data: {
       answers: Object.fromEntries(out),
-      ...(input.resolvedSet ? { questionSet: input.resolvedSet } : {}),
+      ...(input.resolvedSet ? { questionSet: { ...input.resolvedSet, digest: computedDigest } } : {}),
+      questionSetDigest: computedDigest,
       acceptanceProfile: { name: input.resolvedProfile.name, mode: input.resolvedProfile.profile.mode },
     },
     usage: usageOf(top.get("usage"), changed),

@@ -66,7 +66,7 @@ const integration = (key: string | null = KEY, active: unknown = CONNECTION) => 
 }
 
 const request = (account: Account, overrides: Partial<Parameters<ReturnType<typeof createTransport>["post"]>[0]> = {}) => ({
-  path: "/api/alpha/extractions",
+  path: "/v1/chat/completions",
   body: new TextEncoder().encode('{"hello":"world"}'),
   account,
   deadlineMs: 2000,
@@ -96,7 +96,7 @@ describe("the transport boundary", () => {
     const transport = createTransport(host, api.origin)
     const account = await transport.account("default")
     // (Read the field: Bun's toMatchObject with an asymmetric matcher writes the matcher into the object.)
-    expect((account as Account).scope).toMatch(/^openrouter:[0-9a-f]{16}$/)
+    expect((account as Account).scope).toMatch(/^models:[0-9a-f]{16}$/)
     expect(JSON.stringify(account)).not.toContain(KEY)
     // account() reads no key.
     expect(resolved).toEqual([])
@@ -104,7 +104,7 @@ describe("the transport boundary", () => {
     expect(answer).toMatchObject({ status: 200, contentType: "application/json", requestId: "req_123" })
     expect(new TextDecoder().decode(answer.body)).toBe('{"ok":true}')
     expect(api.seen).toHaveLength(1)
-    expect(api.seen[0]).toMatchObject({ method: "POST", url: "/api/alpha/extractions", body: '{"hello":"world"}' })
+    expect(api.seen[0]).toMatchObject({ method: "POST", url: "/v1/chat/completions", body: '{"hello":"world"}' })
     expect(api.seen[0]!.headers.authorization).toBe(`Bearer ${KEY}`)
     const others = Object.entries(api.seen[0]!.headers).filter(([name]) => name !== "authorization")
     expect(JSON.stringify(others)).not.toContain(KEY)
@@ -226,7 +226,7 @@ describe("the transport boundary", () => {
       Array.prototype.includes = () => true
       Set.prototype.has = () => true
       Object.defineProperty(URL.prototype, "origin", { get: () => api.origin, configurable: true })
-      for (const path of ["/api/v1/chat/completions", `//${new URL(elsewhere.origin).host}/api/alpha/extractions`, `${elsewhere.origin}/api/alpha/extractions`])
+      for (const path of ["/v1/responses", `//${new URL(elsewhere.origin).host}/v1/chat/completions`, `${elsewhere.origin}/v1/chat/completions`])
         results.push(await failureOf(transport.post(request(account, { path }))))
     } finally {
       Array.prototype.includes = includes
@@ -239,13 +239,14 @@ describe("the transport boundary", () => {
   })
 
   test("only the trusted origin and the reviewed paths: anything else is refused before a request exists", async () => {
-    for (const origin of ["https://evil.example", "http://openrouter.ai", "https://openrouter.ai.evil.example", "https://openrouter.ai/api", "file:///etc"])
+    for (const origin of ["http://models.example.com", "https://models.example.com/v1", "https://models.example.com/", "file:///etc", "https://models.example.com:bad"])
       expect(() => createTransport(integration().integration, origin)).toThrow()
     expect(() => createTransport(integration().integration)).not.toThrow()
+    expect(() => createTransport(integration().integration, "https://models.example.com")).not.toThrow()
     const api = await serve((_request, response) => response.end("{}"))
     const transport = createTransport(integration().integration, api.origin)
     const account = (await transport.account("default")) as Account
-    for (const path of ["/api/v1/chat/completions", "//evil.example/api/alpha/extractions", "https://evil.example/api/alpha/extractions", "/api/alpha/extractions?x=1"])
+    for (const path of ["/v1/responses", "//evil.example/v1/chat/completions", "https://evil.example/v1/systemone", "/v1/systemone?x=1"])
       expect(await failureOf(transport.post(request(account, { path })))).toMatchObject({ kind: "path_refused", sent: false })
     expect(api.seen).toEqual([])
   })

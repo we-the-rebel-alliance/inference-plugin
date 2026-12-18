@@ -13,8 +13,8 @@ the agent tool, Code Mode and RPC are the same handler. The generated table belo
 | `probe` | read | optional | none |
 | `capabilities` | read | none | none |
 | `plan` | read | none | none |
-| `extract` | send | optional | `openrouter.extractions` |
-| `decide` | send | optional | `openrouter.decisions` |
+| `extract` | send | optional | `models.chat` |
+| `decide` | send | optional | `models.systemone` |
 
 ### Sources
 
@@ -51,12 +51,13 @@ None.
 
 **Sends, which reach the provider and can be charged**
 
-- `extract`: named typed fields from supplied text, a local file or an artifact, on an enabled Extractions route. Each
-  result keeps the nullable value (a guess never fills it), evidence as Unicode code-point spans of the exact source,
-  the number exactly as written, review reasons, coverage, usage and cost. `operations: openrouter.extractions`.
-- `decide`: noul, choice and score answers with the probability or distribution exactly as reported (never
-  renormalised), per-question refusal, and a deterministic acceptance under `review-first-v1` or an evaluated
-  automatic profile. `operations: openrouter.decisions`.
+- `extract`: named typed fields from supplied text, a local file or an artifact, through Models chat completions with `response_format: json_schema`. Each
+  result keeps the nullable value (a guess never fills it), evidence verified as exact Unicode code-point spans of the
+  source,
+  the number exactly as written, review reasons, coverage, usage and cost. `operations: models.chat`.
+- `decide`: noul, choice and score answers through Models `POST /v1/systemone`, with exact decimal-string probabilities
+  and `questionSetDigest`, per-question refusal, and a deterministic acceptance under `review-first-v1` or an evaluated
+  automatic profile. `operations: models.systemone`.
 
 A send asks the host before reading a file (`read`, and `external_directory` outside the project), reserves the budget
 before sending, and settles the journal with the reported cost. A call whose outcome is unknown keeps its reservation:

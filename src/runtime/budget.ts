@@ -18,9 +18,9 @@ import type { OperationRecord } from "./journal.js"
 // - Settlement replaces the reservation with the reported charges. A call whose cost cannot be determined keeps its
 //   reservation ("retained"): failure does not mean zero cost. Only a call that certainly never left releases it.
 //
-// The caps are trusted options and budgets, not prices. Their scope is this machine's journal for one OpenRouter
-// connection: not an account-wide limit across machines or other clients, and OpenRouter's own key limits remain the
-// stronger, independent boundary.
+// The caps are trusted options and budgets, not prices. Their scope is this machine's journal for one Models
+// connection: not an account-wide limit across machines or other clients, and Models' own workspace budgets and caps
+// remain the stronger, independent boundary.
 
 /** The spend options. A cap that is `null` is not set: that scope has no limit. */
 export interface SpendLimits {

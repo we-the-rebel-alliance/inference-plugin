@@ -9,7 +9,7 @@ import { loadConfig } from "../../src/domain/config.js"
 import { DecideInput, ExtractInput } from "../../src/domain/contracts.js"
 import { createHandlers } from "../../src/handlers/index.js"
 import type { HandlerDeps } from "../../src/handlers/deps.js"
-import { OPENROUTER_CAPABILITIES } from "../../src/provider/capabilities.js"
+import { MODELS_CAPABILITIES } from "../../src/provider/capabilities.js"
 import type { ConnectionHost } from "../../src/accounts.js"
 import type { OperationRuntime } from "../../src/runtime/operation.js"
 import { manifestOf, packageOf } from "../support/manifest.js"
@@ -27,7 +27,7 @@ function deps(overrides: Partial<HandlerDeps> = {}): HandlerDeps {
     version,
     hostVersion: "2.5.1",
     config: loadConfig({ accounts: { work: {}, personal: {} } }),
-    fixture: OPENROUTER_CAPABILITIES,
+    fixture: MODELS_CAPABILITIES,
     profiles: [
       { alias: "work", profile: {} },
       { alias: "personal", profile: {} },

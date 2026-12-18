@@ -7,7 +7,7 @@ next step says what a person can do now. The full table, generated from the cont
 ## Sign-in and accounts
 
 - **`NEEDS_SIGN_IN`**: the alias has no usable key. Run `/connect` and choose the integration for that alias,
-  **Inference** or **Inference (work)**, then paste a key from <https://openrouter.ai/settings/keys>. `probe` reports
+  **Inference** or **Inference (work)**, then sign in or paste a Models gateway credential. `probe` reports
   the alias's state without reading the key.
 - **`ACCOUNT_REQUIRED`**: several aliases are configured and the call named none. Pass `account`, such as `work`; the
   refusal's next step lists the aliases.
@@ -38,8 +38,8 @@ next step says what a person can do now. The full table, generated from the cont
 
 ## The provider
 
-- **`RATE_LIMITED`**: OpenRouter asked the plugin to slow down. Wait, and do not retry in a loop.
-- **`UNAVAILABLE`**: OpenRouter could not be reached, or the call's outcome is unknown. The plugin maps
+- **`RATE_LIMITED`**: Models asked the plugin to slow down. Wait, and do not retry in a loop.
+- **`UNAVAILABLE`**: Models could not be reached, or the call's outcome is unknown. The plugin maps
   `SUBMISSION_UNKNOWN` and `DEADLINE_EXCEEDED` here, and the reservation is kept because the call may have been
   charged. Reconcile the operation by its id rather than calling again.
 - **`SCHEMA_VIOLATION`**: an answer did not keep the contract's shape. The plugin never repairs a malformed answer into

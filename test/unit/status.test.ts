@@ -8,7 +8,7 @@ import { createEventLog, validateEvent, type TelemetryEvent } from "@we-the-rebe
 import { commandStatus } from "../../src/commands.js"
 import { loadConfig } from "../../src/domain/config.js"
 import { createHandlers } from "../../src/handlers/index.js"
-import { OPENROUTER_CAPABILITIES } from "../../src/provider/capabilities.js"
+import { MODELS_CAPABILITIES } from "../../src/provider/capabilities.js"
 import type { ConnectionHost } from "../../src/accounts.js"
 import type { HandlerDeps } from "../../src/handlers/deps.js"
 import type { OperationRuntime } from "../../src/runtime/operation.js"
@@ -34,7 +34,7 @@ function deps(overrides: Partial<HandlerDeps> = {}): HandlerDeps {
     version: "0.0.10",
     hostVersion: "2.5.1",
     config: loadConfig({}),
-    fixture: OPENROUTER_CAPABILITIES,
+    fixture: MODELS_CAPABILITIES,
     profiles: [
       { alias: "work", profile: {} },
       { alias: "personal", profile: {} },

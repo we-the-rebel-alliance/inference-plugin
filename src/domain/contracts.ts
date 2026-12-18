@@ -17,7 +17,9 @@ const nonNegative = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
 /** An exact decimal amount as a string: money is never a binary float. */
 export const Decimal = z.string().regex(/^(?:0|[1-9]\d{0,11})(?:\.\d{1,12})?$/, "must be a non-negative decimal such as 0.05")
 /** A provider model id, such as cloudflare/clairic. */
-export const ModelId = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,63}\/[a-z0-9][a-z0-9._:-]{0,95}$/, "must be a provider/model id such as cloudflare/clairic")
+export const ModelId = z
+  .string()
+  .regex(/^[a-z0-9][a-z0-9._-]{0,127}(?:\/[A-Za-z0-9][A-Za-z0-9._:@+-]{0,127}){0,3}$/, "must be a model id such as deepseek-v4.1-flash or anthropic/claude-sonnet-5-5")
 /** A profile name, such as extract-typed. */
 export const ProfileName = z.string().regex(/^[a-z][a-z0-9-]{0,63}$/, "must be lowercase letters, digits and dashes, starting with a letter")
 /** A field or question key: a stable identifier the result keeps. */
@@ -135,7 +137,7 @@ export const Coverage = z.strictObject({
 // --- 5.3 Common result ----------------------------------------------------------------------------------------------
 
 export const Charge = z.strictObject({
-  party: z.enum(["platform", "upstream"]).describe("A separately billed amount. OpenRouter's ordinary cost is one platform charge; its upstream breakdown is not added to it."),
+  party: z.enum(["platform", "upstream"]).describe("A separately billed amount. Models' ordinary cost is one platform charge; its upstream breakdown is not added to it."),
   currency: z.string().regex(/^[A-Z]{3}$|^[a-z][a-z0-9_-]{0,31}$/, "an ISO currency such as USD, or a provider unit such as credits"),
   amount: Decimal,
   basis: z.enum(["estimate", "reported", "reserved"]),
@@ -281,10 +283,15 @@ export const ExtractInput = z
     ...routeFields,
     ...executionFields,
     source: SourceInput,
-    fields: keyed(ExtractField, MAX_KEYS, "field").describe("Named typed fields. Not arbitrary nested JSON Schema."),
+    fields: keyed(ExtractField, MAX_KEYS, "field").optional().describe("Named typed fields. Not arbitrary nested JSON Schema."),
+    fieldSet: VersionedName.optional().describe("A versioned field set from the trusted options, instead of fields."),
     referenceDate: z.iso.date().optional().describe("An explicit date for interpreting relative dates; never the wall clock."),
   })
-  .superRefine(oneRoute)
+  .superRefine((value, context) => {
+    oneRoute(value, context)
+    if ((value.fields === undefined) === (value.fieldSet === undefined))
+      context.addIssue({ code: "custom", message: "pass exactly one of fields and fieldSet", path: ["fields"] })
+  })
 
 export const DecideInput = z
   .strictObject({
@@ -359,7 +366,13 @@ export const ExtractedField = z
   })
   .describe("One extracted field: the nullable typed value with everything needed to judge it.")
 
-export const ExtractData = z.strictObject({ fields: z.record(Key, ExtractedField) }).describe("data of an extract result: one entry per requested field, by its key.")
+export const ExtractData = z
+  .strictObject({
+    fields: z.record(Key, ExtractedField),
+    fieldSet: z.strictObject({ name: VersionedName, digest: z.string().regex(/^sha256:[0-9a-f]{64}$/) }).optional().describe("The versioned field set used, with the canonical digest of its exact fields."),
+    fieldSetDigest: z.string().regex(/^sha256:[0-9a-f]{64}$/).optional().describe("The canonical SHA-256 digest of the field set's exact fields."),
+  })
+  .describe("data of an extract result: one entry per requested field, by its key.")
 
 /** The extract tool's output: the common envelope around ExtractData. */
 export const ExtractResult = InferenceResult(ExtractData)
@@ -424,6 +437,7 @@ export const DecideData = z
   .strictObject({
     answers: z.record(Key, DecidedAnswer),
     questionSet: z.strictObject({ name: VersionedName, digest: z.string().regex(/^sha256:[0-9a-f]{64}$/) }).optional().describe("The versioned question set used, with the digest of its exact questions."),
+    questionSetDigest: z.string().regex(/^sha256:[0-9a-f]{64}$/).optional().describe("The canonical SHA-256 digest of the exact questions sent, matching Models' question_set_digest."),
     acceptanceProfile: z.strictObject({ name: z.string().max(64), mode: z.enum(["review", "automatic"]) }),
   })
   .describe("data of a decide result: one answer per question, by its key.")
@@ -466,6 +480,7 @@ export const EXCLUSIONS = [
   "PROFILE_UNKNOWN",
   "MODEL_UNKNOWN",
   "QUESTION_SET_UNKNOWN",
+  "FIELD_SET_UNKNOWN",
 ] as const
 export const Exclusion = z.enum(EXCLUSIONS)
 export type Exclusion = z.infer<typeof Exclusion>
