@@ -122,9 +122,9 @@ const LEGACY: [RegExp, string][] = [
 ]
 
 describe("the package", () => {
-  test("carries a valid capabilities manifest, version 0.0.10, the standard name and exports, and no runtime dependency", () => {
+  test("carries a valid capabilities manifest, version 0.0.11, the standard name and exports, and no runtime dependency", () => {
     const { version, capabilities } = packageOf()
-    expect(version).toBe("0.0.10")
+    expect(version).toBe("0.0.11")
     expect(checkManifest(capabilities)).toEqual({ ok: true, value: capabilities })
     const pkg = JSON.parse(read("package.json")) as Record<string, unknown> & {
       exports: Record<string, string>
@@ -331,7 +331,7 @@ describe("the docs and the install path", () => {
     expect(docs).toMatch(/branches:\s*\n\s+- master/)
     const release = jobs(read(".github/workflows/release.yml")).get("release") ?? ""
     expect(release).toContain(
-      "uses: we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml@df619fa03ec7fcd69cf0c415170edc204c6418b9",
+      "uses: we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml@e24594b2ad39df429ae199c3b2afb4ba00d0c217",
     )
     expect(release).toMatch(/permissions:\s*\n\s*contents: write/)
     expect(release).toContain("runner: boxd-public")
@@ -429,11 +429,11 @@ describe("the docs and the install path", () => {
     expect(found).toEqual([])
   })
 
-  test("install from a release tag, and the latest release is v0.0.10", () => {
+  test("install from a release tag, and the latest release is v0.0.11", () => {
     const readme = read("README.md")
     const installation = read("docs/getting-started/installation.md")
-    for (const page of [readme, installation]) expect(page).toContain("opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.10")
-    expect(installation).toContain("`v0.0.10` is the latest release.")
+    for (const page of [readme, installation]) expect(page).toContain("opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.11")
+    expect(installation).toContain("`v0.0.11` is the latest release.")
     expect(`${readme}\n${installation}`).not.toMatch(/opencode plugin add github:we-the-rebel-alliance\/inference-plugin\s*$/m)
   })
 
@@ -450,7 +450,7 @@ describe("the docs and the install path", () => {
     const changelog = read("CHANGELOG.md")
     const { version } = packageOf()
     const headings = changelog.match(/^## .*$/gm) ?? []
-    expect(headings[0]).toBe(`## ${version} (2026-12-14)`)
+    expect(headings[0]).toBe(`## ${version} (2026-12-19)`)
     expect(headings.at(-1)).toBe("## 0.0.0 (2026-12-06)")
     expect(changelog).not.toMatch(/Removed since v0\.0\./i)
     expect(changelog).not.toMatch(/earlier release/i)

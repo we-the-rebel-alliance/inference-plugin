@@ -6,10 +6,10 @@ has no runtime dependency, and the built entry is committed, so the install need
 ## Add the plugin
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.10
+opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.11
 ```
 
-The tag is the release you install. `v0.0.10` is the latest release. `master` builds nothing and is not an install
+The tag is the release you install. `v0.0.11` is the latest release. `master` builds nothing and is not an install
 target.
 
 ## Sign in
@@ -31,7 +31,7 @@ One alias per Models account or person, each signed in on its own:
 {
   "plugins": [
     {
-      "package": "github:we-the-rebel-alliance/inference-plugin#v0.0.10",
+      "package": "github:we-the-rebel-alliance/inference-plugin#v0.0.11",
       "options": {
         "accounts": {
           "work": {},
