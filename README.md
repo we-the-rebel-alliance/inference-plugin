@@ -64,8 +64,8 @@ evidence and the price in front of them. Several Models accounts, or host resour
   `we-the-rebel-alliance-inference-plugin-X.Y.Z.tgz` for `@we-the-rebel-alliance/inference-plugin`, with capability
   manifest version 1 and result `schemaVersion` 1; `conformance.json`, the plugin-contract v0 conformance report; and
   `SHA256SUMS`, the checksums of both files.
-- **Consumes:** plugin-contract v0.8.0 at commit `97fdf34a7deb0aebacf364b94174312a9ed41eff`, pinned in
-  `package-lock.json`; the OpenCode 2.5.1 plugin API, tested at 2.5.1 within `>=2.4.5 <2.6.0`; and the Models gateway
+- **Consumes:** plugin-contract v0.9.0 at commit `d4a0d0db5b48e06d883555ab9fb39ba94e6c692a`, pinned in
+  `package-lock.json`; the OpenCode 2.6.4 plugin API, tested at 2.5.1 within `>=2.5.1 <2.7.0`; and the Models gateway
   at `POST /v1/chat/completions` and `POST /v1/systemone`, at wire revisions `models-chat-extraction-2026-12-18.1` and
   `models-systemone-2026-12-18.1`.
 - **Run by:** the OpenCode hosts that install it: the hosted OpenCode that `deploy` provisions, and a person's
@@ -91,7 +91,7 @@ evidence and the price in front of them. Several Models accounts, or host resour
 
 ```sh
 # install the plugin from its release tag
-opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.11
+opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.12
 
 # open OpenCode, run /connect, choose Inference, and sign in or paste a Models gateway
 # credential (or configure a host resource-token bridge); then ask for a field, for example:

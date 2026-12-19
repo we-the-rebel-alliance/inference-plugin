@@ -124,7 +124,7 @@ const LEGACY: [RegExp, string][] = [
 describe("the package", () => {
   test("carries a valid capabilities manifest, version 0.0.11, the standard name and exports, and no runtime dependency", () => {
     const { version, capabilities } = packageOf()
-    expect(version).toBe("0.0.11")
+    expect(version).toBe("0.0.12")
     expect(checkManifest(capabilities)).toEqual({ ok: true, value: capabilities })
     const pkg = JSON.parse(read("package.json")) as Record<string, unknown> & {
       exports: Record<string, string>
@@ -287,7 +287,7 @@ describe("the docs and the install path", () => {
     )
     expect(plugin).toContain("runner: boxd-public")
     expect(plugin).toContain("install: true")
-    expect(plugin).toContain('opencode-version: "2.5.1"')
+    expect(plugin).toContain('opencode-version: "2.6.4"')
     expect(ci.get("suite") ?? "").toContain("npm run test:unit")
     const docs = ci.get("docs") ?? ""
     expect(docs).toContain(".venv/bin/mkdocs build --strict")
@@ -432,8 +432,8 @@ describe("the docs and the install path", () => {
   test("install from a release tag, and the latest release is v0.0.11", () => {
     const readme = read("README.md")
     const installation = read("docs/getting-started/installation.md")
-    for (const page of [readme, installation]) expect(page).toContain("opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.11")
-    expect(installation).toContain("`v0.0.11` is the latest release.")
+    for (const page of [readme, installation]) expect(page).toContain("opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.12")
+    expect(installation).toContain("`v0.0.12` is the latest release.")
     expect(`${readme}\n${installation}`).not.toMatch(/opencode plugin add github:we-the-rebel-alliance\/inference-plugin\s*$/m)
   })
 
@@ -462,7 +462,7 @@ describe("the host range", () => {
     const { capabilities } = packageOf()
     const range = capabilities.plugin.host.opencode
     const tested = capabilities.plugin.host.tested
-    expect(tested).toEqual(["2.5.1"])
+    expect(tested).toEqual(["2.6.4", "2.5.1"])
     // The range appears in the prose a person reads, so it moves with the manifest and never drifts to another release.
     const pages = ["README.md", "docs/getting-started/installation.md", "docs/reference/contract.md", "docs/reference/errors.md", "docs/architecture.md"]
     const stale = pages.flatMap((page) => [...read(page).matchAll(/>=(2\.\d+\.\d+) <(2\.\d+\.\d+)/g)].map((match) => ({ page, range: `>=${match[1]} <${match[2]}` })))
