@@ -47,7 +47,7 @@ next step says what a person can do now. The full table, generated from the cont
 
 ## The host
 
-- **`HOST_UNTESTED`**: OpenCode is outside the plugin's supported range, `>=2.4.5 <2.6.0`; it is tested on 2.5.1. Use
+- **`HOST_UNTESTED`**: OpenCode is outside the plugin's supported range, `>=2.5.1 <2.7.0`; it is tested on 2.6.4. Use
   a supported release, or set `options.allowUntestedHost` where that is intended.
 
 ## Status names a problem

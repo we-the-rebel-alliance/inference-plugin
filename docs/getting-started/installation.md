@@ -1,15 +1,15 @@
 # Installation
 
-You need OpenCode `>=2.4.5 <2.6.0`, the plugin's supported range, and it is tested on 2.5.1. Nothing else: the plugin
+You need OpenCode `>=2.5.1 <2.7.0`, the plugin's supported range, and it is tested on 2.6.4. Nothing else: the plugin
 has no runtime dependency, and the built entry is committed, so the install needs no build step.
 
 ## Add the plugin
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.10
+opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.11
 ```
 
-The tag is the release you install. `v0.0.10` is the latest release. `master` builds nothing and is not an install
+The tag is the release you install. `v0.0.11` is the latest release. `master` builds nothing and is not an install
 target.
 
 ## Sign in
@@ -31,7 +31,7 @@ One alias per Models account or person, each signed in on its own:
 {
   "plugins": [
     {
-      "package": "github:we-the-rebel-alliance/inference-plugin#v0.0.10",
+      "package": "github:we-the-rebel-alliance/inference-plugin#v0.0.11",
       "options": {
         "accounts": {
           "work": {},

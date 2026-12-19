@@ -25,7 +25,7 @@ function deps(overrides: Partial<HandlerDeps> = {}): HandlerDeps {
   return {
     manifest,
     version,
-    hostVersion: "2.5.1",
+    hostVersion: "2.6.4",
     config: loadConfig({ accounts: { work: {}, personal: {} } }),
     fixture: MODELS_CAPABILITIES,
     profiles: [
@@ -74,12 +74,12 @@ describe("the recorded account nudge", () => {
 })
 
 describe("two accounts on the real host", () => {
-  // Starting the embedded OpenCode 2.5.1 host inside the test takes longer than bun's five-second default on a busy
+  // Starting the embedded OpenCode 2.6.4 host inside the test takes longer than bun's five-second default on a busy
   // runner, and this is the only test in the file that starts it.
   test(
     "a missing account is ACCOUNT_REQUIRED, an unknown one is ACCOUNT_UNKNOWN, and a known one needs its sign-in",
     async () => {
-      const run = await createHost({ directory: ROOT, version: "2.5.1", pluginId: "inference", options: { access: "all", accounts: { work: {}, personal: {} } } })
+      const run = await createHost({ directory: ROOT, version: "2.6.4", pluginId: "inference", options: { access: "all", accounts: { work: {}, personal: {} } } })
       try {
         expect(run.failure).toBeUndefined()
         expect(run.refusal).toBeUndefined()

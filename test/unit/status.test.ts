@@ -31,8 +31,8 @@ function deps(overrides: Partial<HandlerDeps> = {}): HandlerDeps {
   const manifest = manifestOf()
   return {
     manifest,
-    version: "0.0.10",
-    hostVersion: "2.5.1",
+    version: "0.0.11",
+    hostVersion: "2.6.4",
     config: loadConfig({}),
     fixture: MODELS_CAPABILITIES,
     profiles: [
@@ -70,8 +70,8 @@ describe("status", () => {
     expect(schema.safeParse(answer).success).toBe(true)
     expect(answer).toMatchObject({
       name: "inference",
-      version: "0.0.10",
-      host: { version: "2.5.1", range: ">=2.4.5 <2.6.0", tested: ["2.5.1"] },
+      version: "0.0.11",
+      host: { version: "2.6.4", range: ">=2.5.1 <2.7.0", tested: ["2.6.4", "2.5.1"] },
       state: "needs_sign_in",
       accounts: [
         { alias: "work", state: "needs_sign_in" },
@@ -145,7 +145,7 @@ describe("status", () => {
       const first = events()
       expect(first.map((event) => event.type)).toEqual(["account.needs_sign_in@1", "account.needs_sign_in@1"])
       expect(first.map((event) => event.data["account"])).toEqual(["work", "personal"])
-      expect(first[0]?.source).toBe("plugin://inference/0.0.10")
+      expect(first[0]?.source).toBe("plugin://inference/0.0.11")
       // The account event continues the call's trace rather than starting a root one.
       expect(first[0]?.traceparent).toBe("00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01")
       expect(first[0]?.tracestate).toBe("inference=test")

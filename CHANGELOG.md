@@ -2,6 +2,10 @@
 
 The release line starts at `v0.0.0`. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.0.11 (2026-12-19)
+
+- **OpenCode 2.6.4 and contract pin (`v0.9.0`):** upgrades `@opencode/plugin` and `@opencode/sdk` to `2.6.4`, sets `host.opencode` to `>=2.5.1 <2.7.0` (`tested: ["2.6.4", "2.5.1"]`), and pins `plugin-contract` v0.9.0, commit `d4a0d0db5b48e06d883555ab9fb39ba94e6c692a`, over `git+https://`.
+
 ## 0.0.10 (2026-12-14)
 
 The move to OpenCode 2.5.1 and `plugin-contract` v0.8.0, with Decision 0058's repository standard and multi-account

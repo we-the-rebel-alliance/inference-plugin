@@ -1,5 +1,5 @@
 // The built package as users get it: `npm pack`, then `npm install --ignore-scripts --offline` of the tarball into an
-// empty project. The installed package then loads in the real embedded OpenCode 2.5.1 host, and its two entries import
+// empty project. The installed package then loads in the real embedded OpenCode 2.6.4 host, and its two entries import
 // with the host modules supplied. Run after `npm run bundle` (the full check does).
 import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs"
@@ -57,7 +57,7 @@ describe("the tarball", () => {
     for (const field of ["dependencies", "optionalDependencies", "peerDependencies", "peerDependenciesMeta", "bundleDependencies", "bundledDependencies", "sources", "opencode"]) expect(pkg[field]).toBeUndefined()
     expect(Object.keys(pkg["scripts"] ?? {}).filter((script) => ["preinstall", "install", "postinstall", "prepare", "prepack"].includes(script))).toEqual([])
     expect(pkg["type"]).toBe("module")
-    expect(pkg["capabilities"]["plugin"]["host"]).toEqual({ opencode: ">=2.4.5 <2.6.0", tested: ["2.5.1"] })
+    expect(pkg["capabilities"]["plugin"]["host"]).toEqual({ opencode: ">=2.5.1 <2.7.0", tested: ["2.6.4", "2.5.1"] })
     expect(pkg["exports"]).toEqual({ "./server": "./dist/index.js", "./tui": "./dist/tui.js" })
     for (const target of Object.values(pkg["exports"] as Record<string, string>)) expect(existsSync(join(installed, target))).toBe(true)
   })
@@ -103,15 +103,15 @@ describe("the install", () => {
     expect(tui.default.id).toBe("inference.tui")
   })
 
-  test("the installed package starts in the real OpenCode 2.5.1 host with its seven methods", async () => {
-    const run = await createHost({ directory: installed, version: "2.5.1", pluginId: "inference", options: { access: "all", accounts: { work: {}, personal: {} } } })
+  test("the installed package starts in the real OpenCode 2.6.4 host with its seven methods", async () => {
+    const run = await createHost({ directory: installed, version: "2.6.4", pluginId: "inference", options: { access: "all", accounts: { work: {}, personal: {} } } })
     try {
       expect(run.failure).toBeUndefined()
       expect(run.refusal).toBeUndefined()
       expect(run.definition?.id).toBe("inference")
       expect(run.tools.map((tool) => tool.name).sort()).toEqual(["accounts_list", "capabilities", "decide", "extract", "plan", "probe", "status"])
       const status = await run.call("status", {})
-      expect(status.ok && (status.output as { version: string }).version).toBe("0.0.10")
+      expect(status.ok && (status.output as { version: string }).version).toBe("0.0.11")
     } finally {
       await run.close()
     }

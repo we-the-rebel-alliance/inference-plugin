@@ -1,4 +1,4 @@
-// The built plugin in the real embedded OpenCode 2.5.1 host: its id, namespace, tools, RPC, events, access rules, and
+// The built plugin in the real embedded OpenCode 2.6.4 host: its id, namespace, tools, RPC, events, access rules, and
 // the reads an app can call without a confirmation. The kit's T1 runs the same host and checks the doors, the access
 // matrix, the RPC confirmation and an unsupported host; this suite proves the product behaviour on top.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
@@ -13,11 +13,11 @@ const OPTIONS = { access: "all", accounts: { work: {}, personal: {} } }
 
 let run: HostRun
 beforeAll(async () => {
-  run = await createHost({ directory: ROOT, version: "2.5.1", pluginId: manifest.plugin.name, options: OPTIONS })
+  run = await createHost({ directory: ROOT, version: "2.6.4", pluginId: manifest.plugin.name, options: OPTIONS })
 })
 afterAll(() => run?.close())
 
-describe("the plugin on OpenCode 2.5.1", () => {
+describe("the plugin on OpenCode 2.6.4", () => {
   test("loads with its one name and the manifest's namespace line", () => {
     expect(run.failure).toBeUndefined()
     expect(run.refusal).toBeUndefined()
@@ -62,8 +62,8 @@ describe("the plugin on OpenCode 2.5.1", () => {
     expect(answer.ok).toBe(true)
     expect(answer.ok && answer.output).toMatchObject({
       name: "inference",
-      version: "0.0.10",
-      host: { version: "2.5.1", range: ">=2.4.5 <2.6.0", tested: ["2.5.1"] },
+      version: "0.0.11",
+      host: { version: "2.6.4", range: ">=2.5.1 <2.7.0", tested: ["2.6.4", "2.5.1"] },
       state: "needs_sign_in",
       accounts: [
         { alias: "work", state: "needs_sign_in" },
@@ -113,7 +113,7 @@ describe("the plugin on OpenCode 2.5.1", () => {
 describe("the access levels on the real host", () => {
   for (const level of ["ask-changes", "read-only"] as const) {
     test(`${level} gives every send the contract's effect and keeps the reads on`, async () => {
-      const other = await createHost({ directory: ROOT, version: "2.5.1", pluginId: manifest.plugin.name, options: { ...OPTIONS, access: level } })
+      const other = await createHost({ directory: ROOT, version: "2.6.4", pluginId: manifest.plugin.name, options: { ...OPTIONS, access: level } })
       try {
         expect(other.failure).toBeUndefined()
         for (const agent of other.agents.filter((item) => evaluate(item.permissions, "*", "*") !== "deny")) {
