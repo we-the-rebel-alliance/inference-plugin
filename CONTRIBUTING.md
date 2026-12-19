@@ -30,7 +30,7 @@ the reusable plugin CI sets up no Bun; the unit suite is `npm run test:unit`.
    (`node --test "test/node/**/*.test.mjs"`).
 5. `test:conformance`: the recorded two-account behaviour and the recorded status and bus nudge
    (`bun test test/conformance`).
-6. `test:host`: the built plugin in the real embedded OpenCode 2.5.1 host (`bun test test/host`).
+6. `test:host`: the built plugin in the real embedded OpenCode 2.6.4 host (`bun test test/host`).
 7. `test:pack`: `npm pack`, an offline install, and the installed package in the real host (`bun test test/pack`).
 8. `check:brand`: `bash ./scripts/check-brand.sh`, which proves no file names another product and that the guard fails
    on a planted name.

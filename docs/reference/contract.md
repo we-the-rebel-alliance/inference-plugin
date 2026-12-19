@@ -23,16 +23,16 @@ asks every repository to state the same five lines; this page is the full versio
   - `conformance.json`, the plugin-contract v0 conformance report;
   - `SHA256SUMS`, the SHA-256 digest of both files.
 
-  A consumer pins the tag, as `github:we-the-rebel-alliance/inference-plugin#v0.0.11` does. The docs site is
+  A consumer pins the tag, as `github:we-the-rebel-alliance/inference-plugin#v0.0.12` does. The docs site is
   published separately to GitHub Pages from `master`, not as a release artefact.
 
 - **Consumes:** from other repositories and the vendor, each pinned as follows:
 
-  - [`@we-the-rebel-alliance/plugin-contract`](https://github.com/we-the-rebel-alliance/plugin-contract) v0.8.0,
-    pinned in `package-lock.json` to commit `97fdf34a7deb0aebacf364b94174312a9ed41eff`. It is a development
+  - [`@we-the-rebel-alliance/plugin-contract`](https://github.com/we-the-rebel-alliance/plugin-contract) v0.9.0,
+    pinned in `package-lock.json` to commit `d4a0d0db5b48e06d883555ab9fb39ba94e6c692a`. It is a development
     dependency; the modules the plugin uses are bundled into `dist/index.js`.
-  - OpenCode's `@opencode/plugin` 2.5.1 host API, pinned exactly in `devDependencies`; the plugin accepts hosts
-    `>=2.4.5 <2.6.0` and is tested on 2.5.1.
+  - OpenCode's `@opencode/plugin` 2.6.4 host API, pinned exactly in `devDependencies`; the plugin accepts hosts
+    `>=2.5.1 <2.7.0` and is tested on 2.6.4.
   - the Models gateway at `POST /v1/chat/completions` (schema-constrained extraction) and `POST /v1/systemone`
     (bounded decisions), at wire revisions `models-chat-extraction-2026-12-18.1` and
     `models-systemone-2026-12-18.1`. The wire revision is recorded in every evaluation report, and a route runs only
@@ -40,10 +40,10 @@ asks every repository to state the same five lines; this page is the full versio
 
 - **Run by:** the OpenCode hosts that install it. For the hosted product, `deploy` pins a release in its environment
   and the OpenCode host installs it; `deploy` does not run the plugin itself. A person installs a release tag in
-  their own OpenCode with `opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.11`.
+  their own OpenCode with `opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.12`.
 
 ## The line in code
 
 From `plugin-contract` it takes the manifest shape, the accounts module, the access rules, the error table and the
-one `register` call, all bundled at build time. From OpenCode it takes only the public `@opencode/plugin` 2.5.1 API.
+one `register` call, all bundled at build time. From OpenCode it takes only the public `@opencode/plugin` 2.6.4 API.
 It imports no host or app internals and has no runtime dependency.

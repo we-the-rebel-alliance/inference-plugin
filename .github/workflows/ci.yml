@@ -2,7 +2,7 @@ name: CI
 
 # Five jobs above the required check. `plugin` calls the organisation's reusable plugin CI: lint, typecheck, the
 # committed bundle, `npm test` on Node, plugin-kit's contract and generated-docs checks, the docs site, actionlint and
-# an OpenCode 2.5.1 install smoke test. `suite` runs the suites that need Bun: the unit suite, the recorded conformance,
+# an OpenCode 2.6.4 install smoke test. `suite` runs the suites that need Bun: the unit suite, the recorded conformance,
 # the real host and the packed package. `docs` builds the site and proves it carries its own faces. `brand` proves no
 # file names another product, and that the guard fails on a planted name. `repo-check` runs the organisation's
 # repository standards check (decision 0058). `ci` is the one required check: it passes only when every job passed.
@@ -43,7 +43,7 @@ jobs:
     with:
       runner: boxd-public
       install: true
-      opencode-version: "2.5.1"
+      opencode-version: "2.6.4"
 
   # Bun runs the suites. The reusable plugin CI sets up no Bun, so the unit, conformance, host and pack suites stay
   # here, and the required `ci` job needs this one.
