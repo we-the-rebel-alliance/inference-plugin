@@ -117,7 +117,7 @@ describe("multi-account registration, listing, resolution and revocation", () =>
 
       const handlers = createHandlers({
         manifest,
-        version: "0.0.10",
+        version: "0.0.11",
         hostVersion: "2.5.1",
         config: loadConfig(options),
         fixture: MODELS_CAPABILITIES,

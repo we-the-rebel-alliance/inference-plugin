@@ -2,6 +2,25 @@
 
 The release line starts at `v0.0.0`. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.0.11 (2026-12-19)
+
+Routes extraction and decisions through a self-hosted Models gateway, adds `fieldSets`, verifies evidence spans exactly
+and applies the exact 95% Clopper-Pearson gate.
+
+- **Models routing.** `extract` and `decide` call the Models gateway at `POST /v1/chat/completions` and
+  `POST /v1/systemone`, and resolve one Models credential per account through `resourceToken("models")`. The gateway
+  origin comes from `gatewayUrl` (or its `modelsUrl` alias) or a per-alias profile override.
+- **`fieldSets`.** Versioned field sets, from inline fields or a JSON data file path, may be named by `extract` in place
+  of inline fields.
+- **Exact evidence spans.** Every extraction evidence span is verified locally as an exact Unicode code-point
+  substring of the source text, and a span that does not match is rejected.
+- **Acceptance gate.** An evaluated profile must pass the exact one-sided 95% Clopper-Pearson upper confidence bound,
+  and the promoted profile files carry their reviewed thresholds.
+- **Release workflow.** `release.yml` pins the organisation's reusable plugin release at the reviewed commit
+  `e24594b2ad39df429ae199c3b2afb4ba00d0c217`.
+- **Version.** `package.json`, `package-lock.json`, both bundles, the conformance fixture and the install pins in the
+  README and the docs move to `0.0.11`.
+
 ## 0.0.10 (2026-12-14)
 
 The move to OpenCode 2.5.1 and `plugin-contract` v0.8.0, with Decision 0058's repository standard and multi-account
