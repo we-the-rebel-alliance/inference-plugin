@@ -458,7 +458,7 @@ describe("the docs and the install path", () => {
     const changelog = read("CHANGELOG.md")
     const { version } = packageOf()
     const headings = changelog.match(/^## .*$/gm) ?? []
-    expect(headings[0]).toBe(`## ${version} (2026-12-19)`)
+    expect(headings[0]).toBe(`## ${version} (2026-12-20)`)
     expect(headings.at(-1)).toBe("## 0.0.0 (2026-12-06)")
     expect(changelog).not.toMatch(/Removed since v0\.0\./i)
     expect(changelog).not.toMatch(/earlier release/i)
