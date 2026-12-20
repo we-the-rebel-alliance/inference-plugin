@@ -11,8 +11,8 @@ import { tempRoot } from "../support/temp.js"
 setDefaultTimeout(300_000)
 const REPO = fileURLToPath(new URL("../../", import.meta.url))
 const NAME = "@we-the-rebel-alliance/inference-plugin"
-const ALLOWED = /^(package\.json|README\.md|LICENSE|NOTICE|assets\/icon(-128|-256)?\.(svg|png)|dist\/(index|tui)\.js|skills\/inference(?:-(extract|decide))?\/SKILL\.md)$/
-const REQUIRED = ["package.json", "README.md", "LICENSE", "NOTICE", "assets/icon.svg", "assets/icon-128.png", "assets/icon-256.png", "dist/index.js", "dist/tui.js", "skills/inference/SKILL.md", "skills/inference-extract/SKILL.md", "skills/inference-decide/SKILL.md"]
+const ALLOWED = /^(package\.json|presentation\.v1\.json|README\.md|LICENSE|NOTICE|assets\/icon(-128|-256)?\.(svg|png)|dist\/(index|tui)\.js|skills\/inference(?:-(extract|decide))?\/SKILL\.md)$/
+const REQUIRED = ["package.json", "presentation.v1.json", "README.md", "LICENSE", "NOTICE", "assets/icon.svg", "assets/icon-128.png", "assets/icon-256.png", "dist/index.js", "dist/tui.js", "skills/inference/SKILL.md", "skills/inference-extract/SKILL.md", "skills/inference-decide/SKILL.md"]
 const HOST_MODULES = /^(@opencode\/plugin(\/.+)?|@opentui\/(core|solid)(\/.+)?|solid-js(\/.+)?)$/
 const UI_MODULES = /^(@opentui\/|solid-js)/
 
@@ -42,7 +42,7 @@ const files = (directory: string): string[] => readdirSync(directory, { withFile
 const manifest = () => JSON.parse(readFileSync(join(installed, "package.json"), "utf8")) as Record<string, any>
 
 describe("the tarball", () => {
-  test("holds only dist, the three icons, the three skills, README, LICENSE, NOTICE and package.json", () => {
+  test("holds only dist, the presentation, three icons, three skills, README, LICENSE, NOTICE and package.json", () => {
     const paths = packed.files.map((file) => file.path)
     expect(paths.filter((path) => !ALLOWED.test(path))).toEqual([])
     expect(REQUIRED.filter((path) => !paths.includes(path))).toEqual([])
@@ -50,7 +50,7 @@ describe("the tarball", () => {
     expect(packed.unpackedSize).toBeLessThan(2 * 1024 * 1024)
   })
 
-  test("declares no dependencies or lifecycle scripts, the exact host range, and the two standard exports", () => {
+  test("declares no dependencies or lifecycle scripts, the exact host range, and executable and static exports", () => {
     const pkg = manifest()
     // `overrides` is not a dependency: the one entry is the dev-only cross-spawn pin that keeps the lockfile past
     // GHSA-ghv9-86vm-4v8m (checked in dependencies.test.ts), and npm ignores it in an installed package.
@@ -58,7 +58,15 @@ describe("the tarball", () => {
     expect(Object.keys(pkg["scripts"] ?? {}).filter((script) => ["preinstall", "install", "postinstall", "prepare", "prepack"].includes(script))).toEqual([])
     expect(pkg["type"]).toBe("module")
     expect(pkg["capabilities"]["plugin"]["host"]).toEqual({ opencode: ">=2.5.1 <2.7.0", tested: ["2.6.4", "2.5.1"] })
-    expect(pkg["exports"]).toEqual({ "./server": "./dist/index.js", "./tui": "./dist/tui.js" })
+    expect(pkg["exports"]).toEqual({
+      "./server": "./dist/index.js",
+      "./tui": "./dist/tui.js",
+      "./package.json": "./package.json",
+      "./presentation.v1.json": "./presentation.v1.json",
+      "./icon.svg": "./assets/icon.svg",
+      "./icon-128.png": "./assets/icon-128.png",
+      "./icon-256.png": "./assets/icon-256.png",
+    })
     for (const target of Object.values(pkg["exports"] as Record<string, string>)) expect(existsSync(join(installed, target))).toBe(true)
   })
 })

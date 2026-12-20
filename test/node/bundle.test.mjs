@@ -1,5 +1,5 @@
 // The committed bundle, on Node alone. The organisation's reusable plugin CI runs `npm test` before it installs
-// OpenCode, and it sets up no Bun: this checks that both entries the package exports are the version's committed build
+// OpenCode, and it sets up no Bun: this checks that both executable entries are the version's committed build
 // and import without the host. The Bun suites run in the `suite` job, which the required `ci` job needs.
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
@@ -15,7 +15,10 @@ test("package.json and package-lock.json name the same version", () => {
   assert.match(pkg.version, /^\d+\.\d+\.\d+$/)
 })
 
-for (const [name, target] of Object.entries(pkg.exports)) {
+// Only executable exports should be imported. The manifest, presentation and icons are static data.
+const entries = ["./server", "./tui"]
+for (const name of entries) {
+  const target = pkg.exports[name]
   test(`the ${name} export is the committed build of ${pkg.version}`, () => {
     const source = read(target.replace(/^\.\//, ""))
     assert.ok(
@@ -26,7 +29,8 @@ for (const [name, target] of Object.entries(pkg.exports)) {
 }
 
 test("both entries import in Node without the host", async () => {
-  for (const target of Object.values(pkg.exports)) {
+  for (const name of entries) {
+    const target = pkg.exports[name]
     const entry = await import(new URL(`../../${target.replace(/^\.\//, "")}`, import.meta.url))
     assert.ok(entry.default, `${target} exports a default`)
   }

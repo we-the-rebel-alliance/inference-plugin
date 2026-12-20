@@ -22,12 +22,18 @@
   "type": "module",
   "exports": {
     "./server": "./dist/index.js",
-    "./tui": "./dist/tui.js"
+    "./tui": "./dist/tui.js",
+    "./package.json": "./package.json",
+    "./presentation.v1.json": "./presentation.v1.json",
+    "./icon.svg": "./assets/icon.svg",
+    "./icon-128.png": "./assets/icon-128.png",
+    "./icon-256.png": "./assets/icon-256.png"
   },
   "files": [
     "dist",
     "skills",
     "assets",
+    "presentation.v1.json",
     "README.md",
     "LICENSE",
     "NOTICE"
@@ -1041,7 +1047,7 @@
     "lint": "biome check .",
     "typecheck": "tsc --noEmit",
     "bundle": "node scripts/build.mjs",
-    "test": "node --test \"test/node/**/*.test.mjs\"",
+    "test": "node scripts/check-presentation.mjs && node --test \"test/node/**/*.test.mjs\"",
     "test:unit": "bun test test/unit",
     "test:conformance": "bun test test/conformance",
     "test:host": "bun test test/host",
@@ -1049,7 +1055,7 @@
     "check:kit": "npx plugin-kit check",
     "check:brand": "bash ./scripts/check-brand.sh",
     "docs": "npx plugin-kit docs",
-    "check": "npm run lint && npm run typecheck && npm run bundle && npm run test:unit && npm run test:conformance && npm run test:host && npm run test:pack && npm run check:brand && npx plugin-kit check && npx plugin-kit docs --check",
+    "check": "npm run lint && npm run typecheck && npm run bundle && node scripts/check-presentation.mjs && npm run test:unit && npm run test:conformance && npm run test:host && npm run test:pack && npm run check:brand && npx plugin-kit check && npx plugin-kit docs --check",
     "canary:extractions": "bun scripts/canary-extractions.ts",
     "canary:decisions": "bun scripts/canary-decisions.ts",
     "evaluate": "bun scripts/evaluate-decisions.ts"
@@ -1066,7 +1072,7 @@
     "@opentui/core": "0.8.0",
     "@opentui/solid": "0.8.0",
     "@types/bun": "1.4.4",
-    "@we-the-rebel-alliance/plugin-contract": "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.9.0",
+    "@we-the-rebel-alliance/plugin-contract": "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.10.0",
     "babel-preset-solid": "1.9.16",
     "esbuild": "0.28.2",
     "solid-js": "1.9.16",

@@ -64,12 +64,20 @@ evidence and the price in front of them. Several Models accounts, or host resour
   `we-the-rebel-alliance-inference-plugin-X.Y.Z.tgz` for `@we-the-rebel-alliance/inference-plugin`, with capability
   manifest version 1 and result `schemaVersion` 1; `conformance.json`, the plugin-contract v0 conformance report; and
   `SHA256SUMS`, the checksums of both files.
-- **Consumes:** plugin-contract v0.9.0 at commit `d4a0d0db5b48e06d883555ab9fb39ba94e6c692a`, pinned in
+- **Consumes:** plugin-contract v0.10.0 at commit `2b82d278d07186852382fba26b51f974f3529466`, pinned in
   `package-lock.json`; the OpenCode 2.6.4 plugin API, tested at 2.5.1 within `>=2.5.1 <2.7.0`; and the Models gateway
   at `POST /v1/chat/completions` and `POST /v1/systemone`, at wire revisions `models-chat-extraction-2026-12-18.1` and
   `models-systemone-2026-12-18.1`.
 - **Run by:** the OpenCode hosts that install it: the hosted OpenCode that `deploy` provisions, and a person's
   OpenCode.
+
+### Connection display
+
+Hosts can load `./package.json` and `./presentation.v1.json` from the installed package without starting the plugin.
+Use `./icon.svg`, `./icon-128.png` or `./icon-256.png` for the plugin. Supply your own product name, logo and theme through
+[the presentation API](https://github.com/we-the-rebel-alliance/plugin-contract/blob/v0.10.0/docs/reference/presentation.md).
+The host chooses an available account method and verifies the selected account after approval.
+The package includes an original plugin mark and two PNG sizes rendered from that SVG.
 
 ## Highlights
 

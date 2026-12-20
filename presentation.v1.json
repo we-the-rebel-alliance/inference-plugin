@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "provider": {
+    "id": "inference",
+    "label": "Inference"
+  },
+  "artwork": [
+    {
+      "iconIndex": 0,
+      "purpose": "plugin",
+      "background": "either"
+    },
+    {
+      "iconIndex": 1,
+      "purpose": "plugin",
+      "background": "either",
+      "size": 128
+    },
+    {
+      "iconIndex": 2,
+      "purpose": "plugin",
+      "background": "either",
+      "size": 256
+    }
+  ],
+  "connection": {
+    "accountLabel": "Inference account",
+    "instructions": "Choose the account to use for Models. If prompted, use its Models gateway key. Extraction and decision requests send the content you select to the gateway and can incur charges."
+  }
+}
