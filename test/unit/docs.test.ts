@@ -134,8 +134,16 @@ describe("the package", () => {
     }
     expect(pkg["name"]).toBe("@we-the-rebel-alliance/inference-plugin")
     expect(pkg["repository"]).toBe("github:we-the-rebel-alliance/inference-plugin")
-    expect(pkg["exports"]).toEqual({ "./server": "./dist/index.js", "./tui": "./dist/tui.js" })
-    expect(pkg["files"]).toEqual(["dist", "skills", "assets", "README.md", "LICENSE", "NOTICE"])
+    expect(pkg["exports"]).toEqual({
+      "./server": "./dist/index.js",
+      "./tui": "./dist/tui.js",
+      "./package.json": "./package.json",
+      "./presentation.v1.json": "./presentation.v1.json",
+      "./icon.svg": "./assets/icon.svg",
+      "./icon-128.png": "./assets/icon-128.png",
+      "./icon-256.png": "./assets/icon-256.png",
+    })
+    expect(pkg["files"]).toEqual(["dist", "skills", "assets", "presentation.v1.json", "README.md", "LICENSE", "NOTICE"])
     // Nothing is published to npm: the package is private, carries no publish config, and no workflow publishes it.
     expect(pkg["private"]).toBe(true)
     expect(pkg["publishConfig"]).toBeUndefined()

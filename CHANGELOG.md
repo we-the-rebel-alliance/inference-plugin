@@ -2,6 +2,11 @@
 
 The release line starts at `v0.0.0`. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+**Pending changes**
+
+- Pin `plugin-contract` v0.10.0, commit `2b82d278d07186852382fba26b51f974f3529466`.
+- Check the connection metadata and exported artwork in the packed plugin.
+
 ## 0.0.12 (2026-12-19)
 
 - **OpenCode 2.6.4 and contract pin (`v0.9.0`):** upgrades `@opencode/plugin` and `@opencode/sdk` to `2.6.4`, sets `host.opencode` to `>=2.5.1 <2.7.0` (`tested: ["2.6.4", "2.5.1"]`), and pins `plugin-contract` v0.9.0, commit `d4a0d0db5b48e06d883555ab9fb39ba94e6c692a` over `git+https://`.
