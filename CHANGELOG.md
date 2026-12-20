@@ -2,8 +2,9 @@
 
 The release line starts at `v0.0.0`. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-**Pending changes**
+## 0.0.13 (2026-12-20)
 
+- Export `presentation.v1.json` and the SVG and PNG icons for neutral and branded hosts.
 - Pin `plugin-contract` v0.10.0, commit `2b82d278d07186852382fba26b51f974f3529466`.
 - Check the connection metadata and exported artwork in the packed plugin.
 

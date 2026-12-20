@@ -124,7 +124,7 @@ const LEGACY: [RegExp, string][] = [
 describe("the package", () => {
   test("carries a valid capabilities manifest, version 0.0.11, the standard name and exports, and no runtime dependency", () => {
     const { version, capabilities } = packageOf()
-    expect(version).toBe("0.0.12")
+    expect(version).toBe("0.0.13")
     expect(checkManifest(capabilities)).toEqual({ ok: true, value: capabilities })
     const pkg = JSON.parse(read("package.json")) as Record<string, unknown> & {
       exports: Record<string, string>
@@ -440,8 +440,8 @@ describe("the docs and the install path", () => {
   test("install from a release tag, and the latest release is v0.0.11", () => {
     const readme = read("README.md")
     const installation = read("docs/getting-started/installation.md")
-    for (const page of [readme, installation]) expect(page).toContain("opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.12")
-    expect(installation).toContain("`v0.0.12` is the latest release.")
+    for (const page of [readme, installation]) expect(page).toContain("opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.13")
+    expect(installation).toContain("`v0.0.13` is the latest release.")
     expect(`${readme}\n${installation}`).not.toMatch(/opencode plugin add github:we-the-rebel-alliance\/inference-plugin\s*$/m)
   })
 
