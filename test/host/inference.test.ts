@@ -64,7 +64,7 @@ describe("the plugin on OpenCode 2.6.4", () => {
     expect(answer.ok).toBe(true)
     expect(answer.ok && answer.output).toMatchObject({
       name: "inference",
-      version: "0.0.13",
+      version: "0.0.14",
       host: { version: "2.6.4", range: ">=2.5.1 <2.7.0", tested: ["2.6.4", "2.5.1"] },
       state: "needs_sign_in",
       accounts: [

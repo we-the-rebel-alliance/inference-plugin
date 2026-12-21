@@ -176,7 +176,7 @@ describe("a commit", () => {
     expect(await refusal(handlers.commit_extract!.run({ planId: "plan_test" }, call("work", kept(stale))))).toMatch(/^PLAN_INVALID: /)
     // A tampered schema-valid request whose task digest no longer matches the previewed plan is also PLAN_INVALID.
     const preview = (await handlers.plan_extract!.run(EXTRACT, call("work"))) as Record<string, unknown>
-    const tampered = { ...preview, request: { ...EXTRACT, fields: { hacked: { type: "string" } } } }
+    const tampered = { ...preview, request: { ...EXTRACT, fields: { hacked: { type: "text" } } } }
     expect(await refusal(handlers.commit_extract!.run({ planId: "plan_test" }, call("work", kept(tampered))))).toMatch(/^PLAN_INVALID: /)
   })
 

@@ -129,7 +129,7 @@ describe("the install", () => {
         "status",
       ])
       const status = await run.call("status", {})
-      expect(status.ok && (status.output as { version: string }).version).toBe("0.0.13")
+      expect(status.ok && (status.output as { version: string }).version).toBe("0.0.14")
     } finally {
       await run.close()
     }
