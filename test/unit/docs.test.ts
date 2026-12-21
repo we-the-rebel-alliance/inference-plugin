@@ -171,28 +171,49 @@ describe("the package", () => {
 
   test("every declared method is a contract method and status is present; no pass-through MCP server exists", () => {
     const { capabilities } = packageOf()
-    expect(Object.keys(capabilities.methods).sort()).toEqual(["accounts_list", "capabilities", "decide", "extract", "plan", "probe", "status"])
+    expect(Object.keys(capabilities.methods).sort()).toEqual([
+      "accounts_list",
+      "capabilities",
+      "commit_decide",
+      "commit_extract",
+      "plan",
+      "plan_decide",
+      "plan_extract",
+      "probe",
+      "status",
+    ])
     expect(capabilities.methods["status"]).toEqual({ class: "read", accounts: "none" })
     expect(capabilities.methods["accounts_list"]).toEqual({ class: "read", accounts: "none" })
     expect(capabilities.methods["probe"]).toEqual({ class: "read", accounts: "optional" })
-    expect(capabilities.methods["extract"]?.class).toBe("send")
-    expect(capabilities.methods["decide"]?.class).toBe("send")
-    expect(capabilities.methods["extract"]?.plans).toBeUndefined()
-    expect(capabilities.methods["decide"]?.commits).toBeUndefined()
+    // Each send is owned by an action: a preview that writes nothing, and a commit that takes only the planId.
+    expect(capabilities.methods["plan_extract"]).toEqual({ class: "read", accounts: "optional", plans: true })
+    expect(capabilities.methods["commit_extract"]).toEqual({ class: "send", accounts: "none", commits: "plan_extract", operations: ["models.chat"] })
+    expect(capabilities.methods["plan_decide"]).toEqual({ class: "read", accounts: "optional", plans: true })
+    expect(capabilities.methods["commit_decide"]).toEqual({ class: "send", accounts: "none", commits: "plan_decide", operations: ["models.systemone"] })
     expect(capabilities.sources).toEqual([])
-    expect(capabilities.actions).toEqual([])
     expect(capabilities.events).toEqual({ account: {} })
     expect(Object.keys(capabilities.methods).filter((method) => method.startsWith("mcp:"))).toEqual([])
   })
 
-  test("every write-capable method is covered by a declared action, and every action input property is titled", () => {
+  test("every method that writes or spends is owned by an action, and every action input and output property is titled", () => {
     const { capabilities } = packageOf()
-    const writes = Object.entries(capabilities.methods).filter(([, method]) => method.class !== "read" && method.class !== "send")
+    // Nothing outside `read` is left without an action: a send that spends is previewed and committed like any write.
+    const owned = Object.entries(capabilities.methods).filter(([, method]) => method.class !== "read")
     const commits = new Set(capabilities.actions.map((action) => action.commit))
-    expect(writes.filter(([name]) => !commits.has(name)).map(([name]) => name)).toEqual([])
+    expect(owned.filter(([name]) => !commits.has(name)).map(([name]) => name)).toEqual([])
+    // Each action's own two methods: a preview is a read that plans, a commit names that plan.
     for (const action of capabilities.actions) {
-      const input = action.input as { properties?: Record<string, { title?: unknown }> }
-      for (const [name, property] of Object.entries(input.properties ?? {})) expect({ action: action.id, name, title: typeof property.title }).toEqual({ action: action.id, name, title: "string" })
+      expect({ action: action.id, preview: capabilities.methods[action.preview]?.class, plans: capabilities.methods[action.preview]?.plans }).toEqual({ action: action.id, preview: "read", plans: true })
+      expect({ action: action.id, commit: capabilities.methods[action.commit]?.class, commits: capabilities.methods[action.commit]?.commits }).toEqual({ action: action.id, commit: "send", commits: action.preview })
+      expect(action.effect).toBe("spend")
+    }
+    const untitled = (schema: { properties?: Record<string, { title?: unknown }> }) =>
+      Object.entries(schema.properties ?? {}).flatMap(([name, property]) => (typeof property.title === "string" ? [] : [name]))
+    for (const action of capabilities.actions) {
+      expect({ action: action.id, untitled: untitled(action.input) }).toEqual({ action: action.id, untitled: [] })
+      for (const branch of (action.output as { anyOf?: { properties?: Record<string, { title?: unknown }> }[] }).anyOf ?? []) {
+        expect({ action: action.id, untitled: untitled(branch) }).toEqual({ action: action.id, untitled: [] })
+      }
     }
   })
 })

@@ -35,10 +35,12 @@ the reusable plugin CI sets up no Bun; the unit suite is `npm run test:unit`.
 8. `check:brand`: `bash ./scripts/check-brand.sh`, which proves no file names another product and that the guard fails
    on a planted name.
 9. `npx plugin-kit check`: T0 and T1 on the real 2.5.1 host, an unsupported host's refusal, the accounts, bus, status,
-   the required doc files, the generated sections, the forbidden scan and the bundled-kit check.
+   the actions, the grants, the required doc files, the generated sections, the forbidden scan and the bundled-kit check.
 
 `npx plugin-kit docs` regenerates the sections between `<!-- generated:… -->` markers from `package.json`; never edit a
-generated section by hand. `npx plugin-kit record --account <alias>` records and redacts a conformance fixture from a
+generated section by hand. `npm run manifest:actions` writes `capabilities.actions` from the handler schemas, and
+`npm run fixtures` records `fixtures/conformance.json` from the handlers; the conformance suite fails when the committed
+fixture has drifted. `npx plugin-kit record --account <alias>` records and redacts a conformance fixture from a
 real account; the committed fixture is synthetic and both aliases are invented.
 
 ## The docs site
@@ -77,6 +79,8 @@ that the built site carries the faces and names no font host.
 3. Add unit tests, then record the two-account behaviour with `npx plugin-kit record`.
 4. Run `npx plugin-kit docs`, then `npx plugin-kit check` and `npm run check`.
 5. Describe it in `docs/capabilities.md` and, if agents should use it, in the skill.
+6. A method that writes or spends is not finished without its action: a preview method with `plans: true`, a commit that
+   names it, and both generated into `capabilities.actions` by `npm run manifest:actions`.
 
 No method is pinned by default, no per-request hook is allowed, and no runtime dependency may be added. Do not edit
 `dist/` by hand.

@@ -88,7 +88,7 @@ export const BundleSource = z
   })
   .describe("Prepared multimodal evidence. Not recursive. No route in this version accepts a bundle; plan reports the preparation it would need.")
 
-export const SourceInput = z.union([SourceLeaf, BundleSource]).describe("What to read: supplied text, a local path, an artifact, or a bounded bundle of those.")
+export const SourceInput = z.union([SourceLeaf, BundleSource]).describe("What to read: supplied text, a local path, an artifact, or a bounded bundle of those.").meta({ title: "Source" })
 
 // --- 5.2 Evidence and coverage ------------------------------------------------------------------------------------
 
@@ -121,70 +121,82 @@ export const EvidenceRef = z.strictObject({
   transformId: bounded(128).optional(),
 })
 
-export const Coverage = z.strictObject({
-  status: z.enum(["complete", "partial", "unknown"]).describe("complete means the declared source representation was covered, not that every fact was understood."),
-  basis: z.enum(["provided-text", "native-file", "page-text", "page-images", "sampled-video", "native-video", "audio"]),
-  sourceTruncated: z.boolean(),
-  providerTruncated: z.boolean().optional(),
-  pagesRead: z.array(z.number().int().min(1)).max(10_000).optional(),
-  pagesTotal: nonNegative.optional(),
-  frameTimesMs: z.array(nonNegative).max(10_000).optional(),
-  timeRangesMs: z.array(z.tuple([nonNegative, nonNegative])).max(1_000).optional(),
-  audioIncluded: z.boolean().optional(),
-  warnings: z.array(bounded(512)).max(32),
-})
+export const Coverage = z
+  .strictObject({
+    status: z.enum(["complete", "partial", "unknown"]).meta({ title: "Status" }).describe("complete means the declared source representation was covered, not that every fact was understood."),
+    basis: z.enum(["provided-text", "native-file", "page-text", "page-images", "sampled-video", "native-video", "audio"]).meta({ title: "Basis" }),
+    sourceTruncated: z.boolean().meta({ title: "Source truncated" }),
+    providerTruncated: z.boolean().optional().meta({ title: "Provider truncated" }),
+    pagesRead: z.array(z.number().int().min(1)).max(10_000).optional().meta({ title: "Pages read" }),
+    pagesTotal: nonNegative.optional().meta({ title: "Pages total" }),
+    frameTimesMs: z.array(nonNegative).max(10_000).optional().meta({ title: "Frame times" }),
+    timeRangesMs: z.array(z.tuple([nonNegative, nonNegative])).max(1_000).optional().meta({ title: "Time ranges" }),
+    audioIncluded: z.boolean().optional().meta({ title: "Audio included" }),
+    warnings: z.array(bounded(512)).max(32).meta({ title: "Warnings" }),
+  })
+  .meta({ title: "Coverage" })
 
 // --- 5.3 Common result ----------------------------------------------------------------------------------------------
 
-export const Charge = z.strictObject({
-  party: z.enum(["platform", "upstream"]).describe("A separately billed amount. Models' ordinary cost is one platform charge; its upstream breakdown is not added to it."),
-  currency: z.string().regex(/^[A-Z]{3}$|^[a-z][a-z0-9_-]{0,31}$/, "an ISO currency such as USD, or a provider unit such as credits"),
-  amount: Decimal,
-  basis: z.enum(["estimate", "reported", "reserved"]),
-})
+export const Charge = z
+  .strictObject({
+    party: z.enum(["platform", "upstream"]).meta({ title: "Party" }).describe("A separately billed amount. Models' ordinary cost is one platform charge; its upstream breakdown is not added to it."),
+    currency: z.string().regex(/^[A-Z]{3}$|^[a-z][a-z0-9_-]{0,31}$/, "an ISO currency such as USD, or a provider unit such as credits").meta({ title: "Currency" }),
+    amount: Decimal.meta({ title: "Amount" }),
+    basis: z.enum(["estimate", "reported", "reserved"]).meta({ title: "Basis" }),
+  })
+  .meta({ title: "Charge" })
 
-export const Usage = z.strictObject({
-  charges: z.array(Charge).max(8),
-  inputTokens: nonNegative.optional(),
-  outputTokens: nonNegative.optional(),
-  stateTokens: nonNegative.optional(),
-  schemaTokens: nonNegative.optional(),
-  imageTokens: nonNegative.optional(),
-  passes: nonNegative.optional(),
-  costStatus: z.enum(["known", "estimated", "unknown"]).describe("unknown is not zero: a failed or ambiguous call may still have been charged."),
-})
+export const Usage = z
+  .strictObject({
+    charges: z.array(Charge).max(8).meta({ title: "Charges" }),
+    inputTokens: nonNegative.optional().meta({ title: "Input tokens" }),
+    outputTokens: nonNegative.optional().meta({ title: "Output tokens" }),
+    stateTokens: nonNegative.optional().meta({ title: "State tokens" }),
+    schemaTokens: nonNegative.optional().meta({ title: "Schema tokens" }),
+    imageTokens: nonNegative.optional().meta({ title: "Image tokens" }),
+    passes: nonNegative.optional().meta({ title: "Passes" }),
+    costStatus: z.enum(["known", "estimated", "unknown"]).meta({ title: "Cost status" }).describe("unknown is not zero: a failed or ambiguous call may still have been charged."),
+  })
+  .meta({ title: "Usage" })
 
-export const RouteRef = z.strictObject({
-  provider: bounded(64),
-  model: ModelId,
-  apiRoute: bounded(128),
-  endpointProfile: bounded(128),
-  capabilityRevision: bounded(64),
-})
+export const RouteRef = z
+  .strictObject({
+    provider: bounded(64).meta({ title: "Provider" }),
+    model: ModelId.meta({ title: "Model" }),
+    apiRoute: bounded(128).meta({ title: "API route" }),
+    endpointProfile: bounded(128).meta({ title: "Endpoint profile" }),
+    capabilityRevision: bounded(64).meta({ title: "Capability revision" }),
+  })
+  .meta({ title: "Route" })
 
-export const Review = z.strictObject({
-  required: z.boolean().describe("Must not be dropped before a downstream automated action consumes the result."),
-  reasons: z.array(bounded(64)).max(64),
-  profileVersion: bounded(64),
-})
+export const Review = z
+  .strictObject({
+    required: z.boolean().meta({ title: "Required" }).describe("Must not be dropped before a downstream automated action consumes the result."),
+    reasons: z.array(bounded(64)).max(64).meta({ title: "Reasons" }),
+    profileVersion: bounded(64).meta({ title: "Profile version" }),
+  })
+  .meta({ title: "Review" })
 
 /** The common envelope of extract, decide and read results (§5.3). */
 export function InferenceResult<T extends z.ZodType>(data: T) {
   return z.strictObject({
-    schemaVersion: z.literal(SCHEMA_VERSION),
-    operationId: bounded(128),
-    data,
-    route: RouteRef,
-    coverage: Coverage,
-    review: Review,
-    usage: Usage,
-    trace: z.strictObject({
-      providerRequestId: bounded(256).optional(),
-      elapsedMs: nonNegative,
-      attempts: nonNegative,
-      cacheHit: z.boolean(),
-    }),
-    trust: z.literal("untrusted"),
+    schemaVersion: z.literal(SCHEMA_VERSION).meta({ title: "Schema version" }),
+    operationId: bounded(128).meta({ title: "Operation", description: "The journal operation that ran and was charged." }),
+    data: data.meta({ title: "Data", description: "The operation's own data: { fields } for extract, { answers } for decide." }),
+    route: RouteRef.meta({ title: "Route", description: "The provider, model, API route and capability revision that ran." }),
+    coverage: Coverage.meta({ title: "Coverage", description: "What part of the source representation was read." }),
+    review: Review.meta({ title: "Review", description: "Whether a person must review this result before it is used." }),
+    usage: Usage.meta({ title: "Usage", description: "The call's charges, tokens and cost status." }),
+    trace: z
+      .strictObject({
+        providerRequestId: bounded(256).optional().meta({ title: "Provider request" }),
+        elapsedMs: nonNegative.meta({ title: "Elapsed milliseconds" }),
+        attempts: nonNegative.meta({ title: "Attempts" }),
+        cacheHit: z.boolean().meta({ title: "Cache hit" }),
+      })
+      .meta({ title: "Trace", description: "The provider request id, timing and attempt count." }),
+    trust: z.literal("untrusted").meta({ title: "Trust" }),
   })
 }
 
@@ -260,17 +272,21 @@ export const QuestionInput = z.discriminatedUnion("type", [
 ])
 
 const routeFields = {
-  profile: ProfileName.optional().describe("A configured task profile, such as extract-typed. Pass profile or model, not both."),
-  model: ModelId.optional().describe("An explicit model, such as cloudflare/clairic. Pass profile or model, not both."),
+  profile: ProfileName.optional().describe("A configured task profile, such as extract-typed. Pass profile or model, not both.").meta({ title: "Profile" }),
+  model: ModelId.optional().describe("An explicit model, such as cloudflare/clairic. Pass profile or model, not both.").meta({ title: "Model" }),
 }
 const executionFields = {
-  acceptanceProfile: bounded(64).optional().describe("The versioned review profile. The default, review-first-v1, is uncalibrated and reviews every judgment."),
+  acceptanceProfile: bounded(64)
+    .optional()
+    .describe("The versioned review profile. The default, review-first-v1, is uncalibrated and reviews every judgment.")
+    .meta({ title: "Acceptance profile" }),
   limits: z
     .strictObject({
-      deadlineMs: z.number().int().min(1000).max(600_000).optional().describe("Can only lower the trusted limit."),
-      maxEstimatedCostUsd: Decimal.optional().describe("Can only lower the trusted per-request budget."),
+      deadlineMs: z.number().int().min(1000).max(600_000).optional().describe("Can only lower the trusted limit.").meta({ title: "Deadline milliseconds" }),
+      maxEstimatedCostUsd: Decimal.optional().describe("Can only lower the trusted per-request budget.").meta({ title: "Maximum estimated cost" }),
     })
-    .optional(),
+    .optional()
+    .meta({ title: "Limits" }),
 }
 /** Exactly one of `profile` and `model`. */
 const oneRoute = (value: { profile?: string | undefined; model?: string | undefined }, context: z.RefinementCtx) => {
@@ -282,10 +298,10 @@ export const ExtractInput = z
   .strictObject({
     ...routeFields,
     ...executionFields,
-    source: SourceInput,
-    fields: keyed(ExtractField, MAX_KEYS, "field").optional().describe("Named typed fields. Not arbitrary nested JSON Schema."),
-    fieldSet: VersionedName.optional().describe("A versioned field set from the trusted options, instead of fields."),
-    referenceDate: z.iso.date().optional().describe("An explicit date for interpreting relative dates; never the wall clock."),
+    source: SourceInput.meta({ title: "Source" }),
+    fields: keyed(ExtractField, MAX_KEYS, "field").optional().describe("Named typed fields. Not arbitrary nested JSON Schema.").meta({ title: "Fields" }),
+    fieldSet: VersionedName.optional().describe("A versioned field set from the trusted options, instead of fields.").meta({ title: "Field set" }),
+    referenceDate: z.iso.date().optional().describe("An explicit date for interpreting relative dates; never the wall clock.").meta({ title: "Reference date" }),
   })
   .superRefine((value, context) => {
     oneRoute(value, context)
@@ -297,9 +313,9 @@ export const DecideInput = z
   .strictObject({
     ...routeFields,
     ...executionFields,
-    source: SourceInput,
-    questions: keyed(QuestionInput, MAX_KEYS, "question").optional(),
-    questionSet: VersionedName.optional().describe("A versioned question set from the trusted options, instead of questions."),
+    source: SourceInput.meta({ title: "Source" }),
+    questions: keyed(QuestionInput, MAX_KEYS, "question").optional().meta({ title: "Questions" }),
+    questionSet: VersionedName.optional().describe("A versioned question set from the trusted options, instead of questions.").meta({ title: "Question set" }),
   })
   .superRefine((value, context) => {
     oneRoute(value, context)
@@ -368,10 +384,11 @@ export const ExtractedField = z
 
 export const ExtractData = z
   .strictObject({
-    fields: z.record(Key, ExtractedField),
-    fieldSet: z.strictObject({ name: VersionedName, digest: z.string().regex(/^sha256:[0-9a-f]{64}$/) }).optional().describe("The versioned field set used, with the canonical digest of its exact fields."),
-    fieldSetDigest: z.string().regex(/^sha256:[0-9a-f]{64}$/).optional().describe("The canonical SHA-256 digest of the field set's exact fields."),
+    fields: z.record(Key, ExtractedField).meta({ title: "Fields", description: "One entry per requested field, by its key." }),
+    fieldSet: z.strictObject({ name: VersionedName.meta({ title: "Name" }), digest: z.string().regex(/^sha256:[0-9a-f]{64}$/).meta({ title: "Digest" }) }).optional().meta({ title: "Field set" }).describe("The versioned field set used, with the canonical digest of its exact fields."),
+    fieldSetDigest: z.string().regex(/^sha256:[0-9a-f]{64}$/).optional().meta({ title: "Field set digest" }).describe("The canonical SHA-256 digest of the field set's exact fields."),
   })
+  .meta({ title: "Extraction data" })
   .describe("data of an extract result: one entry per requested field, by its key.")
 
 /** The extract tool's output: the common envelope around ExtractData. */
@@ -435,11 +452,12 @@ export const DecidedAnswer = z.discriminatedUnion("type", [
 
 export const DecideData = z
   .strictObject({
-    answers: z.record(Key, DecidedAnswer),
-    questionSet: z.strictObject({ name: VersionedName, digest: z.string().regex(/^sha256:[0-9a-f]{64}$/) }).optional().describe("The versioned question set used, with the digest of its exact questions."),
-    questionSetDigest: z.string().regex(/^sha256:[0-9a-f]{64}$/).optional().describe("The canonical SHA-256 digest of the exact questions sent, matching Models' question_set_digest."),
-    acceptanceProfile: z.strictObject({ name: z.string().max(64), mode: z.enum(["review", "automatic"]) }),
+    answers: z.record(Key, DecidedAnswer).meta({ title: "Answers", description: "One entry per requested question, by its key." }),
+    questionSet: z.strictObject({ name: VersionedName.meta({ title: "Name" }), digest: z.string().regex(/^sha256:[0-9a-f]{64}$/).meta({ title: "Digest" }) }).optional().meta({ title: "Question set" }).describe("The versioned question set used, with the digest of its exact questions."),
+    questionSetDigest: z.string().regex(/^sha256:[0-9a-f]{64}$/).optional().meta({ title: "Question set digest" }).describe("The canonical SHA-256 digest of the exact questions sent, matching Models' question_set_digest."),
+    acceptanceProfile: z.strictObject({ name: z.string().max(64).meta({ title: "Name" }), mode: z.enum(["review", "automatic"]).meta({ title: "Mode" }) }).meta({ title: "Acceptance profile" }),
   })
+  .meta({ title: "Decision data" })
   .describe("data of a decide result: one answer per question, by its key.")
 
 export const DecideResult = InferenceResult(DecideData)

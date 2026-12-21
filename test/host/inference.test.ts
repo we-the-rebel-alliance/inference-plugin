@@ -40,9 +40,11 @@ describe("the plugin on OpenCode 2.6.4", () => {
   test("generates the access rules into every agent: reads always, sends follow the level", () => {
     const build = run.agents.find((agent) => agent.id === "build")
     expect(build).toBeDefined()
-    for (const method of ["status", "accounts_list", "probe", "capabilities", "plan"]) expect(evaluate(build!.permissions, `inference.${method}`, "*")).toBe("allow")
-    expect(evaluate(build!.permissions, "inference.extract", "*")).toBe(effectFor(manifest.methods["extract"]!, "all"))
-    expect(evaluate(build!.permissions, "inference.decide", "*")).toBe(effectFor(manifest.methods["decide"]!, "all"))
+    for (const method of ["status", "accounts_list", "probe", "capabilities", "plan", "plan_extract", "plan_decide"]) {
+      expect(evaluate(build!.permissions, `inference.${method}`, "*")).toBe("allow")
+    }
+    expect(evaluate(build!.permissions, "inference.commit_extract", "*")).toBe(effectFor(manifest.methods["commit_extract"]!, "all"))
+    expect(evaluate(build!.permissions, "inference.commit_decide", "*")).toBe(effectFor(manifest.methods["commit_decide"]!, "all"))
   })
 
   test("accounts_list returns configured aliases with non-secret details and active state", async () => {
@@ -97,16 +99,55 @@ describe("the plugin on OpenCode 2.6.4", () => {
     expect(output?.execution.available).toBe(true)
   })
 
-  test("probe reports the missing sign-in for a known alias and emits the account nudge", async () => {
+  test("plan_extract answers a planId, the commit it names, the price and the confirm sentences, and sends nothing", async () => {
+    const answer = await run.call("plan_extract", {
+      account: "work",
+      profile: "extract-typed",
+      source: { kind: "text", text: "Total EUR 120.00" },
+      fields: { total: { type: "number", decimals: 2 } },
+    })
+    expect(answer.ok).toBe(true)
+    const output = answer.ok
+      ? (answer.output as { planId: string; method: string; output: { model: string; quote: { kind: string }; execution: { available: boolean } }; changes: string[]; cost: unknown })
+      : undefined
+    expect(output?.method).toBe("commit_extract")
+    expect(typeof output?.planId).toBe("string")
+    expect(output?.output.model).toBe("deepseek-v4.1-flash")
+    expect(output?.output.quote.kind).toBe("estimate")
+    expect(output?.output.execution.available).toBe(true)
+    expect(output?.changes.length).toBeGreaterThan(0)
+    expect(output?.cost).toEqual(output?.output.quote)
+  })
+
+  test("plan_decide answers its own commit, and both actions are declared for a spend", async () => {
+    const answer = await run.call("plan_decide", {
+      account: "work",
+      profile: "decide-text",
+      source: { kind: "text", text: "Paid in full." },
+      questions: { paid: { type: "noul", prompt: "Is it paid?" } },
+    })
+    expect(answer.ok).toBe(true)
+    expect(answer.ok && (answer.output as { method: string }).method).toBe("commit_decide")
+    expect(manifest.actions.map((action) => [action.id, action.effect, action.preview, action.commit])).toEqual([
+      ["inference.extract", "spend", "plan_extract", "commit_extract"],
+      ["inference.decide", "spend", "plan_decide", "commit_decide"],
+    ])
+  })
+
+  test("probe reports the missing sign-in for a known alias", async () => {
     const answer = await run.call("probe", { account: "work" })
     expect(answer.ok).toBe(false)
     expect(answer.ok === false ? answer.code : undefined).toBe("NEEDS_SIGN_IN")
   })
 
-  test("a non-read method over RPC with an allow rule and no grant is refused", async () => {
-    const answer = await run.call("extract", { account: "work", model: "deepseek-v4.1-flash", source: { kind: "text", text: "Total EUR 1.00" }, fields: { total: { type: "number" } } }, { rules: [{ action: "*", resource: "*", effect: "allow" }] })
-    expect(answer.ok).toBe(false)
-    expect(answer.ok === false ? answer.code : undefined).toBe("PERMISSION_DENIED")
+  test("a commit over RPC with an allow rule and no grant is refused, and the old direct send is gone", async () => {
+    const rules = [{ action: "*", resource: "*", effect: "allow" as const }]
+    const commit = await run.call("commit_extract", { planId: "plan_that_does_not_exist" }, { rules })
+    expect(commit.ok).toBe(false)
+    expect(commit.ok === false ? commit.code : undefined).toBe("PLAN_INVALID")
+    // The old direct send is not a method: nothing writes or spends without a preview behind it.
+    expect(manifest.methods["extract"]).toBeUndefined()
+    expect(manifest.methods["decide"]).toBeUndefined()
   })
 })
 
@@ -117,8 +158,10 @@ describe("the access levels on the real host", () => {
       try {
         expect(other.failure).toBeUndefined()
         for (const agent of other.agents.filter((item) => evaluate(item.permissions, "*", "*") !== "deny")) {
-          for (const method of ["status", "accounts_list", "probe", "capabilities", "plan"]) expect(evaluate(agent.permissions, `inference.${method}`, "*")).toBe("allow")
-          for (const method of ["extract", "decide"]) expect(evaluate(agent.permissions, `inference.${method}`, "*")).toBe(effectFor(manifest.methods[method]!, level))
+          for (const method of ["status", "accounts_list", "probe", "capabilities", "plan", "plan_extract", "plan_decide"]) {
+            expect(evaluate(agent.permissions, `inference.${method}`, "*")).toBe("allow")
+          }
+          for (const method of ["commit_extract", "commit_decide"]) expect(evaluate(agent.permissions, `inference.${method}`, "*")).toBe(effectFor(manifest.methods[method]!, level))
         }
       } finally {
         await other.close()

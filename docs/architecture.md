@@ -19,7 +19,7 @@ src/
   status-text.ts        the status answer as people read it (TUI and command; no zod)
   tui.tsx               the /inference status dialog, reading the status RPC under an open session
   domain/               pure rules: options, contracts, planning, capabilities, acceptance, money, errors
-  handlers/             one file per method: status, accounts_list, probe, capabilities, plan, extract, decide
+  handlers/             one file per method: status, accounts_list, probe, capabilities, plan, the two previews and the two commits
   provider/             the provider client: the one origin, the API paths, the wire adapters, the fixture
   runtime/              the operation pipeline, the budget, the journal and source handling
 ```

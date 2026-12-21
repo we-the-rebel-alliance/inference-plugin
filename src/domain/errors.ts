@@ -37,6 +37,8 @@ export const FAILURES = {
   PROVIDER_CONTRACT_CHANGED: ["Models' response did not match the reviewed contract for this route.", "Disable that adapter revision and update its fixtures and schema; do not retry the same call."],
   SUBMISSION_UNKNOWN: ["The request may have reached Models, but its outcome is unknown.", "Reconcile the existing operation; do not resubmit."],
   DEADLINE_EXCEEDED: ["The call ran past its deadline.", "Check whether Models received it before calling again; its reservation is kept."],
+  // The preview-then-commit path (§8).
+  PLAN_INVALID: ["The plan is not the one this commit's preview answered.", "Preview the call again, then commit the planId it answers."],
 } as const satisfies Record<string, readonly [message: string, hint: string]>
 
 export type FailureCode = keyof typeof FAILURES

@@ -1,8 +1,8 @@
 # Extraction
 
-`extract` takes a source and named typed fields, and returns one result for each field. It sends the source to the
-Models gateway at `POST /v1/chat/completions` with `response_format: json_schema`, and can be charged, so quote the
-call with `plan` first.
+`plan_extract` then `commit_extract` takes a source and named typed fields, and returns one result for each field. The
+commit sends the source to the Models gateway at `POST /v1/chat/completions` with `response_format: json_schema`, and
+can be charged. The preview is local: quote the call with `plan` or `plan_extract` first, then commit the `planId`.
 
 ## The request
 
@@ -78,7 +78,7 @@ Every field holds:
 
 The result's envelope carries `operationId`, the route, `coverage`, `review`, `usage` with the call's charges, `trace`
 and `trust: "untrusted"`. `coverage.complete` means the declared source representation was read, not that every fact
-was understood.
+was understood. A commit answers it under `output`, beside its own `trust: "untrusted"`.
 
 ## Cost and limits
 

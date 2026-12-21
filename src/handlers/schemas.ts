@@ -2,12 +2,20 @@ import * as z from "zod"
 import type { JsonSchema } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import { CapabilitiesResult } from "../domain/capabilities.js"
 import { CapabilitiesInput, DecideInput, DecideResult, ExtractInput, ExtractResult, OPERATIONS, PlanResult } from "../domain/contracts.js"
+import { commitAnswer, PLAN_ANSWER, PlannedSend } from "./actions.js"
 
 // The JSON Schemas the register checks inputs and answers against. They come from the plugin's own zod contracts, so a
-// contract and the door that validates it cannot drift.
+// contract and the door that validates it cannot drift; the manifest's actions are built from the same schemas, so a
+// declared action and the code that answers it cannot drift either.
 
 /** One zod schema as plain JSON Schema, for the register and the agent tool. */
 export const schemaOf = (schema: z.ZodType, io: "input" | "output"): JsonSchema => z.toJSONSchema(schema, { io, unrepresentable: "any" }) as JsonSchema
+
+/** The same schema without its `$schema` keyword, for a place where it is a subschema rather than a document. */
+const inline = (schema: JsonSchema): JsonSchema => {
+  const { $schema: _document, ...rest } = schema
+  return rest
+}
 
 /** A method that takes no input. */
 export const EMPTY_INPUT: JsonSchema = { type: "object", properties: {}, additionalProperties: false }
@@ -22,3 +30,53 @@ export const EXTRACT_INPUT: JsonSchema = schemaOf(ExtractInput, "input")
 export const EXTRACT_OUTPUT: JsonSchema = schemaOf(ExtractResult, "output")
 export const DECIDE_INPUT: JsonSchema = schemaOf(DecideInput, "input")
 export const DECIDE_OUTPUT: JsonSchema = schemaOf(DecideResult, "output")
+
+/** The account selector the register adds to a method declared `accounts: optional`. An action's input states it too. */
+export const ACCOUNT_PROPERTY: JsonSchema = {
+  type: "string",
+  minLength: 1,
+  maxLength: 320,
+  title: "Account",
+  description: "The account alias, such as work; omit it when the plugin has one account.",
+}
+
+/** A method input with the account selector its action accepts beside it. */
+export const withAccount = (input: JsonSchema): JsonSchema => {
+  const properties = typeof input.properties === "object" && input.properties !== null ? (input.properties as Record<string, JsonSchema>) : {}
+  const required = Array.isArray(input.required) ? (input.required as string[]) : []
+  return { ...inline(input), type: "object", properties: { ...properties, account: ACCOUNT_PROPERTY }, ...(required.length === 0 ? {} : { required }), additionalProperties: false }
+}
+
+/** A commit takes only the planId its preview answered; the register checks it against the contract's own schema. */
+export const COMMIT_INPUT: JsonSchema = {
+  type: "object",
+  properties: { planId: { type: "string", minLength: 1, title: "Plan", description: "The planId the preview answered." } },
+  required: ["planId"],
+  additionalProperties: false,
+}
+
+/** The preview's answer: the commit it names, the confirm surface, the sentences and the kept request. */
+export const PLAN_ANSWER_OUTPUT: JsonSchema = schemaOf(PLAN_ANSWER, "output")
+
+/** The commit's answer: the result under `output`, and the contract's untrusted mark. */
+export const COMMIT_EXTRACT_OUTPUT: JsonSchema = schemaOf(commitAnswer(ExtractResult), "output")
+export const COMMIT_DECIDE_OUTPUT: JsonSchema = schemaOf(commitAnswer(DecideResult), "output")
+
+/** The preview's output alone, as the action declares it. */
+export const PLANNED_SEND: JsonSchema = schemaOf(PlannedSend, "output")
+
+/**
+ * An action's output is the one value its preview and its commit both answer under `output`: the local plan for a
+ * preview, and the result for a commit. `act` checks whichever it receives against exactly this schema, so the two
+ * branches are the two answers themselves, never a wrapper around them.
+ */
+export const actionOutput = (preview: JsonSchema, result: JsonSchema): JsonSchema => ({
+  anyOf: [inline(preview), inline(result)],
+  title: "Planned or produced",
+  description: "A preview answers the local plan; the commit answers the result the send produced. Both are untrusted data.",
+})
+
+export const ACTION_EXTRACT_INPUT: JsonSchema = withAccount(EXTRACT_INPUT)
+export const ACTION_EXTRACT_OUTPUT: JsonSchema = actionOutput(PLANNED_SEND, EXTRACT_OUTPUT)
+export const ACTION_DECIDE_INPUT: JsonSchema = withAccount(DECIDE_INPUT)
+export const ACTION_DECIDE_OUTPUT: JsonSchema = actionOutput(PLANNED_SEND, DECIDE_OUTPUT)

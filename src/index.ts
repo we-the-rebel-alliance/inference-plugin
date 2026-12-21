@@ -10,6 +10,7 @@ import { commandStatus, commandTransform } from "./commands.js"
 import { loadConfig } from "./domain/config.js"
 import { InferenceError } from "./domain/errors.js"
 import { files } from "./files.js"
+import { grantWiringFor } from "./grant.js"
 import { createHandlers } from "./handlers/index.js"
 import { journalDirectory, journalStore, stateRoot } from "./journal-store.js"
 import { MODELS_CAPABILITIES } from "./provider/capabilities.js"
@@ -24,7 +25,7 @@ import { readSkills, registerSkills } from "./skills.js"
 // contract's doors. Handlers live in src/handlers/, the provider in src/provider/ and the accounts wiring in
 // src/accounts.ts. Nothing here writes door code, permission code or a bus.
 
-const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string; capabilities: Manifest }
+const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { name: string; version: string; capabilities: Manifest }
 const manifest = pkg.capabilities
 
 export default Plugin.define({
@@ -89,7 +90,12 @@ export default Plugin.define({
       operation,
     })
 
-    const registration = await register(context, manifest, handlers, { telemetry: { version: pkg.version } }).catch(async (error) => {
+    const grant = grantWiringFor(context, pkg.name)
+    const registration = await register(context, manifest, handlers, {
+      // A commit that carries a host-signed grant is verified here; a commit from a person's ask needs no key.
+      ...(grant === undefined ? {} : { grant }),
+      telemetry: { version: pkg.version },
+    }).catch(async (error) => {
       await accounts.dispose().catch(() => undefined)
       throw error
     })

@@ -122,8 +122,8 @@ The docs site is <https://we-the-rebel-alliance.github.io/inference-plugin/>.
 
 ## Capabilities
 
-Every capability is declared in the manifest in `package.json`. The five reads spend nothing; `extract` and `decide`
-send and can be charged. The table below is generated from the manifest.
+Every capability is declared in the manifest in `package.json`. The seven reads spend nothing; `commit_extract` and
+`commit_decide` send and can be charged. The table below is generated from the manifest.
 
 <!-- generated:capabilities -->
 ### Methods
@@ -135,8 +135,10 @@ send and can be charged. The table below is generated from the manifest.
 | `probe` | read | optional | none |
 | `capabilities` | read | none | none |
 | `plan` | read | none | none |
-| `extract` | send | optional | `models.chat` |
-| `decide` | send | optional | `models.systemone` |
+| `plan_extract` | read | optional | none |
+| `commit_extract` | send | none | `models.chat` |
+| `plan_decide` | read | optional | none |
+| `commit_decide` | send | none | `models.systemone` |
 
 ### Sources
 
@@ -145,7 +147,10 @@ send and can be charged. The table below is generated from the manifest.
 
 ### Actions
 
-None.
+| Action | Effect | Preview | Commit |
+|---|---|---|---|
+| `inference.extract` | spend | `plan_extract` | `commit_extract` |
+| `inference.decide` | spend | `plan_decide` | `commit_decide` |
 
 ### Bus events
 

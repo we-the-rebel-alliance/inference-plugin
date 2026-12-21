@@ -9,8 +9,8 @@ adapter's wire revision.
 
 It is for a person who works in OpenCode and needs one field, one label or one probability out of a document they have,
 with the evidence and the price in front of them. It reads nothing on its own and schedules nothing: `status`, `probe`,
-`capabilities` and `plan` are local, and only `extract` and `decide` send. Several Models accounts can be used
-at once, one per alias.
+`capabilities`, `plan`, `plan_extract` and `plan_decide` are local, and only `commit_extract` and `commit_decide` send, each after
+the plan it quotes. Several Models accounts can be used at once, one per alias.
 
 ## Where to start
 

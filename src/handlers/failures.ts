@@ -34,6 +34,7 @@ const CONTRACT_CODE: Readonly<Record<FailureCode, Refusal["code"]>> = {
   PROVIDER_CONTRACT_CHANGED: "UNAVAILABLE",
   SUBMISSION_UNKNOWN: "UNAVAILABLE",
   DEADLINE_EXCEEDED: "UNAVAILABLE",
+  PLAN_INVALID: "PLAN_INVALID",
 }
 
 /** True when the failure means the account needs a sign-in: the one case a handler nudges the bus about. */

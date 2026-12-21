@@ -18,13 +18,16 @@ await tools.inference.plan({
 ```
 
 The answer names the route and its exclusions, what would be sent and where, the price, the expected coverage, the
-likely review and the unknowns. A plan is not a permission and it mints no plan id: `extract` takes its full input and
-asks the host itself.
+likely review and the unknowns. `plan` mints no plan id, and it is not a permission: it describes a call, and the two
+actions below are what run one.
 
-## Extract a field
+Every send is an action with two steps. A preview quotes the call and answers a `planId`; the commit takes only that
+`planId`, and it is the call that spends. Nothing is charged for a preview.
+
+## Preview, then extract
 
 ```js
-await tools.inference.extract({
+const preview = await tools.inference.plan_extract({
   profile: "extract-typed",
   source: { kind: "text", text: "Invoice 42. Total EUR 1,240.00. Due 14 December 2026." },
   fields: {
@@ -34,14 +37,21 @@ await tools.inference.extract({
 })
 ```
 
-Each field comes back with its value, its confidence, the evidence as a Unicode code-point range into the exact text,
-the number exactly as written, coverage, review reasons and the call's cost. A field the source does not state is
-`null`: a guess never fills it. See [Extraction](../guides/extraction.md).
-
-## Decide a question
+The preview answers the `planId` to commit, the model, the price, the digest of the task, the expected coverage, the
+likely review and every reason the commit would be refused. It reads no file and sends nothing.
 
 ```js
-await tools.inference.decide({
+await tools.inference.commit_extract({ planId: preview.planId })
+```
+
+Each field comes back under `output` with its value, its confidence, the evidence as a Unicode code-point range into the
+exact text, the number exactly as written, coverage, review reasons and the call's cost. A field the source does not
+state is `null`: a guess never fills it. See [Extraction](../guides/extraction.md).
+
+## Preview, then decide
+
+```js
+const preview = await tools.inference.plan_decide({
   profile: "decide-text",
   source: { kind: "text", text: "Thanks for the quick fix. Could you also send the invoice?" },
   questions: {
@@ -59,20 +69,25 @@ await tools.inference.decide({
 })
 ```
 
+```js
+await tools.inference.commit_decide({ planId: preview.planId })
+```
+
 Each answer keeps the probability or distribution exactly as reported, and a question the provider refuses is refused
 on its own. The default acceptance profile, `review-first-v1`, reviews every answer; an accepted label is never a
 permission. See [Decisions](../guides/decisions.md).
 
 ## Reads and sends
 
-| Level | Reads | Sends |
+| Level | Reads and previews | Commits |
 |---|---|---|
 | `all` (the default) | run | run |
 | `ask-changes` | run | ask first |
 | `read-only` | run | are refused |
 
-The four reads are `status`, `probe`, `capabilities` and `plan`. The two sends are `extract` and `decide`. See
-[Configuration](../configuration.md) for the level and the spend caps.
+The reads are `status`, `accounts_list`, `probe`, `capabilities` and `plan`; the two previews, `plan_extract` and
+`plan_decide`, run at every level too, because they send nothing. The two commits are `commit_extract` and
+`commit_decide`. See [Configuration](../configuration.md) for the level and the spend caps.
 
 ## Next
 

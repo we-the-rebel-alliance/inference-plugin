@@ -11,8 +11,9 @@ Its one bus event, `rpc.inference.account`, is a nudge with no content: an app t
 
 An OpenCode automation is the right place for recurring work that *calls* Inference, not for refreshing a feed:
 
-- A scheduled job can run `tools.inference.plan` to see whether a route is still eligible, or `tools.inference.extract`
-  on a source it already has, under the automation session's own access rules.
+- A scheduled job can run `tools.inference.plan` to see whether a route is still eligible, or preview with
+  `tools.inference.plan_extract` and commit with `tools.inference.commit_extract` on a source it already has, under the
+  automation session's own access rules.
 - A send from an automation is still class `send`: at `access: "ask-changes"` it asks first, and an unattended run that
   cannot answer is refused rather than silently allowed. Use `access: "all"` only where that is intended.
 - Never schedule a retry of a paid call whose outcome is unknown (`SUBMISSION_UNKNOWN`, `DEADLINE_EXCEEDED` or
@@ -24,4 +25,4 @@ An OpenCode automation is the right place for recurring work that *calls* Infere
 - `probe` for one alias's sign-in, with the `account` nudge when it changes.
 - `capabilities` and `plan` for a route that is no longer enabled or no longer priced.
 
-None of those calls spends. Only `extract` and `decide` reach the provider.
+None of those calls spends. Only `commit_extract` and `commit_decide` reach the provider, and only after their preview answered a planId.

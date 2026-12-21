@@ -61,8 +61,8 @@ A task profile of your own, replacing the built-in profiles:
 ## `access`
 
 `all` (the default) runs reads and sends without asking. `ask-changes` runs every read and asks before each send.
-`read-only` runs every read and refuses every send. The five reads (`status`, `accounts_list`, `probe`, `capabilities` and `plan`)
-always run; `extract` and `decide` follow the level. The rules are generated into every agent's own permissions after
+`read-only` runs every read and refuses every send. The reads (`status`, `accounts_list`, `probe`, `capabilities`, `plan`, `plan_extract`
+and `plan_decide`) always run; `commit_extract` and `commit_decide` follow the level. The rules are generated into every agent's own permissions after
 its base allow, so a later rule of your own still decides one method.
 
 ## `accounts`
@@ -71,14 +71,14 @@ A map of alias to profile. See [accounts](accounts.md). With no `accounts` optio
 
 ## `modules`
 
-`extractions` and `decisions` (both on) turn `extract` and `decide` on or off. A send whose module is off is refused
+`extractions` and `decisions` (both on) turn their preview and their commit on or off. A send whose module is off is refused
 with `SOURCE_DISABLED` before a file is read or anything is sent. `understanding` is reserved: it changes what
 `capabilities` and `plan` describe, and has no method in this version.
 
 ## `profiles`
 
 A task profile names a reviewed model. `extract-typed`, `extract-pdf` and `decide-text` are built in; setting
-`profiles` replaces them. The plan and the send name a profile or a model, never both.
+`profiles` replaces them. A preview, the `plan` method and the commit all name a profile or a model, never both.
 
 ## `limits`
 
@@ -112,10 +112,10 @@ floor for every call.
 
 ## `questionSets`, `fieldSets` and `acceptanceProfiles`
 
-A versioned question set names questions once, in the trusted options, and `decide` may pass `questionSet` instead of
+A versioned question set names questions once, in the trusted options, and a decision may pass `questionSet` instead of
 inline `questions`. Its name carries its version (`document-kind-v1`), and its exact wire questions are digested into
 every result as `questionSetDigest`, matching Models' `question_set_digest`. A versioned field set mirrors it for
-`extract`: pass `fieldSet` instead of `fields`, and the canonical `fieldSetDigest` is kept in the result.
+an extraction: pass `fieldSet` instead of `fields`, and the canonical `fieldSetDigest` is kept in the result.
 
 An acceptance profile is `review` or `automatic`. `review-first-v1` is built in and accepts nothing: every answer is
 reviewed. An `automatic` profile accepts an answer only when it carries a held-out report for the same profile, model,

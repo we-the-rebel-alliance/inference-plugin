@@ -10,8 +10,8 @@ export const OPERATION_MODULE: { readonly [O in Operation]: Module } = { extract
 
 /** Every operation, registered or not, for capabilities and plan. `tool` is the contract's permission action. */
 export const OPERATION_INFO: readonly OperationInfo[] = [
-  { name: "extract", tool: "inference.extract", class: "send", module: "extractions" },
-  { name: "decide", tool: "inference.decide", class: "send", module: "decisions" },
+  { name: "extract", tool: "inference.commit_extract", class: "send", module: "extractions" },
+  { name: "decide", tool: "inference.commit_decide", class: "send", module: "decisions" },
   { name: "read", tool: "inference.read", class: "send", module: "understanding" },
 ]
 

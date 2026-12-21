@@ -1,17 +1,21 @@
 // The conformance recording: the two synthetic accounts the kit replays, the status answer and account nudge the
-// plugin's own handlers produce, and the inputs the RPC door refuses without a confirmation. T0 and T1 are the kit's:
-// `npx plugin-kit check` runs them on the real 2.5.1 host and on an unsupported one.
+// plugin's own handlers produce, each action's own preview and the shape its commit answers, and the inputs the RPC door
+// refuses without a confirmation. T0 and T1 are the kit's: `npx plugin-kit check` runs them on the real 2.6.4 host and
+// on an unsupported one. `test/conformance/fixture.test.ts` fails when the committed file has drifted from what these
+// handlers answer now.
 import { describe, expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
 import type { MethodCall } from "@we-the-rebel-alliance/plugin-contract/register"
 import { createHost } from "@we-the-rebel-alliance/plugin-contract/kit"
+import { verifyGrant } from "@we-the-rebel-alliance/plugin-contract/grant"
+import type { ConnectionHost } from "../../src/accounts.js"
 import { loadConfig } from "../../src/domain/config.js"
 import { DecideInput, ExtractInput } from "../../src/domain/contracts.js"
 import { createHandlers } from "../../src/handlers/index.js"
 import type { HandlerDeps } from "../../src/handlers/deps.js"
 import { MODELS_CAPABILITIES } from "../../src/provider/capabilities.js"
-import type { ConnectionHost } from "../../src/accounts.js"
 import type { OperationRuntime } from "../../src/runtime/operation.js"
+import { FIXTURE_NOW } from "../support/fixture.js"
 import { manifestOf, packageOf } from "../support/manifest.js"
 
 const fixture = JSON.parse(readFileSync(new URL("../../fixtures/conformance.json", import.meta.url), "utf8")) as Record<string, any>
@@ -35,8 +39,18 @@ function deps(overrides: Partial<HandlerDeps> = {}): HandlerDeps {
     accountProblems: [],
     integration: unconnected,
     operation: {} as OperationRuntime,
+    now: () => FIXTURE_NOW,
     ...overrides,
   }
+}
+
+/** The smallest call a preview handler needs: the account it quotes for, and a bus it never emits on. */
+const previewCall = (account = "work") => ({ account, bus: { name: "inference", emit: async () => ({ ok: true }) }, signal: new AbortController().signal }) as unknown as MethodCall
+
+/** The preview handler for one plan method, run as its door would run it. */
+async function preview(method: "plan_extract" | "plan_decide", input: Record<string, unknown>) {
+  const handler = createHandlers(deps())[method]!
+  return (await handler.run(input, previewCall())) as Record<string, unknown>
 }
 
 describe("the recording", () => {
@@ -48,9 +62,62 @@ describe("the recording", () => {
     expect(fixture["accounts"]["unknown"]).toEqual({ method: "probe", account: "nobodyhere", code: "ACCOUNT_UNKNOWN" })
   })
 
-  test("every recorded RPC input is a valid input for its method", () => {
-    expect(ExtractInput.safeParse(fixture["rpc"]["inputs"]["extract"]).success).toBe(true)
-    expect(DecideInput.safeParse(fixture["rpc"]["inputs"]["decide"]).success).toBe(true)
+  test("every recorded RPC input is a valid input for its preview method", () => {
+    expect(ExtractInput.safeParse(fixture["rpc"]["inputs"]["plan_extract"]).success).toBe(true)
+    expect(DecideInput.safeParse(fixture["rpc"]["inputs"]["plan_decide"]).success).toBe(true)
+  })
+
+  test("every action is recorded with a preview and a commit, and its preview is the handler's own answer", async () => {
+    expect(fixture["actions"].map((recorded: { id: string }) => recorded.id)).toEqual(manifest.actions.map((action) => action.id))
+    for (const action of manifest.actions) {
+      const recorded = fixture["actions"].find((entry: { id: string }) => entry.id === action.id) as {
+        preview: { answer: { output: unknown; changes: unknown; trust: unknown } }
+        commit: { answer: unknown }
+      }
+      const answer = await preview(action.preview as "plan_extract" | "plan_decide", fixture["rpc"]["inputs"][action.preview])
+      expect(recorded.preview.answer.output).toEqual(answer["output"])
+      expect(recorded.preview.answer.changes).toEqual(answer["changes"])
+      expect(recorded.preview.answer.trust).toBe("untrusted")
+      expect(recorded.commit.answer).toBeDefined()
+    }
+  })
+
+  test("the recorded grants verify as the kit will replay them: one valid and four refusals", async () => {
+    const publicKey = fixture["grants"]["publicKey"] as string
+    expect(publicKey).toContain("BEGIN PUBLIC KEY")
+    const seen = new Set<string>()
+    let verified = false
+    for (const item of fixture["grants"]["cases"] as {
+      token: string
+      input: unknown
+      request: Record<string, unknown>
+      store: { used: string[] }
+      expect: { ok: boolean; code?: string }
+    }[]) {
+      const used = new Set(item.store.used)
+      const outcome = await verifyGrant({
+        ...item.request,
+        grant: item.token,
+        input: item.input,
+        keys: { keys: { host_fixture: publicKey } },
+        store: {
+          async consume(claims: { readonly jti: string }) {
+            if (used.has(claims.jti)) return false
+            used.add(claims.jti)
+            return true
+          },
+        },
+      } as never)
+      if (item.expect.ok) {
+        expect(outcome.ok).toBe(true)
+        verified = true
+        continue
+      }
+      expect(outcome.ok ? undefined : String(outcome.code)).toBe(item.expect.code)
+      if (!outcome.ok) seen.add(String(outcome.code))
+    }
+    expect(verified).toBe(true)
+    expect([...seen].sort()).toEqual(["GRANT_AUDIENCE_MISMATCH", "GRANT_DIGEST_MISMATCH", "GRANT_EXPIRED", "GRANT_REPLAYED"])
   })
 })
 
