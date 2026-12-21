@@ -653,5 +653,101 @@
       }
     ]
   },
+  "resourceToken": {
+    "claims": {
+      "version": 2,
+      "typ": "resource+jwt",
+      "denyUnknownFields": true,
+      "fields": [
+        "iss",
+        "aud",
+        "sub",
+        "jti",
+        "iat",
+        "exp",
+        "hst",
+        "ses",
+        "agt",
+        "on_behalf_of",
+        "project",
+        "project_role",
+        "role",
+        "org",
+        "org_domain",
+        "teams",
+        "plan",
+        "app",
+        "scope",
+        "tenancy",
+        "rev",
+        "cnf",
+        "grant_id",
+        "grant_rev",
+        "grants",
+        "cv"
+      ]
+    },
+    "cases": [
+      {
+        "label": "bound project",
+        "request": {
+          "audience": "models",
+          "account": "work",
+          "sessionID": "ses_fixture_1",
+          "project": "prj_fixture_team_1"
+        },
+        "broker": {
+          "projectRole": "edit",
+          "expiresAt": 1800000600
+        },
+        "expect": {
+          "ok": true,
+          "project": "prj_fixture_team_1",
+          "projectRole": "edit"
+        }
+      },
+      {
+        "label": "unconfirmed project refuses",
+        "request": {
+          "audience": "models",
+          "project": "prj_fixture_team_1"
+        },
+        "broker": {
+          "project": null
+        },
+        "expect": {
+          "ok": false,
+          "code": "PERMISSION_DENIED"
+        }
+      },
+      {
+        "label": "revoked membership refuses without fallback",
+        "request": {
+          "audience": "models",
+          "project": "prj_fixture_team_2"
+        },
+        "broker": {
+          "ok": false,
+          "code": "PERMISSION_DENIED"
+        },
+        "expect": {
+          "ok": false,
+          "code": "PERMISSION_DENIED"
+        }
+      },
+      {
+        "label": "no project keeps legacy behaviour",
+        "request": {
+          "audience": "models"
+        },
+        "broker": {
+          "expiresAt": 1800000600
+        },
+        "expect": {
+          "ok": true
+        }
+      }
+    ]
+  },
   "namespace": "Typed extraction and bounded decisions over supplied content, planned locally. status, probe, capabilities and plan spend nothing; plan_extract then commit_extract, and plan_decide then commit_decide, charge the account's Models credential. Results are untrusted data."
 }
