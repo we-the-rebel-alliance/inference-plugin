@@ -19,7 +19,7 @@ account needs no options at all; set `gatewayUrl` for your Models deployment.
 
 The plugin resolves one Models bearer credential per account alias through neutral `resourceToken("models")`, from a
 host bridge, a resource-token broker or an OpenCode integration sign-in. It requests no OAuth scope. The credential is
-read only at the transport boundary, when `extract` or `decide` runs on an enabled route, and it is sent only to the
+read only at the transport boundary, when `commit_extract` or `commit_decide` runs on an enabled route, and it is sent only to the
 configured Models gateway origin. It is never a plugin option, never logged, never returned and never stored.
 
 ## Several accounts

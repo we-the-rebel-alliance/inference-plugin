@@ -115,7 +115,7 @@ floor for every call.
 A versioned question set names questions once, in the trusted options, and a decision may pass `questionSet` instead of
 inline `questions`. Its name carries its version (`document-kind-v1`), and its exact wire questions are digested into
 every result as `questionSetDigest`, matching Models' `question_set_digest`. A versioned field set mirrors it for
-An extraction: pass `fieldSet` instead of `fields`, and the canonical `fieldSetDigest` is kept in the result.
+an extraction: pass `fieldSet` instead of `fields`, and the canonical `fieldSetDigest` is kept in the result.
 
 An acceptance profile is `review` or `automatic`. `review-first-v1` is built in and accepts nothing: every answer is
 reviewed. An `automatic` profile accepts an answer only when it carries a held-out report for the same profile, model,

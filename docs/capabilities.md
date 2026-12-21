@@ -75,16 +75,17 @@ or permission rule in this version.
 
 ## Spend classes
 
-The contract's method table has no per-method spend class. `extract` and `decide` are class `send`, and each result
-carries its own cost in `usage.charges` and `usage.costStatus`; `plan` quotes a route before a send. The `spend` options
-are the caps (see [configuration](configuration.md)). `status` has no cost total: the contract's status shape has no
-cost field.
+The contract's method table has no per-method spend class. `commit_extract` and `commit_decide` are class `send`, paired
+with `plan_extract` and `plan_decide`, and each result carries its own cost in `usage.charges` and `usage.costStatus`;
+`plan` quotes a route without minting a `planId`. The `spend` options are the caps (see [configuration](configuration.md)).
+`status` has no cost total: the contract's status shape has no cost field.
 
 ## Sources and actions
 
-None. Inference reads what a call supplies (text, a file or an artifact); it has no feed, no cursor, no scope and no
-snapshot an app can bind to, so `sources` is empty. It writes nothing outside its own journal, so `actions` is empty.
-A call's `source` is untrusted input, not a source capability.
+Inference reads what a call supplies (text, a file or an artifact); it has no feed, no cursor, no scope and no snapshot
+an app can bind to, so `sources` is empty. Both spend methods are declared in `actions` as `inference.extract`
+(`plan_extract` then `commit_extract`) and `inference.decide` (`plan_decide` then `commit_decide`), each `effect: spend`,
+so every send is previewed before it commits. A call's `source` is untrusted input, not a source capability.
 
 ## Bus events
 

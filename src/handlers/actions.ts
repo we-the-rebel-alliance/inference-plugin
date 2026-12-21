@@ -1,7 +1,8 @@
 import * as z from "zod"
 import type { MethodCall } from "@we-the-rebel-alliance/plugin-contract/register"
-import { PlanResult } from "../domain/contracts.js"
+import { DecideInput, ExtractInput, PlanResult } from "../domain/contracts.js"
 import { InferenceError } from "../domain/errors.js"
+import { taskDigest } from "../domain/routing.js"
 
 // The plumbing every preview-then-commit send shares (contract §8). A preview writes nothing, opens no file, calls no
 // provider and spends nothing: it quotes the call locally and answers what its commit will do, so a person sees the
@@ -146,14 +147,19 @@ const wrongAccount = (method: string, account: string) =>
  * answer, and this function refuses anything that does not name this commit, carry an object request, and name the
  * account the commit runs as.
  */
-export function plannedRequest(call: MethodCall, method: string): Readonly<Record<string, unknown>> {
+export function plannedRequest(call: MethodCall, method: string, task: "extract" | "decide"): Readonly<Record<string, unknown>> {
   const plan = call.plan
   if (!plain(plan)) throw invalidPlan(method)
   if (plan.method !== method) throw invalidPlan(method)
   const output = plan.output
   const plannedAccount = plain(output) ? output.account : undefined
   if (plannedAccount !== call.account) throw wrongAccount(method, call.account)
+  const checkedOutput = PlannedSend.safeParse(output)
+  if (!checkedOutput.success || checkedOutput.data.task !== task) throw invalidPlan(method)
   const request = plan.request
   if (!plain(request)) throw invalidPlan(method)
-  return request
+  const checkedRequest = (task === "extract" ? ExtractInput : DecideInput).safeParse(request)
+  if (!checkedRequest.success) throw invalidPlan(method)
+  if (checkedOutput.data.digest !== taskDigest({ task, input: checkedRequest.data } as never)) throw invalidPlan(method)
+  return checkedRequest.data as unknown as Readonly<Record<string, unknown>>
 }

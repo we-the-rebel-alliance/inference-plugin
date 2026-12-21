@@ -122,8 +122,8 @@ The docs site is <https://we-the-rebel-alliance.github.io/inference-plugin/>.
 
 ## Capabilities
 
-Every capability is declared in the manifest in `package.json`. The five reads spend nothing; `extract` and `decide`
-send and can be charged. The table below is generated from the manifest.
+Every capability is declared in the manifest in `package.json`. The seven reads spend nothing; `commit_extract` and
+`commit_decide` send and can be charged. The table below is generated from the manifest.
 
 <!-- generated:capabilities -->
 ### Methods

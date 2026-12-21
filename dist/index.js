@@ -32387,16 +32387,21 @@ var wrongAccount = (method, account) => new InferenceError(
   `The plan ${method} kept was made for another account than ${account}.`,
   `Preview the call again as ${account}, then commit the planId it answers.`
 );
-function plannedRequest(call, method) {
+function plannedRequest(call, method, task) {
   const plan2 = call.plan;
   if (!plain6(plan2)) throw invalidPlan(method);
   if (plan2.method !== method) throw invalidPlan(method);
   const output = plan2.output;
   const plannedAccount = plain6(output) ? output.account : void 0;
   if (plannedAccount !== call.account) throw wrongAccount(method, call.account);
+  const checkedOutput2 = PlannedSend.safeParse(output);
+  if (!checkedOutput2.success || checkedOutput2.data.task !== task) throw invalidPlan(method);
   const request3 = plan2.request;
   if (!plain6(request3)) throw invalidPlan(method);
-  return request3;
+  const checkedRequest = (task === "extract" ? ExtractInput : DecideInput).safeParse(request3);
+  if (!checkedRequest.success) throw invalidPlan(method);
+  if (checkedOutput2.data.digest !== taskDigest({ task, input: checkedRequest.data })) throw invalidPlan(method);
+  return checkedRequest.data;
 }
 
 // src/handlers/schemas.ts
@@ -33459,9 +33464,9 @@ function localPlan(deps, task, input) {
     now: (deps.now ?? (() => /* @__PURE__ */ new Date()))()
   });
 }
-var EXTRACT_PLAN_DESCRIPTION = "Preview an extraction without running it: the same input extract takes (profile or model, source, fields or fieldSet). Returns the model, the API route, the price (an upper bound, an estimate that is never a ceiling, or unavailable), the digest, expected coverage, likely review and every reason the commit would be refused, then the planId commit_extract takes. It reads no file, sends nothing and spends nothing: nothing is charged until the commit runs. A plan is not a permission.";
+var EXTRACT_PLAN_DESCRIPTION = "Preview an extraction without running it (profile or model, source, fields or fieldSet). Returns the model, the API route, the price (an upper bound, an estimate that is never a ceiling, or unavailable), the digest, expected coverage, likely review and every reason the commit would be refused, then the planId commit_extract takes. It reads no file, sends nothing and spends nothing: nothing is charged until the commit runs. A plan is not a permission.";
 var EXTRACT_COMMIT_DESCRIPTION = "Commit an extraction preview: run exactly the call plan_extract quoted, on the account the preview was made for. Pass only the planId. The source is sent to Models chat completions with response_format json_schema and can be charged; the result keeps each field's nullable value, confidence, null probability, evidence spans, coverage, review reasons and usage.";
-var DECIDE_PLAN_DESCRIPTION = "Preview a decision without running it: the same input decide takes (profile or model, source, questions or questionSet, acceptanceProfile). Returns the model, the API route, the price (an upper bound, an estimate that is never a ceiling, or unavailable), the digest, expected coverage, likely review and every reason the commit would be refused, then the planId commit_decide takes. It reads no file, sends nothing and spends nothing: nothing is charged until the commit runs. A plan is not a permission.";
+var DECIDE_PLAN_DESCRIPTION = "Preview a decision without running it (profile or model, source, questions or questionSet, acceptanceProfile). Returns the model, the API route, the price (an upper bound, an estimate that is never a ceiling, or unavailable), the digest, expected coverage, likely review and every reason the commit would be refused, then the planId commit_decide takes. It reads no file, sends nothing and spends nothing: nothing is charged until the commit runs. A plan is not a permission.";
 var DECIDE_COMMIT_DESCRIPTION = "Commit a decision preview: run exactly the call plan_decide quoted, on the account the preview was made for. Pass only the planId. The source is sent to Models POST /v1/systemone and can be charged; each answer keeps its probability or distribution exactly as reported, with a deterministic acceptance that never authorises an action.";
 function previewHandler(deps, task) {
   const method = task === "extract" ? "commit_extract" : "commit_decide";
@@ -33504,8 +33509,7 @@ function commitHandler(task, description2, output, run) {
     async run(_raw, call) {
       let request3;
       try {
-        request3 = plannedRequest(call, method);
-        parsed(task === "extract" ? ExtractInput : DecideInput, request3);
+        request3 = plannedRequest(call, method, task);
       } catch (error3) {
         fail2(error3);
       }

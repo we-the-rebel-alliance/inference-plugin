@@ -30,13 +30,13 @@ function localPlan(deps: HandlerDeps, task: "extract" | "decide", input: unknown
 }
 
 const EXTRACT_PLAN_DESCRIPTION =
-  "Preview an extraction without running it: the same input extract takes (profile or model, source, fields or fieldSet). Returns the model, the API route, the price (an upper bound, an estimate that is never a ceiling, or unavailable), the digest, expected coverage, likely review and every reason the commit would be refused, then the planId commit_extract takes. It reads no file, sends nothing and spends nothing: nothing is charged until the commit runs. A plan is not a permission."
+  "Preview an extraction without running it (profile or model, source, fields or fieldSet). Returns the model, the API route, the price (an upper bound, an estimate that is never a ceiling, or unavailable), the digest, expected coverage, likely review and every reason the commit would be refused, then the planId commit_extract takes. It reads no file, sends nothing and spends nothing: nothing is charged until the commit runs. A plan is not a permission."
 
 const EXTRACT_COMMIT_DESCRIPTION =
   "Commit an extraction preview: run exactly the call plan_extract quoted, on the account the preview was made for. Pass only the planId. The source is sent to Models chat completions with response_format json_schema and can be charged; the result keeps each field's nullable value, confidence, null probability, evidence spans, coverage, review reasons and usage."
 
 const DECIDE_PLAN_DESCRIPTION =
-  "Preview a decision without running it: the same input decide takes (profile or model, source, questions or questionSet, acceptanceProfile). Returns the model, the API route, the price (an upper bound, an estimate that is never a ceiling, or unavailable), the digest, expected coverage, likely review and every reason the commit would be refused, then the planId commit_decide takes. It reads no file, sends nothing and spends nothing: nothing is charged until the commit runs. A plan is not a permission."
+  "Preview a decision without running it (profile or model, source, questions or questionSet, acceptanceProfile). Returns the model, the API route, the price (an upper bound, an estimate that is never a ceiling, or unavailable), the digest, expected coverage, likely review and every reason the commit would be refused, then the planId commit_decide takes. It reads no file, sends nothing and spends nothing: nothing is charged until the commit runs. A plan is not a permission."
 
 const DECIDE_COMMIT_DESCRIPTION =
   "Commit a decision preview: run exactly the call plan_decide quoted, on the account the preview was made for. Pass only the planId. The source is sent to Models POST /v1/systemone and can be charged; each answer keeps its probability or distribution exactly as reported, with a deterministic acceptance that never authorises an action."
@@ -87,13 +87,10 @@ function commitHandler(task: "extract" | "decide", description: string, output: 
     input: COMMIT_INPUT,
     output,
     async run(_raw, call) {
-      // `needsSignIn` only applies to the send itself; a plan this commit cannot read is refused before it runs.
+      // `needsSignIn` only applies to the send itself; a plan this commit cannot read or whose digest drifted is refused as PLAN_INVALID before it runs.
       let request: Readonly<Record<string, unknown>>
       try {
-        request = plannedRequest(call, method)
-        // A commit's input is the planId the register checked; the request is the preview's own, re-checked here so a
-        // plan written by another version of this plugin is refused rather than run.
-        parsed(task === "extract" ? ExtractInput : DecideInput, request)
+        request = plannedRequest(call, method, task)
       } catch (error) {
         fail(error)
       }

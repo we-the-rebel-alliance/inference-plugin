@@ -21,6 +21,7 @@ import { signGrant } from "@we-the-rebel-alliance/plugin-contract/grant"
 import { manifestHash } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import { register, type RegisterContext } from "@we-the-rebel-alliance/plugin-contract/register"
 import { loadConfig } from "../../src/domain/config.js"
+import { grantWiringFor, type GrantStorage } from "../../src/grant.js"
 import { files as hostFiles } from "../../src/files.js"
 import { createHandlers } from "../../src/handlers/index.js"
 import type { HandlerDeps } from "../../src/handlers/deps.js"
@@ -293,6 +294,137 @@ test("act refuses a preview with no plan behind it, and a grant signed for anoth
     void privateKey
   } finally {
     await registration.dispose()
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test("act completes preview and commit for both extract and decide via grantWiringFor and durable storage", async () => {
+  const root = mkdtempSync(join(tmpdir(), "inference-act-commit-"))
+  const project = join(root, "project")
+  mkdirSync(project, { recursive: true })
+  const journal = new Journal(createJournalStore(join(root, "state", "journal"), { lockWaitMs: 200 }), `models:${"0".repeat(16)}`)
+  const { publicKey, privateKey } = generateKeyPairSync("ed25519")
+  const METAL_KEY = Symbol.for("metal.action-key")
+  const globals = globalThis as Record<symbol, unknown>
+  const prior = globals[METAL_KEY]
+  globals[METAL_KEY] = { kid: "host_commit", publicKey: publicKey.export({ type: "spki", format: "pem" }).toString() }
+
+  let posts = 0
+  const okBody = (body: unknown) => ({
+    status: 200,
+    contentType: "application/json",
+    requestId: `req_act_${posts}`,
+    body: new TextEncoder().encode(JSON.stringify(body)),
+    elapsedMs: 5,
+  })
+  const operation: OperationRuntime = {
+    config: loadConfig({ accounts: { work: {}, personal: {} } }),
+    fixture: MODELS_CAPABILITIES,
+    project: { id: "prj_act_ok", directory: project, worktree: project },
+    files: hostFiles,
+    authorize: async () => undefined,
+    transport: {
+      account: async (alias) => ({
+        alias,
+        integrationID: `inference-${alias}`,
+        scope: `models:${"1".repeat(16)}`,
+        connection: { type: "credential", id: "cred_act", label: "Work", method: "key" } as never,
+      }),
+      post: async (request) => {
+        posts += 1
+        if (request.path === "/v1/chat/completions") {
+          return okBody({
+            id: "chatcmpl-act-1",
+            object: "chat.completion",
+            created: 1794000000,
+            model: "deepseek-v4.1-flash",
+            choices: [
+              {
+                index: 0,
+                message: { role: "assistant", content: JSON.stringify({ fields: { total: { value: 120, exact: "120.00", confidence: 0.94, nullProbability: 0.01, span: [25, 31] } } }) },
+                finish_reason: "stop",
+              },
+            ],
+            usage: { prompt_tokens: 20, completion_tokens: 15, cost: 0.0001 },
+          })
+        }
+        return okBody({
+          id: "sys1-act-1",
+          model: "jev-1.14",
+          api_version: "systemone/v1",
+          answers: { paid: { type: "noul", noul: 0.91 } },
+          usage: { input_tokens: 12, output_tokens: 4, cost: 0.0001 },
+        })
+      },
+    },
+    journal: () => journal,
+    adapters: { extract: extractionsAdapter, decide: decisionsAdapter },
+  }
+
+  const backing = new Map<string, unknown>()
+  const storage: GrantStorage = {
+    get: async (key) => backing.get(key),
+    set: async (key, value) => {
+      backing.set(key, value)
+    },
+  }
+  const { context, host } = fakeContext()
+  const installed = { package: "@we-the-rebel-alliance/inference-plugin", version, directory: root, manifest, hash: manifestHash(manifest) }
+  const grantWiring = grantWiringFor({ storage }, installed.package, () => NOW)
+  assert.ok(grantWiring, "grantWiringFor builds verifier from published Ed25519 key")
+  const registration = await register(context, manifest, createHandlers(deps(operation)), { grant: grantWiring })
+  let seq = 0
+  const sign = (action: string, planId: string, account: string, jti = `grant_ok_${++seq}`): string => {
+    const declared = manifest.actions.find((entry) => entry.id === action)!
+    return signGrant({
+      key: privateKey,
+      kid: "host_commit",
+      audience: installed.package,
+      consumer: CONSUMER,
+      capability: `inference.${declared.commit}`,
+      account,
+      act: action,
+      manifest: installed.hash,
+      input: { planId },
+      iat: NOW,
+      exp: NOW + 60,
+      jti,
+      cfm: true,
+    })
+  }
+  const grant = (account: string, action: string): ActGrant => ({ consumer: CONSUMER, action, account, manifestHash: installed.hash })
+
+  try {
+    for (const [action, _commit, input] of CASES) {
+      const beforePosts = posts
+      const preview = await act(host, { installed, action, grant: grant("work", action), consumer: CONSUMER, phase: "preview", input })
+      assert.equal(preview.ok, true, preview.ok ? "" : `${action} preview: ${preview.failure.message}`)
+      if (!preview.ok || preview.phase !== "preview") continue
+      assert.equal(posts, beforePosts, "preview sends nothing")
+
+      const token = sign(action, preview.preview.planId, "work")
+      const committed = await act(host, { installed, action, grant: grant("work", action), consumer: CONSUMER, phase: "commit", planId: preview.preview.planId, grantToken: token })
+      assert.equal(committed.ok, true, committed.ok ? "" : `${action} commit: ${committed.failure.message}`)
+      if (!committed.ok || committed.phase !== "commit") continue
+      assert.equal(committed.result.trust, "untrusted")
+      assert.equal((committed.result.output as { schemaVersion?: unknown }).schemaVersion, 1)
+      assert.equal(posts, beforePosts + 1, "commit sends exactly once")
+
+      // Replaying the spent grant token fails closed with GRANT_INVALID and never calls the transport again.
+      const spentGrant = await act(host, { installed, action, grant: grant("work", action), consumer: CONSUMER, phase: "commit", planId: preview.preview.planId, grantToken: token })
+      assert.equal(spentGrant.ok, false)
+      if (!spentGrant.ok) assert.equal(spentGrant.failure.code, "GRANT_INVALID")
+      assert.equal(posts, beforePosts + 1)
+
+      // A fresh grant on the already-completed planId returns the cached result without charging again.
+      const replayed = await act(host, { installed, action, grant: grant("work", action), consumer: CONSUMER, phase: "commit", planId: preview.preview.planId, grantToken: sign(action, preview.preview.planId, "work") })
+      assert.equal(replayed.ok, true, replayed.ok ? "" : `${action} replay: ${replayed.failure.message}`)
+      assert.equal(posts, beforePosts + 1)
+    }
+  } finally {
+    await registration.dispose()
+    if (prior === undefined) delete globals[METAL_KEY]
+    else globals[METAL_KEY] = prior
     rmSync(root, { recursive: true, force: true })
   }
 })

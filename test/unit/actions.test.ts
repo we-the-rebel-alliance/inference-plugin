@@ -6,10 +6,12 @@
 // proved by test/unit/operation.test.ts; here a commit is driven to its first refusal, which is enough to show it took
 // the plan's input rather than the caller's.
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
+import { generateKeyPairSync } from "node:crypto"
 import type { MethodCall } from "@we-the-rebel-alliance/plugin-contract/register"
 import type { ConnectionHost } from "../../src/accounts.js"
 import { loadConfig } from "../../src/domain/config.js"
 import { DecideInput, ExtractInput } from "../../src/domain/contracts.js"
+import { createGrantStore, grantWiringFor, type GrantStorage } from "../../src/grant.js"
 import { createHandlers } from "../../src/handlers/index.js"
 import type { HandlerDeps } from "../../src/handlers/deps.js"
 import { MODELS_CAPABILITIES } from "../../src/provider/capabilities.js"
@@ -166,12 +168,16 @@ describe("a commit", () => {
     expect(crossed).toMatch(/^PLAN_INVALID: The plan commit_extract kept was made for another account than personal\./)
   })
 
-  test("refuses a call with no plan at all, and one whose request is no longer valid", async () => {
+  test("refuses a call with no plan at all, one whose request is no longer valid, and one whose request drifted from its digest", async () => {
     const handlers = createHandlers(deps())
     expect(await refusal(handlers.commit_decide!.run({ planId: "plan_test" }, call("work")))).toMatch(/^PLAN_INVALID: /)
-    // A plan written by an older version, whose request no longer parses, is refused rather than run.
+    // A plan written by an older version, whose request no longer parses, is refused as PLAN_INVALID rather than INPUT_INVALID.
     const stale = { method: "commit_extract", output: { account: "work" }, request: { profile: "extract-typed" }, changes: [], trust: "untrusted" }
-    expect(await refusal(handlers.commit_extract!.run({ planId: "plan_test" }, call("work", kept(stale))))).toMatch(/^INPUT_INVALID: /)
+    expect(await refusal(handlers.commit_extract!.run({ planId: "plan_test" }, call("work", kept(stale))))).toMatch(/^PLAN_INVALID: /)
+    // A tampered schema-valid request whose task digest no longer matches the previewed plan is also PLAN_INVALID.
+    const preview = (await handlers.plan_extract!.run(EXTRACT, call("work"))) as Record<string, unknown>
+    const tampered = { ...preview, request: { ...EXTRACT, fields: { hacked: { type: "string" } } } }
+    expect(await refusal(handlers.commit_extract!.run({ planId: "plan_test" }, call("work", kept(tampered))))).toMatch(/^PLAN_INVALID: /)
   })
 
   test("a commit runs the whole pipeline once it has its plan, and spends nothing before its own gate", async () => {
@@ -248,5 +254,81 @@ describe("the action contracts", () => {
       expect(output.anyOf[1]?.properties["schemaVersion"]?.const).toBe(1)
       expect(Object.hasOwn(output.anyOf[1]?.properties["output"] ?? {}, "type")).toBe(false)
     }
+  })
+})
+
+describe("grant verification wiring and durable single-use store", () => {
+  const METAL_KEY = Symbol.for("metal.action-key")
+  const OPENCODE_KEY = Symbol.for("opencode.action-key")
+  const globals = globalThis as Record<symbol, unknown>
+  let priorMetal: unknown
+  let priorOpencode: unknown
+
+  beforeEach(() => {
+    priorMetal = globals[METAL_KEY]
+    priorOpencode = globals[OPENCODE_KEY]
+    delete globals[METAL_KEY]
+    delete globals[OPENCODE_KEY]
+  })
+
+  afterEach(() => {
+    if (priorMetal === undefined) delete globals[METAL_KEY]
+    else globals[METAL_KEY] = priorMetal
+    if (priorOpencode === undefined) delete globals[OPENCODE_KEY]
+    else globals[OPENCODE_KEY] = priorOpencode
+  })
+
+  test("grantWiringFor accepts valid Ed25519 PEM and JWK public keys and refuses private, non-Ed25519, or missing keys", () => {
+    const ed = generateKeyPairSync("ed25519")
+    const rsa = generateKeyPairSync("rsa", { modulusLength: 2048 })
+    const storage: GrantStorage = { get: async () => undefined, set: async () => undefined }
+
+    expect(grantWiringFor({ storage }, "@we-the-rebel-alliance/inference-plugin")).toBeUndefined()
+
+    // Rejects private PEM, JWK carrying `d`, and RSA public key.
+    globals[METAL_KEY] = { kid: "k1", publicKey: ed.privateKey.export({ type: "pkcs8", format: "pem" }).toString() }
+    expect(grantWiringFor({ storage }, "@we-the-rebel-alliance/inference-plugin")).toBeUndefined()
+
+    globals[METAL_KEY] = { kid: "k1", jwk: ed.privateKey.export({ format: "jwk" }) }
+    expect(grantWiringFor({ storage }, "@we-the-rebel-alliance/inference-plugin")).toBeUndefined()
+
+    globals[METAL_KEY] = { kid: "k1", publicKey: rsa.publicKey.export({ type: "spki", format: "pem" }).toString() }
+    expect(grantWiringFor({ storage }, "@we-the-rebel-alliance/inference-plugin")).toBeUndefined()
+
+    // Accepts valid Ed25519 PEM public key and preserves revoked key ids.
+    globals[METAL_KEY] = { kid: "k1", publicKey: ed.publicKey.export({ type: "spki", format: "pem" }).toString(), revoked: ["k0"] }
+    const fromPem = grantWiringFor({ storage }, "@we-the-rebel-alliance/inference-plugin")
+    expect(fromPem?.keys.keys["k1"]).toBeDefined()
+    expect(fromPem?.keys.revoked).toEqual(["k0"])
+
+    // Accepts valid Ed25519 public JWK via opencode.action-key.
+    delete globals[METAL_KEY]
+    globals[OPENCODE_KEY] = { kid: "k2", jwk: ed.publicKey.export({ format: "jwk" }) }
+    const fromJwk = grantWiringFor({ storage }, "@we-the-rebel-alliance/inference-plugin")
+    expect(fromJwk?.keys.keys["k2"]).toBeDefined()
+  })
+
+  test("createGrantStore fails closed without storage, enforces durable single-use, and deduplicates concurrent calls", async () => {
+    const claims = { jti: "jti_once", act: "inference.extract", digest: "sha256:0", exp: 9999999999, cfm: true } as never
+    await expect(createGrantStore(undefined).consume(claims)).rejects.toThrow(/GRANT_STORE_UNAVAILABLE/)
+
+    const backing = new Map<string, unknown>()
+    const store = createGrantStore({
+      get: async (key) => backing.get(key),
+      set: async (key, value) => {
+        backing.set(key, value)
+      },
+    })
+    const [first, second] = await Promise.all([store.consume(claims), store.consume(claims)])
+    expect([first, second].sort()).toEqual([false, true])
+    expect(await store.consume(claims)).toBe(false)
+    // A fresh store over the same durable backing still sees the spent grant after restart.
+    const restarted = createGrantStore({
+      get: async (key) => backing.get(key),
+      set: async (key, value) => {
+        backing.set(key, value)
+      },
+    })
+    expect(await restarted.consume(claims)).toBe(false)
   })
 })
