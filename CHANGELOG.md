@@ -18,6 +18,10 @@ Wave 4: both sends become preview-then-commit actions, with host-signed grants a
   cannot drift. `npm run fixtures` records it and `npm run manifest:actions` writes the actions from the handler schemas.
 - **The tampered-request test uses a schema-valid field type.** `test/unit/actions.test.ts` now names `type: "text"` in
   its drifted request, so the call passes schema parsing and reaches the task digest check that answers `PLAN_INVALID`.
+- **The contract moves to `v0.0.0-beta`.** The plugin pins `plugin-contract` v0.0.0-beta, commit `06404083bb6a9f201e05c95410afefcbee0ca570`, and
+  records the claim contract with the four project-scoped `resourceToken` cases that a plugin declaring
+  `audiences: ["models"]` needs: bound-project success, an unconfirmed project, a revoked membership, and a call with
+  no project. The recording is the recorder's own answer, and the `NOTICE` names the contract's new version.
 
 ## 0.0.13 (2026-12-20)
 

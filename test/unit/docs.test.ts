@@ -155,7 +155,7 @@ describe("the package", () => {
     // checked in dependencies.test.ts; nothing here is a runtime dependency.
     for (const field of ["dependencies", "peerDependencies", "optionalDependencies", "sources", "opencode"]) expect(pkg[field]).toBeUndefined()
     expect(Object.keys(pkg.devDependencies).sort()).toContain("@we-the-rebel-alliance/plugin-contract")
-    expect(pkg.devDependencies["@we-the-rebel-alliance/plugin-contract"]).toMatch(/^git\+https:\/\/github\.com\/we-the-rebel-alliance\/plugin-contract\.git#(?:v\d+\.\d+\.\d+|[0-9a-f]{40})$/)
+    expect(pkg.devDependencies["@we-the-rebel-alliance/plugin-contract"]).toMatch(/^git\+https:\/\/github\.com\/we-the-rebel-alliance\/plugin-contract\.git#(?:v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?|[0-9a-f]{40})$/)
   })
 
   test("keeps the fixed context inside budget: the namespace line, every skill description, and no pinned method", () => {

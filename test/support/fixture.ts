@@ -143,6 +143,47 @@ export async function buildFixture(preview: (method: "plan_extract" | "plan_deci
     rpc: { inputs: { plan_extract: PREVIEW_INPUTS.plan_extract, plan_decide: PREVIEW_INPUTS.plan_decide } },
     actions,
     grants: { publicKey: signer.publicKey, cases: manifest.actions.flatMap((action) => grantCases(signer, subject(action))) },
+    // The project-scoped resource-token cases, and the claim contract they are minted under. `inference` declares the
+    // `models` audience, so the kit requires the bound-project success and its unbound, unknown and unauthorised
+    // refusals here. `npm run fixtures` must record them, or regenerating silently drops what `plugin-kit check` needs.
+    resourceToken: {
+      claims: {
+        version: 2,
+        typ: "resource+jwt",
+        denyUnknownFields: true,
+        fields: [
+          "iss", "aud", "sub", "jti", "iat", "exp", "hst", "ses", "agt", "on_behalf_of", "project", "project_role",
+          "role", "org", "org_domain", "teams", "plan", "app", "scope", "tenancy", "rev", "cnf", "grant_id",
+          "grant_rev", "grants", "cv",
+        ],
+      },
+      cases: [
+        {
+          label: "bound project",
+          request: { audience: "models", account: "work", sessionID: "ses_fixture_1", project: "prj_fixture_team_1" },
+          broker: { projectRole: "edit", expiresAt: 1800000600 },
+          expect: { ok: true, project: "prj_fixture_team_1", projectRole: "edit" },
+        },
+        {
+          label: "unconfirmed project refuses",
+          request: { audience: "models", project: "prj_fixture_team_1" },
+          broker: { project: null },
+          expect: { ok: false, code: "PERMISSION_DENIED" },
+        },
+        {
+          label: "revoked membership refuses without fallback",
+          request: { audience: "models", project: "prj_fixture_team_2" },
+          broker: { ok: false, code: "PERMISSION_DENIED" },
+          expect: { ok: false, code: "PERMISSION_DENIED" },
+        },
+        {
+          label: "no project keeps legacy behaviour",
+          request: { audience: "models" },
+          broker: { expiresAt: 1800000600 },
+          expect: { ok: true },
+        },
+      ],
+    },
     namespace: manifest.plugin.summary,
   }
 }
