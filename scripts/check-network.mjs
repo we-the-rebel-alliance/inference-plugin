@@ -59,6 +59,7 @@ export const PACKAGES = new Set([
   "@we-the-rebel-alliance/plugin-contract/accounts",
   "@we-the-rebel-alliance/plugin-contract/credentials",
   "@we-the-rebel-alliance/plugin-contract/events",
+  "@we-the-rebel-alliance/plugin-contract/grant",
   "@we-the-rebel-alliance/plugin-contract/manifest",
   "@we-the-rebel-alliance/plugin-contract/register",
 ])
@@ -76,6 +77,27 @@ const PROTOTYPE = new Set(["constructor", "prototype", "__proto__"])
 const DEFINERS = new Set(["getOwnPropertyDescriptor", "getOwnPropertyDescriptors", "defineProperty", "defineProperties", "setPrototypeOf", "__defineGetter__", "__defineSetter__", "__lookupGetter__"])
 /** A computed key whose type admits one of these values is refused. */
 const KEY_VALUES = new Set([...PROTOTYPE, ...STRINGS, ...DEFINERS, "connection", "require"])
+
+/**
+ * The one reviewed exception: a host publishes its action key as a symbol-keyed global, and reading it is the only way
+ * a plugin can verify a host-signed grant. The exception is exactly `src/grant.ts`, and exactly the two shapes that
+ * file uses: `globalThis[Symbol.for("<an action key name>")]`, and `globalThis[symbol]` for a local that only ever
+ * holds one of those calls. Nothing else in any other file gains anything from it.
+ */
+const GRANT_FILE = /^src\/grant\.ts$/
+const ACTION_KEY_NAMES = new Set(["metal.action-key", "opencode.action-key"])
+const actionKeyName = (node) =>
+  ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === "for" && node.arguments.length === 1 && literal(node.arguments[0]) && ACTION_KEY_NAMES.has(node.arguments[0].text)
+/** `globalThis[Symbol.for("<an action key name>")]`: the one global read a grant verifier needs. */
+const actionKeyRead = (file, node) => GRANT_FILE.test(file) && ts.isElementAccessExpression(node) && actionKeyName(node.argumentExpression)
+/** `globalThis[symbol]`, where `symbol` only ever holds `Symbol.for("<an action key name>")` in this one file. */
+const actionKeyIndex = (file, node) => GRANT_FILE.test(file) && ts.isElementAccessExpression(node) && ts.isIdentifier(node.argumentExpression)
+/** The first enclosing element access past a type assertion, parentheses or a non-null assertion. */
+function outer(node) {
+  let current = node
+  while (current.parent && (ts.isAsExpression(current.parent) || ts.isSatisfiesExpression?.(current.parent) || ts.isParenthesizedExpression(current.parent) || ts.isNonNullExpression(current.parent))) current = current.parent
+  return current.parent
+}
 
 /** A relative specifier must resolve inside src/; anything else must be a listed builtin or package. */
 const allowedModule = (file, specifier) =>
@@ -200,7 +222,15 @@ function problemsOf(file, source, checker) {
       if (ROOTS.has(node.text) && !nameOnly(node)) {
         const read = ts.isPropertyAccessExpression(node.parent) && node.parent.expression === node && GLOBAL_READS.has(node.parent.name.text)
         const written = read && ts.isBinaryExpression(node.parent.parent) && node.parent.parent.left === node.parent && node.parent.parent.operatorToken.kind === ts.SyntaxKind.EqualsToken
-        if (!read || written) report(node, `${node.text} used other than as a plain read of an allowed name`)
+        // A globalThis used only as the base of the action-key read in src/grant.ts is the one reviewed exception: as
+        // `globalThis[Symbol.for("…")]`, or as `const globals: Record<symbol, unknown> = globalThis`, whose only use in
+        // that file is `globals[symbol]`. Both are checked by `actionKeyRead` and `actionKeyIndex`.
+        const at = outer(node)
+        const actionKeyBase =
+          GRANT_FILE.test(file) &&
+          ((ts.isElementAccessExpression(at) && at.expression === node && (actionKeyRead(file, at) || actionKeyIndex(file, at))) ||
+            (ts.isVariableDeclaration(node.parent) && node.parent.initializer === node))
+        if ((!read || written) && !actionKeyBase) report(node, `${node.text} used other than as a plain read of an allowed name`)
       }
       if (node.text === "process" && !nameOnly(node)) {
         const name = node.parent.expression === node ? memberName(node.parent) : undefined
@@ -218,7 +248,7 @@ function problemsOf(file, source, checker) {
     if (name === "require") report(node, "a .require member (module.require, import.meta.require)")
     if (name !== undefined && PROTOTYPE.has(name)) report(node, `a .${name} access (the route to Function and to shared prototypes)`)
     if (name !== undefined && DEFINERS.has(name)) report(node, `a property-definition escape: ${name}`)
-    if (ts.isElementAccessExpression(node) && !literalKey(node.argumentExpression) && !safeKey(checker, node.argumentExpression))
+    if (ts.isElementAccessExpression(node) && !literalKey(node.argumentExpression) && !safeKey(checker, node.argumentExpression) && !actionKeyRead(file, node) && !actionKeyIndex(file, node))
       report(node, "a computed key whose type is not a number or a known safe string literal")
     if (ts.isElementAccessExpression(node) && ts.isMetaProperty(node.expression)) report(node, "a computed access on import.meta")
     if (ts.isBindingElement(node) && node.propertyName && ts.isComputedPropertyName(node.propertyName)) report(node, "a computed destructuring key")
@@ -228,7 +258,7 @@ function problemsOf(file, source, checker) {
       if (!called) report(node, "the host connection API used other than as …connection.<method>(…)")
     }
     if (name === "resolve" && chain(node.expression).includes("connection")) report(node, "the Models credential is resolved only at the transport boundary")
-    if (ts.isElementAccessExpression(node) && !literalKey(node.argumentExpression) && chain(node.expression).some((part) => sensitive.has(part)))
+    if (ts.isElementAccessExpression(node) && !literalKey(node.argumentExpression) && chain(node.expression).some((part) => sensitive.has(part)) && !actionKeyRead(file, node) && !actionKeyIndex(file, node))
       report(node, "a computed key on the host integration, connection, process, a global or Reflect")
     if (literal(node) && (STRINGS.has(node.text) || PROTOTYPE.has(node.text)) && !inType(node) && !(ts.isImportDeclaration(node.parent) || ts.isExportDeclaration(node.parent)))
       report(node, `a string naming a network, loader or key API: ${node.text}`)

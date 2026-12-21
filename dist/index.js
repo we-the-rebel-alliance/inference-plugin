@@ -7926,13 +7926,13 @@ function shallowClone(o) {
   return o;
 }
 function numKeys(data) {
-  let keyCount = 0;
+  let keyCount2 = 0;
   for (const key in data) {
     if (Object.prototype.hasOwnProperty.call(data, key)) {
-      keyCount++;
+      keyCount2++;
     }
   }
-  return keyCount;
+  return keyCount2;
 }
 var getParsedType = (data) => {
   const t = typeof data;
@@ -20561,8 +20561,8 @@ var errorsField = record(string2(), errorItem).superRefine((codes, context) => {
   }
 }).describe("The plugin's own error codes, beyond the contract's table (\xA712). Absent: the plugin uses only the contract's.");
 function inlineProblems(schema) {
-  const inline = inlineOutputSchema(schema);
-  return inline.check === void 0 ? [inline.problem ?? "must be a JSON Schema object"] : [];
+  const inline2 = inlineOutputSchema(schema);
+  return inline2.check === void 0 ? [inline2.problem ?? "must be a JSON Schema object"] : [];
 }
 var versionField = literal(MANIFEST_VERSION);
 var optionsField = record(string2(), unknown()).describe("JSON Schema 2020-12 of the plugin's options. It must include access.");
@@ -23465,7 +23465,9 @@ var FAILURES = {
   PROVIDER_ERROR: ["Models answered with an error.", "Retry later; a failed call may still have been charged, so check usage before retrying."],
   PROVIDER_CONTRACT_CHANGED: ["Models' response did not match the reviewed contract for this route.", "Disable that adapter revision and update its fixtures and schema; do not retry the same call."],
   SUBMISSION_UNKNOWN: ["The request may have reached Models, but its outcome is unknown.", "Reconcile the existing operation; do not resubmit."],
-  DEADLINE_EXCEEDED: ["The call ran past its deadline.", "Check whether Models received it before calling again; its reservation is kept."]
+  DEADLINE_EXCEEDED: ["The call ran past its deadline.", "Check whether Models received it before calling again; its reservation is kept."],
+  // The preview-then-commit path (§8).
+  PLAN_INVALID: ["The plan is not the one this commit's preview answered.", "Preview the call again, then commit the planId it answers."]
 };
 var formatFailure = (failure4) => `${failure4.code}: ${failure4.message} Next step: ${failure4.hint}`;
 var InferenceError = class extends Error {
@@ -23904,13 +23906,13 @@ function shallowClone2(o) {
   return o;
 }
 function numKeys2(data) {
-  let keyCount = 0;
+  let keyCount2 = 0;
   for (const key in data) {
     if (Object.prototype.hasOwnProperty.call(data, key)) {
-      keyCount++;
+      keyCount2++;
     }
   }
-  return keyCount;
+  return keyCount2;
 }
 var getParsedType2 = (data) => {
   const t = typeof data;
@@ -30385,7 +30387,7 @@ var BundleSource = strictObject2({
   const keys = value.items.map((item2) => item2.key);
   if (new Set(keys).size !== keys.length) context.addIssue({ code: "custom", message: "bundle item keys must be unique", path: ["items"] });
 }).describe("Prepared multimodal evidence. Not recursive. No route in this version accepts a bundle; plan reports the preparation it would need.");
-var SourceInput = union2([SourceLeaf, BundleSource]).describe("What to read: supplied text, a local path, an artifact, or a bounded bundle of those.");
+var SourceInput = union2([SourceLeaf, BundleSource]).describe("What to read: supplied text, a local path, an artifact, or a bounded bundle of those.").meta({ title: "Source" });
 var EvidenceRef = strictObject2({
   artifactId: bounded(128).optional(),
   sourceHash: sha256,
@@ -30410,61 +30412,61 @@ var EvidenceRef = strictObject2({
   transformId: bounded(128).optional()
 });
 var Coverage = strictObject2({
-  status: _enum2(["complete", "partial", "unknown"]).describe("complete means the declared source representation was covered, not that every fact was understood."),
-  basis: _enum2(["provided-text", "native-file", "page-text", "page-images", "sampled-video", "native-video", "audio"]),
-  sourceTruncated: boolean4(),
-  providerTruncated: boolean4().optional(),
-  pagesRead: array2(number4().int().min(1)).max(1e4).optional(),
-  pagesTotal: nonNegative.optional(),
-  frameTimesMs: array2(nonNegative).max(1e4).optional(),
-  timeRangesMs: array2(tuple2([nonNegative, nonNegative])).max(1e3).optional(),
-  audioIncluded: boolean4().optional(),
-  warnings: array2(bounded(512)).max(32)
-});
+  status: _enum2(["complete", "partial", "unknown"]).meta({ title: "Status" }).describe("complete means the declared source representation was covered, not that every fact was understood."),
+  basis: _enum2(["provided-text", "native-file", "page-text", "page-images", "sampled-video", "native-video", "audio"]).meta({ title: "Basis" }),
+  sourceTruncated: boolean4().meta({ title: "Source truncated" }),
+  providerTruncated: boolean4().optional().meta({ title: "Provider truncated" }),
+  pagesRead: array2(number4().int().min(1)).max(1e4).optional().meta({ title: "Pages read" }),
+  pagesTotal: nonNegative.optional().meta({ title: "Pages total" }),
+  frameTimesMs: array2(nonNegative).max(1e4).optional().meta({ title: "Frame times" }),
+  timeRangesMs: array2(tuple2([nonNegative, nonNegative])).max(1e3).optional().meta({ title: "Time ranges" }),
+  audioIncluded: boolean4().optional().meta({ title: "Audio included" }),
+  warnings: array2(bounded(512)).max(32).meta({ title: "Warnings" })
+}).meta({ title: "Coverage" });
 var Charge = strictObject2({
-  party: _enum2(["platform", "upstream"]).describe("A separately billed amount. Models' ordinary cost is one platform charge; its upstream breakdown is not added to it."),
-  currency: string4().regex(/^[A-Z]{3}$|^[a-z][a-z0-9_-]{0,31}$/, "an ISO currency such as USD, or a provider unit such as credits"),
-  amount: Decimal,
-  basis: _enum2(["estimate", "reported", "reserved"])
-});
+  party: _enum2(["platform", "upstream"]).meta({ title: "Party" }).describe("A separately billed amount. Models' ordinary cost is one platform charge; its upstream breakdown is not added to it."),
+  currency: string4().regex(/^[A-Z]{3}$|^[a-z][a-z0-9_-]{0,31}$/, "an ISO currency such as USD, or a provider unit such as credits").meta({ title: "Currency" }),
+  amount: Decimal.meta({ title: "Amount" }),
+  basis: _enum2(["estimate", "reported", "reserved"]).meta({ title: "Basis" })
+}).meta({ title: "Charge" });
 var Usage = strictObject2({
-  charges: array2(Charge).max(8),
-  inputTokens: nonNegative.optional(),
-  outputTokens: nonNegative.optional(),
-  stateTokens: nonNegative.optional(),
-  schemaTokens: nonNegative.optional(),
-  imageTokens: nonNegative.optional(),
-  passes: nonNegative.optional(),
-  costStatus: _enum2(["known", "estimated", "unknown"]).describe("unknown is not zero: a failed or ambiguous call may still have been charged.")
-});
+  charges: array2(Charge).max(8).meta({ title: "Charges" }),
+  inputTokens: nonNegative.optional().meta({ title: "Input tokens" }),
+  outputTokens: nonNegative.optional().meta({ title: "Output tokens" }),
+  stateTokens: nonNegative.optional().meta({ title: "State tokens" }),
+  schemaTokens: nonNegative.optional().meta({ title: "Schema tokens" }),
+  imageTokens: nonNegative.optional().meta({ title: "Image tokens" }),
+  passes: nonNegative.optional().meta({ title: "Passes" }),
+  costStatus: _enum2(["known", "estimated", "unknown"]).meta({ title: "Cost status" }).describe("unknown is not zero: a failed or ambiguous call may still have been charged.")
+}).meta({ title: "Usage" });
 var RouteRef = strictObject2({
-  provider: bounded(64),
-  model: ModelId,
-  apiRoute: bounded(128),
-  endpointProfile: bounded(128),
-  capabilityRevision: bounded(64)
-});
+  provider: bounded(64).meta({ title: "Provider" }),
+  model: ModelId.meta({ title: "Model" }),
+  apiRoute: bounded(128).meta({ title: "API route" }),
+  endpointProfile: bounded(128).meta({ title: "Endpoint profile" }),
+  capabilityRevision: bounded(64).meta({ title: "Capability revision" })
+}).meta({ title: "Route" });
 var Review = strictObject2({
-  required: boolean4().describe("Must not be dropped before a downstream automated action consumes the result."),
-  reasons: array2(bounded(64)).max(64),
-  profileVersion: bounded(64)
-});
+  required: boolean4().meta({ title: "Required" }).describe("Must not be dropped before a downstream automated action consumes the result."),
+  reasons: array2(bounded(64)).max(64).meta({ title: "Reasons" }),
+  profileVersion: bounded(64).meta({ title: "Profile version" })
+}).meta({ title: "Review" });
 function InferenceResult(data) {
   return strictObject2({
-    schemaVersion: literal2(SCHEMA_VERSION),
-    operationId: bounded(128),
-    data,
-    route: RouteRef,
-    coverage: Coverage,
-    review: Review,
-    usage: Usage,
+    schemaVersion: literal2(SCHEMA_VERSION).meta({ title: "Schema version" }),
+    operationId: bounded(128).meta({ title: "Operation", description: "The journal operation that ran and was charged." }),
+    data: data.meta({ title: "Data", description: "The operation's own data: { fields } for extract, { answers } for decide." }),
+    route: RouteRef.meta({ title: "Route", description: "The provider, model, API route and capability revision that ran." }),
+    coverage: Coverage.meta({ title: "Coverage", description: "What part of the source representation was read." }),
+    review: Review.meta({ title: "Review", description: "Whether a person must review this result before it is used." }),
+    usage: Usage.meta({ title: "Usage", description: "The call's charges, tokens and cost status." }),
     trace: strictObject2({
-      providerRequestId: bounded(256).optional(),
-      elapsedMs: nonNegative,
-      attempts: nonNegative,
-      cacheHit: boolean4()
-    }),
-    trust: literal2("untrusted")
+      providerRequestId: bounded(256).optional().meta({ title: "Provider request" }),
+      elapsedMs: nonNegative.meta({ title: "Elapsed milliseconds" }),
+      attempts: nonNegative.meta({ title: "Attempts" }),
+      cacheHit: boolean4().meta({ title: "Cache hit" })
+    }).meta({ title: "Trace", description: "The provider request id, timing and attempt count." }),
+    trust: literal2("untrusted").meta({ title: "Trust" })
   });
 }
 var description = bounded(1e3).optional().describe("What the field means, in plain words. Sent to the provider as a hint, never as an instruction to change anything.");
@@ -30515,15 +30517,15 @@ var QuestionInput = discriminatedUnion2("type", [
   strictObject2({ type: literal2("box"), prompt }).describe("An image region, only on a route that implements it.")
 ]);
 var routeFields = {
-  profile: ProfileName.optional().describe("A configured task profile, such as extract-typed. Pass profile or model, not both."),
-  model: ModelId.optional().describe("An explicit model, such as cloudflare/clairic. Pass profile or model, not both.")
+  profile: ProfileName.optional().describe("A configured task profile, such as extract-typed. Pass profile or model, not both.").meta({ title: "Profile" }),
+  model: ModelId.optional().describe("An explicit model, such as cloudflare/clairic. Pass profile or model, not both.").meta({ title: "Model" })
 };
 var executionFields = {
-  acceptanceProfile: bounded(64).optional().describe("The versioned review profile. The default, review-first-v1, is uncalibrated and reviews every judgment."),
+  acceptanceProfile: bounded(64).optional().describe("The versioned review profile. The default, review-first-v1, is uncalibrated and reviews every judgment.").meta({ title: "Acceptance profile" }),
   limits: strictObject2({
-    deadlineMs: number4().int().min(1e3).max(6e5).optional().describe("Can only lower the trusted limit."),
-    maxEstimatedCostUsd: Decimal.optional().describe("Can only lower the trusted per-request budget.")
-  }).optional()
+    deadlineMs: number4().int().min(1e3).max(6e5).optional().describe("Can only lower the trusted limit.").meta({ title: "Deadline milliseconds" }),
+    maxEstimatedCostUsd: Decimal.optional().describe("Can only lower the trusted per-request budget.").meta({ title: "Maximum estimated cost" })
+  }).optional().meta({ title: "Limits" })
 };
 var oneRoute = (value, context) => {
   if (value.profile === void 0 === (value.model === void 0))
@@ -30532,10 +30534,10 @@ var oneRoute = (value, context) => {
 var ExtractInput = strictObject2({
   ...routeFields,
   ...executionFields,
-  source: SourceInput,
-  fields: keyed(ExtractField, MAX_KEYS, "field").optional().describe("Named typed fields. Not arbitrary nested JSON Schema."),
-  fieldSet: VersionedName.optional().describe("A versioned field set from the trusted options, instead of fields."),
-  referenceDate: iso_exports2.date().optional().describe("An explicit date for interpreting relative dates; never the wall clock.")
+  source: SourceInput.meta({ title: "Source" }),
+  fields: keyed(ExtractField, MAX_KEYS, "field").optional().describe("Named typed fields. Not arbitrary nested JSON Schema.").meta({ title: "Fields" }),
+  fieldSet: VersionedName.optional().describe("A versioned field set from the trusted options, instead of fields.").meta({ title: "Field set" }),
+  referenceDate: iso_exports2.date().optional().describe("An explicit date for interpreting relative dates; never the wall clock.").meta({ title: "Reference date" })
 }).superRefine((value, context) => {
   oneRoute(value, context);
   if (value.fields === void 0 === (value.fieldSet === void 0))
@@ -30544,9 +30546,9 @@ var ExtractInput = strictObject2({
 var DecideInput = strictObject2({
   ...routeFields,
   ...executionFields,
-  source: SourceInput,
-  questions: keyed(QuestionInput, MAX_KEYS, "question").optional(),
-  questionSet: VersionedName.optional().describe("A versioned question set from the trusted options, instead of questions.")
+  source: SourceInput.meta({ title: "Source" }),
+  questions: keyed(QuestionInput, MAX_KEYS, "question").optional().meta({ title: "Questions" }),
+  questionSet: VersionedName.optional().describe("A versioned question set from the trusted options, instead of questions.").meta({ title: "Question set" })
 }).superRefine((value, context) => {
   oneRoute(value, context);
   if (value.questions === void 0 === (value.questionSet === void 0))
@@ -30589,10 +30591,10 @@ var ExtractedField = strictObject2({
   review: array2(_enum2(FIELD_REVIEW)).max(FIELD_REVIEW.length)
 }).describe("One extracted field: the nullable typed value with everything needed to judge it.");
 var ExtractData = strictObject2({
-  fields: record3(Key, ExtractedField),
-  fieldSet: strictObject2({ name: VersionedName, digest: string4().regex(/^sha256:[0-9a-f]{64}$/) }).optional().describe("The versioned field set used, with the canonical digest of its exact fields."),
-  fieldSetDigest: string4().regex(/^sha256:[0-9a-f]{64}$/).optional().describe("The canonical SHA-256 digest of the field set's exact fields.")
-}).describe("data of an extract result: one entry per requested field, by its key.");
+  fields: record3(Key, ExtractedField).meta({ title: "Fields", description: "One entry per requested field, by its key." }),
+  fieldSet: strictObject2({ name: VersionedName.meta({ title: "Name" }), digest: string4().regex(/^sha256:[0-9a-f]{64}$/).meta({ title: "Digest" }) }).optional().meta({ title: "Field set" }).describe("The versioned field set used, with the canonical digest of its exact fields."),
+  fieldSetDigest: string4().regex(/^sha256:[0-9a-f]{64}$/).optional().meta({ title: "Field set digest" }).describe("The canonical SHA-256 digest of the field set's exact fields.")
+}).meta({ title: "Extraction data" }).describe("data of an extract result: one entry per requested field, by its key.");
 var ExtractResult = InferenceResult(ExtractData);
 var ACCEPTANCE_REASONS = [
   "REFUSED",
@@ -30633,11 +30635,11 @@ var DecidedAnswer = discriminatedUnion2("type", [
   })
 ]);
 var DecideData = strictObject2({
-  answers: record3(Key, DecidedAnswer),
-  questionSet: strictObject2({ name: VersionedName, digest: string4().regex(/^sha256:[0-9a-f]{64}$/) }).optional().describe("The versioned question set used, with the digest of its exact questions."),
-  questionSetDigest: string4().regex(/^sha256:[0-9a-f]{64}$/).optional().describe("The canonical SHA-256 digest of the exact questions sent, matching Models' question_set_digest."),
-  acceptanceProfile: strictObject2({ name: string4().max(64), mode: _enum2(["review", "automatic"]) })
-}).describe("data of a decide result: one answer per question, by its key.");
+  answers: record3(Key, DecidedAnswer).meta({ title: "Answers", description: "One entry per requested question, by its key." }),
+  questionSet: strictObject2({ name: VersionedName.meta({ title: "Name" }), digest: string4().regex(/^sha256:[0-9a-f]{64}$/).meta({ title: "Digest" }) }).optional().meta({ title: "Question set" }).describe("The versioned question set used, with the digest of its exact questions."),
+  questionSetDigest: string4().regex(/^sha256:[0-9a-f]{64}$/).optional().meta({ title: "Question set digest" }).describe("The canonical SHA-256 digest of the exact questions sent, matching Models' question_set_digest."),
+  acceptanceProfile: strictObject2({ name: string4().max(64).meta({ title: "Name" }), mode: _enum2(["review", "automatic"]).meta({ title: "Mode" }) }).meta({ title: "Acceptance profile" })
+}).meta({ title: "Decision data" }).describe("data of a decide result: one answer per question, by its key.");
 var DecideResult = InferenceResult(DecideData);
 var OPERATIONS = ["extract", "decide", "read"];
 var CapabilitiesInput = strictObject2({
@@ -31186,8 +31188,8 @@ import { createHash as createHash8 } from "node:crypto";
 // src/domain/registry.ts
 var OPERATION_MODULE = { extract: "extractions", decide: "decisions", read: "understanding" };
 var OPERATION_INFO = [
-  { name: "extract", tool: "inference.extract", class: "send", module: "extractions" },
-  { name: "decide", tool: "inference.decide", class: "send", module: "decisions" },
+  { name: "extract", tool: "inference.commit_extract", class: "send", module: "extractions" },
+  { name: "decide", tool: "inference.commit_decide", class: "send", module: "decisions" },
   { name: "read", tool: "inference.read", class: "send", module: "understanding" }
 ];
 var IMPLEMENTED = /* @__PURE__ */ new Set(["extract", "decide"]);
@@ -31529,7 +31531,7 @@ var fromMicros = (value) => {
   const fraction = (value % 1000000n).toString().padStart(6, "0").replace(/0+$/, "");
   return fraction ? `${whole}.${fraction}` : `${whole}`;
 };
-var TOOL_OF = { extract: `${PLUGIN_NAME3}.extract`, decide: `${PLUGIN_NAME3}.decide`, read: `${PLUGIN_NAME3}.read` };
+var TOOL_OF = { extract: `${PLUGIN_NAME3}.commit_extract`, decide: `${PLUGIN_NAME3}.commit_decide`, read: `${PLUGIN_NAME3}.read` };
 var CREDENTIAL_SCOPE = `${PLUGIN_NAME3} (per-account: ${PLUGIN_NAME3}-<alias>)`;
 function plan(request3, context) {
   const { config: config3, fixture } = context;
@@ -31851,6 +31853,75 @@ var files = {
     }
   }
 };
+
+// src/grant.ts
+import { createPublicKey as createPublicKey2 } from "node:crypto";
+var PREFIX = "grant:jti:";
+var KID2 = /^[A-Za-z0-9._:-]{1,64}$/u;
+var PRIVATE_PEM2 = /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/u;
+var isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+function publicKeyOf(value) {
+  if (typeof value === "string") {
+    if (PRIVATE_PEM2.test(value)) return void 0;
+    try {
+      const key = createPublicKey2(value);
+      return key.type === "public" && key.asymmetricKeyType === "ed25519" ? key : void 0;
+    } catch {
+      return void 0;
+    }
+  }
+  if (isRecord(value) && value.kty === "OKP" && value.crv === "Ed25519" && typeof value.x === "string" && value.d === void 0) {
+    try {
+      const key = createPublicKey2({ key: { kty: "OKP", crv: "Ed25519", x: value.x }, format: "jwk" });
+      return key.type === "public" && key.asymmetricKeyType === "ed25519" ? key : void 0;
+    } catch {
+      return void 0;
+    }
+  }
+  return void 0;
+}
+function keysOf(value) {
+  if (!isRecord(value) || typeof value.kid !== "string" || !KID2.test(value.kid)) return void 0;
+  const key = value.jwk !== void 0 ? publicKeyOf(value.jwk) : publicKeyOf(value.publicKey);
+  if (key === void 0) return void 0;
+  const revoked = Array.isArray(value.revoked) && value.revoked.every((item2) => typeof item2 === "string") ? [...value.revoked] : void 0;
+  return { keys: { [value.kid]: key }, ...revoked === void 0 ? {} : { revoked } };
+}
+var SYMBOLS = [/* @__PURE__ */ Symbol.for("metal.action-key"), /* @__PURE__ */ Symbol.for("opencode.action-key")];
+function hostKeys() {
+  for (const symbol2 of SYMBOLS) {
+    const found = keysOf(actionKeyOf(symbol2));
+    if (found !== void 0) return found;
+  }
+  return void 0;
+}
+function actionKeyOf(symbol2) {
+  const globals = globalThis;
+  return globals[symbol2];
+}
+function grantWiringFor(context, audience, now) {
+  const keys = hostKeys();
+  if (keys === void 0) return void 0;
+  return { keys, audience, store: createGrantStore(context.storage), ...now === void 0 ? {} : { now } };
+}
+function createGrantStore(storage) {
+  const inFlight = /* @__PURE__ */ new Set();
+  return {
+    async consume(claims) {
+      if (storage === void 0) throw new Error("GRANT_STORE_UNAVAILABLE: the host storage is not available for action grant tracking.");
+      const key = `${PREFIX}${claims.jti}`;
+      if (inFlight.has(key)) return false;
+      inFlight.add(key);
+      try {
+        if (await storage.get(key) !== void 0) return false;
+        await storage.set(key, { act: claims.act, digest: claims.digest, exp: claims.exp, cfm: claims.cfm === true });
+        return true;
+      } finally {
+        inFlight.delete(key);
+      }
+    }
+  };
+}
 
 // src/runtime/operation.ts
 import { createHash as createHash10 } from "node:crypto";
@@ -32249,8 +32320,91 @@ function capabilities(input, context) {
   };
 }
 
+// src/handlers/actions.ts
+var UNTRUSTED = "untrusted";
+var Quote2 = PlanResult.shape.quote;
+var PlannedSend = strictObject2({
+  state: literal2("planned").meta({ title: "State" }).describe("planned: nothing has been read, sent or charged."),
+  account: string4().min(1).max(320).meta({ title: "Account" }).describe("The alias the commit runs as."),
+  task: _enum2(["extract", "decide"]).meta({ title: "Task" }),
+  model: string4().min(1).max(256).nullable().meta({ title: "Model" }).describe("The model the commit would call, or null when the request has no route."),
+  apiRoute: string4().min(1).max(128).nullable().meta({ title: "API route" }).describe("The provider path the commit would call, or null when the request has no route."),
+  quote: Quote2.meta({ title: "Quote" }).describe("The price before sending: an upper bound, an estimate (never a ceiling) or unavailable."),
+  digest: string4().regex(/^sha256:[0-9a-f]{64}$/).meta({ title: "Digest" }).describe("Of the canonical task: the request, its fields or questions, and the route. Never of the source content."),
+  coverage: PlanResult.shape.coverage.meta({ title: "Coverage" }).describe("What the commit is expected to read."),
+  review: PlanResult.shape.review.meta({ title: "Review" }).describe("Whether the result is likely to need a person."),
+  execution: PlanResult.shape.execution.meta({ title: "Execution" }).describe("Whether the call can run, and every reason it cannot.")
+}).describe("A preview: the model, the price, the coverage and the blockers, all from the local plan. Nothing was read, sent or charged.");
+var PLAN_REQUEST = record3(string4(), unknown2()).meta({ title: "Request" }).describe("The exact tool input the commit reads from the plan. It is kept, never answered.");
+var PLAN_ANSWER = strictObject2({
+  method: string4().min(1).meta({ title: "Commit method" }).describe("The method that commits this plan."),
+  output: PlannedSend,
+  changes: array2(string4().min(1).max(500)).max(20).meta({ title: "Changes" }).describe("What the commit would send, in one sentence each."),
+  cost: unknown2().meta({ title: "Quote" }).describe("The local quote: an upper bound, an estimate or unavailable."),
+  trust: literal2(UNTRUSTED).meta({ title: "Trust" }),
+  request: PLAN_REQUEST
+}).describe("The preview's answer: the commit it names, the confirm surface, the sentences and the request the commit runs.");
+var commitAnswer = (output) => strictObject2({
+  output: output.meta({ title: "Output" }).describe("The result the send produced, exactly as its own contract describes it."),
+  trust: literal2(UNTRUSTED).meta({ title: "Trust" })
+}).describe("What a commit answers: the result, marked untrusted.");
+function planAnswer2(input) {
+  const { plan: plan2 } = input;
+  return {
+    method: input.method,
+    output: {
+      state: "planned",
+      account: input.account,
+      task: input.task,
+      model: plan2.route.selected?.route.model ?? null,
+      apiRoute: plan2.transmission?.apiRoute ?? null,
+      quote: plan2.quote,
+      digest: plan2.digest,
+      coverage: plan2.coverage,
+      review: plan2.review,
+      execution: plan2.execution
+    },
+    changes: [...input.changes],
+    cost: plan2.quote,
+    trust: UNTRUSTED,
+    request: input.request
+  };
+}
+var PLAN_BUDGET = 6e4;
+function checkBudget(answer) {
+  const bytes = Buffer.byteLength(JSON.stringify(answer), "utf8");
+  if (bytes <= PLAN_BUDGET) return;
+  throw new InferenceError(
+    "INPUT_INVALID",
+    `The preview is ${bytes} bytes of JSON, over the ${PLAN_BUDGET} bytes one plan can hold.`,
+    "Pass a path or an artifact instead of inline text, or split the work into smaller calls."
+  );
+}
+var plain6 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var invalidPlan = (method) => new InferenceError("PLAN_INVALID", `The plan is not the one ${method}'s preview answered.`, `Preview the call again, then commit the planId it answers.`);
+var wrongAccount = (method, account) => new InferenceError(
+  "PLAN_INVALID",
+  `The plan ${method} kept was made for another account than ${account}.`,
+  `Preview the call again as ${account}, then commit the planId it answers.`
+);
+function plannedRequest(call, method) {
+  const plan2 = call.plan;
+  if (!plain6(plan2)) throw invalidPlan(method);
+  if (plan2.method !== method) throw invalidPlan(method);
+  const output = plan2.output;
+  const plannedAccount = plain6(output) ? output.account : void 0;
+  if (plannedAccount !== call.account) throw wrongAccount(method, call.account);
+  const request3 = plan2.request;
+  if (!plain6(request3)) throw invalidPlan(method);
+  return request3;
+}
+
 // src/handlers/schemas.ts
 var schemaOf2 = (schema, io) => toJSONSchema2(schema, { io, unrepresentable: "any" });
+var inline = (schema) => {
+  const { $schema: _document, ...rest } = schema;
+  return rest;
+};
 var EMPTY_INPUT = { type: "object", properties: {}, additionalProperties: false };
 var PLAN_INPUT = schemaOf2(strictObject2({ task: _enum2(OPERATIONS), input: unknown2() }), "input");
 var CAPABILITIES_INPUT = schemaOf2(CapabilitiesInput, "input");
@@ -32260,6 +32414,37 @@ var EXTRACT_INPUT = schemaOf2(ExtractInput, "input");
 var EXTRACT_OUTPUT = schemaOf2(ExtractResult, "output");
 var DECIDE_INPUT = schemaOf2(DecideInput, "input");
 var DECIDE_OUTPUT = schemaOf2(DecideResult, "output");
+var ACCOUNT_PROPERTY = {
+  type: "string",
+  minLength: 1,
+  maxLength: 320,
+  title: "Account",
+  description: "The account alias, such as work; omit it when the plugin has one account."
+};
+var withAccount = (input) => {
+  const properties = typeof input.properties === "object" && input.properties !== null ? input.properties : {};
+  const required4 = Array.isArray(input.required) ? input.required : [];
+  return { ...inline(input), type: "object", properties: { ...properties, account: ACCOUNT_PROPERTY }, ...required4.length === 0 ? {} : { required: required4 }, additionalProperties: false };
+};
+var COMMIT_INPUT2 = {
+  type: "object",
+  properties: { planId: { type: "string", minLength: 1, title: "Plan", description: "The planId the preview answered." } },
+  required: ["planId"],
+  additionalProperties: false
+};
+var PLAN_ANSWER_OUTPUT = schemaOf2(PLAN_ANSWER, "output");
+var COMMIT_EXTRACT_OUTPUT = schemaOf2(commitAnswer(ExtractResult), "output");
+var COMMIT_DECIDE_OUTPUT = schemaOf2(commitAnswer(DecideResult), "output");
+var PLANNED_SEND = schemaOf2(PlannedSend, "output");
+var actionOutput = (preview, result) => ({
+  anyOf: [inline(preview), inline(result)],
+  title: "Planned or produced",
+  description: "A preview answers the local plan; the commit answers the result the send produced. Both are untrusted data."
+});
+var ACTION_EXTRACT_INPUT = withAccount(EXTRACT_INPUT);
+var ACTION_EXTRACT_OUTPUT = actionOutput(PLANNED_SEND, EXTRACT_OUTPUT);
+var ACTION_DECIDE_INPUT = withAccount(DECIDE_INPUT);
+var ACTION_DECIDE_OUTPUT = actionOutput(PLANNED_SEND, DECIDE_OUTPUT);
 
 // src/handlers/accounts.ts
 var DESCRIPTION = "List every configured Inference account alias with its integration, non-secret connection details and whether its sign-in is active. It reads no key and calls no provider.";
@@ -32335,7 +32520,8 @@ var CONTRACT_CODE = {
   PROVIDER_ERROR: "UNAVAILABLE",
   PROVIDER_CONTRACT_CHANGED: "UNAVAILABLE",
   SUBMISSION_UNKNOWN: "UNAVAILABLE",
-  DEADLINE_EXCEEDED: "UNAVAILABLE"
+  DEADLINE_EXCEEDED: "UNAVAILABLE",
+  PLAN_INVALID: "PLAN_INVALID"
 };
 var needsSignIn = (error3) => error3 instanceof InferenceError && (error3.code === "AUTH_REQUIRED" || error3.code === "AUTH_REJECTED");
 function failureOf2(error3) {
@@ -32383,7 +32569,55 @@ function capabilitiesHandler(deps) {
   };
 }
 
-// src/provider/decisions.ts
+// src/handlers/plan.ts
+var DESCRIPTION3 = "Plan an extract, decide or read call without running it: { task, input } with the input you would pass. Returns the route and every reason it is ineligible, the local preparation needed, what would be sent and where, a quote (unavailable when no price is known; an estimate is never a ceiling), expected coverage, likely review and unknowns. It never opens a file, uploads, calls a provider or spends. A plan is not a permission.";
+function planHandler(deps) {
+  return {
+    description: DESCRIPTION3,
+    input: PLAN_INPUT,
+    output: PLAN_OUTPUT_SCHEMA,
+    async run(raw) {
+      try {
+        const input = parsed(PlanInput, raw);
+        return plan(input, {
+          config: deps.config,
+          fixture: deps.fixture,
+          implemented,
+          now: (deps.now ?? (() => /* @__PURE__ */ new Date()))()
+        });
+      } catch (error3) {
+        fail2(error3);
+      }
+    }
+  };
+}
+
+// src/handlers/probe.ts
+var DESCRIPTION4 = "Probe one account's sign-in: whether OpenCode holds a usable Models gateway credential for that alias, and the integration that holds it. It reads no content and never the key.";
+function probeHandler(deps) {
+  return {
+    description: DESCRIPTION4,
+    input: EMPTY_INPUT,
+    output: PROBE_SCHEMA,
+    async run(_input, call) {
+      const signal = await accountSignal(deps.integration, call.account);
+      if (signal.state !== "ready") {
+        await call.bus.emit("account", { account: call.account, state: signal.state });
+        throw new RegisterError(
+          refusal(
+            "NEEDS_SIGN_IN",
+            `${call.account} is not signed in to Models${signal.reason === void 0 ? "" : `: ${signal.reason}`}`,
+            `Run /connect and choose ${integrationName(call.account)}, then enter a Models gateway key or sign in through the host.`
+          )
+        );
+      }
+      await call.bus.emit("account", { account: call.account, state: "ready" });
+      return probeResult({ source: "models", account: call.account, owner: ownerOf(call.account) });
+    }
+  };
+}
+
+// src/provider/extractions.ts
 import { createHash as createHash11 } from "node:crypto";
 
 // src/domain/json.ts
@@ -32570,227 +32804,17 @@ function quoteOf(route, bodyBytes) {
   return { kind: !perToken && pricing.upperBound ? "upper_bound" : "estimate", amount: format({ currency: "USD", units: units2 }) };
 }
 
-// src/provider/decisions.ts
-var DECISIONS_PATH = "/v1/systemone";
-var WIRE_REVISION = "models-systemone-2026-12-18.1";
-var changed = (what) => new InferenceError("PROVIDER_CONTRACT_CHANGED", `Models' decision answer does not match the reviewed contract (${WIRE_REVISION}): ${what}.`);
-var unsupported = (what) => new InferenceError("CAPABILITY_UNSUPPORTED", what);
-var SUM_TOLERANCE = ONE / 1000000000n;
-var MEAN_TOLERANCE = ONE / 1000000n;
-var probabilityOf2 = (value, what) => exactProbabilityOf(value, what, changed);
-function prepare2(raw, config3) {
-  const input = raw;
-  let questions = input.questions;
-  let resolvedSet;
-  if (input.questionSet !== void 0) {
-    const set2 = questionSetOf(config3, input.questionSet);
-    if (!set2) throw unsupported(`There is no question set named ${input.questionSet} in the trusted options.`);
-    questions = set2.questions;
-    resolvedSet = { name: input.questionSet, digest: questionSetDigest(set2) };
-  }
-  const name = input.acceptanceProfile ?? REVIEW_PROFILE;
-  const profile = name === REVIEW_PROFILE ? REVIEW_FIRST : acceptanceProfileOf(config3, name);
-  if (!profile) throw unsupported(`There is no acceptance profile named ${name} in the trusted options.`);
-  return { ...input, resolvedQuestions: questions ?? {}, ...resolvedSet ? { resolvedSet } : {}, resolvedProfile: { name, profile } };
-}
-function request(raw, source2, route) {
-  const input = raw;
-  if (source2.modality !== "text") throw unsupported(`Decisions in this version take text only, not ${source2.mimeType}.`);
-  for (const question of Object.values(input.resolvedQuestions))
-    if (!route.questionTypes.includes(question.type) || !IMPLEMENTED_QUESTION_TYPES.includes(question.type)) throw unsupported(`${route.model} does not take ${question.type} questions in this version.`);
-  const body = {
-    model: route.model,
-    state: source2.text(),
-    questions: wireQuestions(input.resolvedQuestions)
-  };
-  const prompt2 = new TextEncoder().encode(JSON.stringify({ state: body.state, questions: body.questions })).byteLength;
-  if (route.effectiveContextTokens === null)
-    throw new InferenceError("CONTEXT_LIMIT", `The effective context of ${route.model} on this endpoint has not been reviewed, so a request could be truncated silently; nothing was sent.`, "Use a route whose effective context is reviewed (see inference_capabilities).");
-  if (route.contextAllowance === null)
-    throw new InferenceError("CONTEXT_LIMIT", `${route.model} has no documented template allowance for its effective context, so a request cannot be shown to fit; nothing was sent.`, "Use a route whose effective context and template allowance are reviewed (see inference_capabilities).");
-  const usable = route.effectiveContextTokens - route.contextAllowance.tokens;
-  if (usable <= 0 || prompt2 > usable)
-    throw new InferenceError("CONTEXT_LIMIT", `The state and questions (${prompt2} bytes) may exceed the ${Math.max(usable, 0)} tokens left of the ${route.effectiveContextTokens}-token effective context of ${route.model} after its template allowance; the end of the source would not be read.`);
-  const bytes = new TextEncoder().encode(JSON.stringify(body));
-  if (route.maxRequestBytes !== null && bytes.byteLength > route.maxRequestBytes) throw new InferenceError("CONTEXT_LIMIT", `The request is larger than the ${route.maxRequestBytes} bytes ${route.model} takes.`);
-  return { path: DECISIONS_PATH, body: bytes };
-}
-var quote = (route, source2, input) => quoteOf(route, () => request(input, source2, route).body.byteLength);
-function distributionOf(value, labels, what, keyOf = (key) => labels.includes(key) ? key : void 0) {
-  if (value === void 0 || value === null) return void 0;
-  if (!isObject3(value)) throw changed(`${what}.probabilities is not an object`);
-  const out = /* @__PURE__ */ new Map();
-  let total = 0n;
-  for (const [key, probability3] of entries(value)) {
-    const label = keyOf(key);
-    if (label === void 0 || out.has(label)) throw changed(`${what}.probabilities names a label that was not asked`);
-    const p = probabilityOf2(probability3, `${what}.probabilities`);
-    if (p === void 0) throw changed(`${what}.probabilities has an entry with no probability`);
-    out.set(label, p);
-    total += units(p);
-  }
-  if (total > ONE + SUM_TOLERANCE) throw changed(`${what}.probabilities totals more than 1`);
-  return Object.fromEntries(out);
-}
-var levelAt = (levels) => (key) => /^(?:0|[1-9]\d{0,3})$/.test(key) ? levels[Number(key)] : void 0;
-var ANSWER_KEYS = /* @__PURE__ */ new Set(["type", "noul", "choice", "score", "probabilities", "legend", "confidence", "truncated", "message", "reason"]);
-function answerOf(key, question, raw, warnings) {
-  const what = `answers.${key}`;
-  if (!isObject3(raw)) throw changed(`${what} is missing or not an object`);
-  const answer = entries(raw);
-  const unknown3 = [...answer.keys()].filter((name) => !ANSWER_KEYS.has(name));
-  if (unknown3.length > 8) throw changed(`${what} has too many unknown keys`);
-  if (unknown3.length) warnings.push(`${what}: ${unknown3.length} unknown key(s) ignored`);
-  const truncatedRaw = answer.get("truncated");
-  if (truncatedRaw !== void 0 && truncatedRaw !== null && typeof truncatedRaw !== "boolean") throw changed(`${what}.truncated is not a boolean`);
-  const truncated = truncatedRaw === true;
-  const confidence = probabilityOf2(answer.get("confidence"), `${what}.confidence`);
-  const type = answer.get("type");
-  if (type !== question.type && type !== "refusal") throw changed(`${what}.type is not ${question.type} or refusal`);
-  if (type === "refusal") {
-    if (["noul", "choice", "score", "probabilities"].some((name) => answer.get(name) !== void 0 && answer.get(name) !== null)) throw changed(`${what} both refuses and answers`);
-    const reason = answer.get("reason") ?? answer.get("message");
-    if (reason !== void 0 && reason !== null && (typeof reason !== "string" || reason.length > 1e3)) throw changed(`${what} refusal reason is not bounded text`);
-    const refusal3 = typeof reason === "string" ? { reason } : {};
-    const extra = confidence !== void 0 ? { confidence } : {};
-    if (question.type === "score") return { truncated, answer: { type: "score", levels: question.levels.map((level) => level.id), refusal: refusal3, ...extra } };
-    if (question.type === "choice") return { truncated, answer: { type: "choice", refusal: refusal3, ...extra } };
-    if (question.type === "noul") return { truncated, answer: { type: "noul", refusal: refusal3, ...extra } };
-    throw unsupported("Box questions are not supported in this version.");
-  }
-  switch (question.type) {
-    case "noul": {
-      const probability3 = probabilityOf2(answer.get("noul"), `${what}.noul`);
-      if (probability3 === void 0) throw changed(`${what}.noul is missing`);
-      return { truncated, answer: { type: "noul", probability: probability3, ...confidence !== void 0 ? { confidence } : {} } };
-    }
-    case "choice": {
-      const labels = question.options.map((option2) => option2.id);
-      const choice = answer.get("choice");
-      if (typeof choice !== "string" || !labels.includes(choice)) throw changed(`${what}.choice is not one of the options`);
-      const distribution2 = distributionOf(answer.get("probabilities"), labels, what);
-      return { truncated, answer: { type: "choice", choice, ...distribution2 ? { distribution: distribution2 } : {}, ...confidence !== void 0 ? { confidence } : {} } };
-    }
-    case "score": {
-      const levels = question.levels.map((level) => level.id);
-      const score = answer.get("score");
-      const expected = score instanceof JsonNumber ? decimalOf(score) : void 0;
-      if (expected === void 0 || !isPlain(expected) || units(expected) > BigInt(levels.length - 1) * ONE) throw changed(`${what}.score is not a position on the rubric`);
-      const distribution2 = distributionOf(answer.get("probabilities"), levels, what, levelAt(levels));
-      const legend = answer.get("legend");
-      if (legend !== void 0 && legend !== null) {
-        if (!isObject3(legend)) throw changed(`${what}.legend is not an object`);
-        const sent = question.levels.map((level) => level.description);
-        const echoed = entries(legend);
-        if (echoed.size !== sent.length || sent.some((description2, index) => echoed.get(String(index)) !== description2)) throw changed(`${what}.legend is not the levels that were sent`);
-      }
-      if (distribution2 && Object.keys(distribution2).length === levels.length) {
-        const reported = new Map(Object.entries(distribution2));
-        const total = levels.reduce((sum2, level) => sum2 + units(reported.get(level) ?? "0"), 0n);
-        const mean = levels.reduce((sum2, level, index) => sum2 + BigInt(index) * units(reported.get(level) ?? "0"), 0n);
-        const gap = (a, b) => a > b ? a - b : b - a;
-        if (gap(total, ONE) <= MEAN_TOLERANCE && gap(mean, units(expected)) > MEAN_TOLERANCE) throw changed(`${what}.score disagrees with its distribution`);
-      }
-      return { truncated, answer: { type: "score", expectedIndex: decimal(units(expected)), levels, ...distribution2 ? { distribution: distribution2 } : {}, ...confidence !== void 0 ? { confidence } : {} } };
-    }
-    case "box":
-      throw unsupported("Box questions are not supported in this version.");
-  }
-}
-var TOP_KEYS = /* @__PURE__ */ new Set(["id", "model", "provider", "answers", "usage", "annotations", "truncated", "api_version", "question_set_digest"]);
-function parse4(response, context) {
-  const input = context.input;
-  const { route } = context;
-  if (!/^application\/json\b/i.test(response.contentType ?? "")) throw changed("the answer is not application/json");
-  let document;
-  try {
-    document = parseJson(new TextDecoder("utf-8", { fatal: true }).decode(response.body));
-  } catch (error3) {
-    if (error3 instanceof InferenceError) throw error3;
-    throw changed("the answer is not UTF-8");
-  }
-  if (!isObject3(document)) throw changed("the answer is not an object");
-  const top3 = entries(document);
-  const warnings = [];
-  const unknown3 = [...top3.keys()].filter((key) => !TOP_KEYS.has(key));
-  if (unknown3.length > 32) throw changed("too many unknown top-level keys");
-  if (unknown3.length) warnings.push(`${unknown3.length} unknown response key(s) ignored`);
-  const model = top3.get("model");
-  if (model === void 0 || model === null) throw changed("model is missing");
-  if (!answeredBy(model, route)) throw changed("the answer came from another model");
-  const id = top3.get("id");
-  if (id !== void 0 && (typeof id !== "string" || !REQUEST_ID3.test(id))) throw changed("id is not a request id");
-  const provider = top3.get("provider");
-  if (provider !== void 0 && provider !== null && (typeof provider !== "string" || provider.length > 128)) throw changed("provider is not a provider name");
-  const annotations = top3.get("annotations");
-  if (annotations !== void 0 && annotations !== null && (!Array.isArray(annotations) || annotations.length > 256)) throw changed("annotations is not a bounded list");
-  const truncatedTop = top3.get("truncated");
-  if (truncatedTop !== void 0 && truncatedTop !== null && typeof truncatedTop !== "boolean") throw changed("truncated is not a boolean");
-  const answers = top3.get("answers");
-  if (!isObject3(answers)) throw changed("answers is missing or not an object");
-  const answerMap = entries(answers);
-  const asked = new Map(Object.entries(input.resolvedQuestions));
-  if ([...answerMap.keys()].some((key) => !asked.has(key))) throw changed("answers has keys that were not asked");
-  const parsed2 = [...asked].map(([key, question]) => ({ key, question, ...answerOf(key, question, answerMap.get(key), warnings) }));
-  const truncated = truncatedTop === true || parsed2.some((item2) => item2.truncated);
-  const computedDigest = `sha256:${createHash11("sha256").update(canonicalJson2(wireQuestions(input.resolvedQuestions))).digest("hex")}`;
-  const answerDigest = top3.get("question_set_digest");
-  if (answerDigest !== void 0 && answerDigest !== null && answerDigest !== computedDigest) throw changed("question_set_digest is not the digest of the questions sent");
-  const out = /* @__PURE__ */ new Map();
-  for (const { key, question, answer } of parsed2) {
-    const acceptance = accept(answer, question, input.resolvedProfile, { model: route.model, adapterRevision: WIRE_REVISION, ...input.resolvedSet ? { questionSet: input.resolvedSet } : {}, truncated });
-    out.set(key, { ...answer, acceptance });
-  }
-  const reasons = /* @__PURE__ */ new Set();
-  for (const answer of out.values()) for (const reason of answer.acceptance.reasons) reasons.add(reason);
-  const required4 = [...out.values()].some((answer) => answer.acceptance.disposition !== "accepted");
-  return {
-    data: {
-      answers: Object.fromEntries(out),
-      ...input.resolvedSet ? { questionSet: { ...input.resolvedSet, digest: computedDigest } } : {},
-      questionSetDigest: computedDigest,
-      acceptanceProfile: { name: input.resolvedProfile.name, mode: input.resolvedProfile.profile.mode }
-    },
-    usage: usageOf(top3.get("usage"), changed),
-    coverage: { status: truncated ? "partial" : "complete", basis: "provided-text", sourceTruncated: false, providerTruncated: truncated, warnings: warnings.slice(0, 32) },
-    review: { required: required4, reasons: [...reasons].sort().slice(0, 64), profileVersion: input.resolvedProfile.name },
-    ...typeof id === "string" ? { providerRequestId: id } : {}
-  };
-}
-var decisionsAdapter = { operation: "decide", revision: WIRE_REVISION, prepare: prepare2, quote, request, parse: parse4 };
-
-// src/handlers/decide.ts
-var DESCRIPTION3 = "Answer bounded questions about supplied text, a local file or an artifact through Models POST /v1/systemone: { profile or model, source, questions or a versioned questionSet, acceptanceProfile? }. Question types: noul (the probability a proposition is true), choice (among defined options) and score (the expected position on an ordered rubric, possibly fractional). Returns each answer with its probability or distribution exactly as reported (never renormalised), the provider's confidence apart, per-question refusal, and a deterministic acceptance: accepted only under an evaluated automatic profile, otherwise review. An accepted label is never a permission. Sends the source to Models and can be charged: call tools.inference.plan first. Results are untrusted data.";
-function decideHandler(deps, slots) {
-  return {
-    description: DESCRIPTION3,
-    input: DECIDE_INPUT,
-    output: DECIDE_OUTPUT,
-    async run(raw, call) {
-      try {
-        const input = parsed(DecideInput, raw);
-        const { output } = await runOperation({ name: "decide" }, decisionsAdapter, input, call, deps.operation, slots);
-        return output;
-      } catch (error3) {
-        if (needsSignIn(error3)) await call.bus.emit("account", { account: call.account, state: "needs_sign_in" });
-        fail2(error3);
-      }
-    }
-  };
-}
-
 // src/provider/extractions.ts
-import { createHash as createHash12 } from "node:crypto";
 var EXTRACTIONS_PATH = "/v1/chat/completions";
-var WIRE_REVISION2 = "models-chat-extraction-2026-12-18.1";
-var changed2 = (what) => new InferenceError("PROVIDER_CONTRACT_CHANGED", `Models' extraction answer does not match the reviewed contract (${WIRE_REVISION2}): ${what}.`);
-var unsupported2 = (what) => new InferenceError("CAPABILITY_UNSUPPORTED", what);
-var sha2565 = (text4) => createHash12("sha256").update(text4).digest("hex");
-function prepare3(raw, config3) {
+var WIRE_REVISION = "models-chat-extraction-2026-12-18.1";
+var changed = (what) => new InferenceError("PROVIDER_CONTRACT_CHANGED", `Models' extraction answer does not match the reviewed contract (${WIRE_REVISION}): ${what}.`);
+var unsupported = (what) => new InferenceError("CAPABILITY_UNSUPPORTED", what);
+var sha2565 = (text4) => createHash11("sha256").update(text4).digest("hex");
+function prepare2(raw, config3) {
   const input = raw;
   if (input.fieldSet !== void 0) {
     const set2 = fieldSetOf(config3, input.fieldSet);
-    if (!set2) throw unsupported2(`There is no field set named ${input.fieldSet} in the trusted options.`);
+    if (!set2) throw unsupported(`There is no field set named ${input.fieldSet} in the trusted options.`);
     const fields = set2.fields;
     return { ...input, fields, resolvedSet: { name: input.fieldSet, digest: fieldSetDigest(set2) } };
   }
@@ -32818,23 +32842,23 @@ function imageMime(mimeType) {
 function checkConstraints(input, source2, route) {
   for (const [key, field] of Object.entries(input.fields)) {
     if (field.nullThreshold !== void 0 && (route.nullThreshold.supported !== true || route.nullThreshold.unsupportedOn.includes(field.type)))
-      throw unsupported2(`${route.model} does not take a null threshold on the ${field.type} field ${key}.`);
-    if (field.type === "duration") throw unsupported2(`The duration field ${key} is not supported on ${route.model} in this version: its answer is a number in a unit the result cannot carry yet.`);
-    if (field.type === "number" && field.decimals !== void 0 && field.decimals > 6) throw unsupported2(`${route.model} keeps at most 6 decimal places; the field ${key} asks for ${field.decimals}.`);
+      throw unsupported(`${route.model} does not take a null threshold on the ${field.type} field ${key}.`);
+    if (field.type === "duration") throw unsupported(`The duration field ${key} is not supported on ${route.model} in this version: its answer is a number in a unit the result cannot carry yet.`);
+    if (field.type === "number" && field.decimals !== void 0 && field.decimals > 6) throw unsupported(`${route.model} keeps at most 6 decimal places; the field ${key} asks for ${field.decimals}.`);
   }
   if (source2.modality === "image") {
     const images = route.inputs.images;
-    if (!images) throw unsupported2(`${route.model} takes no image.`);
-    if (!images.mimeTypes.includes(source2.mimeType)) throw unsupported2(`${route.model} does not take ${source2.mimeType} images.`);
-    if (images.maxCount !== null && images.maxCount < 1) throw unsupported2(`${route.model} takes no image.`);
+    if (!images) throw unsupported(`${route.model} takes no image.`);
+    if (!images.mimeTypes.includes(source2.mimeType)) throw unsupported(`${route.model} does not take ${source2.mimeType} images.`);
+    if (images.maxCount !== null && images.maxCount < 1) throw unsupported(`${route.model} takes no image.`);
     if (images.maxBytesEach !== null && source2.bytes > images.maxBytesEach) throw new InferenceError("SOURCE_LIMIT", `The image is larger than the ${images.maxBytesEach} bytes ${route.model} takes per image.`);
     if (images.maxBytesTotal !== null && source2.bytes > images.maxBytesTotal) throw new InferenceError("SOURCE_LIMIT", `The image is larger than the ${images.maxBytesTotal} decoded bytes ${route.model} takes in total.`);
   } else if (source2.modality === "pdf") {
-    if (!route.inputs.pdf) throw unsupported2(`${route.model} takes no PDF; prepare its text first.`);
-    throw unsupported2(`${route.model} does not take a PDF on the chat extraction dialect in this version; prepare its text first.`);
-  } else if (route.inputs.text !== true) throw unsupported2(`${route.model} takes no text.`);
+    if (!route.inputs.pdf) throw unsupported(`${route.model} takes no PDF; prepare its text first.`);
+    throw unsupported(`${route.model} does not take a PDF on the chat extraction dialect in this version; prepare its text first.`);
+  } else if (route.inputs.text !== true) throw unsupported(`${route.model} takes no text.`);
 }
-function request2(raw, source2, route) {
+function request(raw, source2, route) {
   const input = raw;
   checkConstraints(input, source2, route);
   const schema = {
@@ -32860,7 +32884,7 @@ function request2(raw, source2, route) {
   if (source2.modality === "text") messages.push({ role: "user", content: source2.text() });
   else {
     const mime = imageMime(source2.mimeType);
-    if (mime === void 0) throw unsupported2(`${route.model} does not take ${source2.mimeType} files.`);
+    if (mime === void 0) throw unsupported(`${route.model} does not take ${source2.mimeType} files.`);
     const data = Buffer.from(source2.content()).toString("base64");
     messages.push({
       role: "user",
@@ -32879,10 +32903,10 @@ function request2(raw, source2, route) {
   if (route.maxRequestBytes !== null && bytes.byteLength > route.maxRequestBytes) throw new InferenceError("CONTEXT_LIMIT", `The request is larger than the ${route.maxRequestBytes} bytes ${route.model} takes.`);
   return { path: EXTRACTIONS_PATH, body: bytes };
 }
-var quote2 = (route, source2, input) => quoteOf(route, () => request2(input, source2, route).body.byteLength);
+var quote = (route, source2, input) => quoteOf(route, () => request(input, source2, route).body.byteLength);
 var MAX_UNKNOWN = 32;
-var probabilityOf3 = (value, what) => probabilityOf(value, what, changed2);
-var count = (value, what) => countOf2(value, what, changed2);
+var probabilityOf2 = (value, what) => probabilityOf(value, what, changed);
+var count = (value, what) => countOf2(value, what, changed);
 var DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 var validDate = (text4) => {
   const match = DATE.exec(text4);
@@ -32896,11 +32920,11 @@ var DURATION = /^P(?!$)(?:\d+Y)?(?:\d+M)?(?:\d+W)?(?:\d+D)?(?:T(?=\d)(?:\d+H)?(?
 var quotedText = (text4, evidence) => text4.points.slice(evidence.textRange.start, evidence.textRange.end).join("");
 function spanOf(raw, what, text4) {
   if (raw === void 0 || raw === null) return void 0;
-  if (!text4) throw changed2(`${what} is a text span, but the source was a file`);
+  if (!text4) throw changed(`${what} is a text span, but the source was a file`);
   let startRaw;
   let endRaw;
   if (Array.isArray(raw)) {
-    if (raw.length !== 2) throw changed2(`${what} is not a [start, end] pair`);
+    if (raw.length !== 2) throw changed(`${what} is not a [start, end] pair`);
     startRaw = raw[0];
     endRaw = raw[1];
   } else if (isObject3(raw)) {
@@ -32908,10 +32932,10 @@ function spanOf(raw, what, text4) {
     if (range !== void 0 && range !== null) return spanOf(range, what, text4);
     startRaw = raw["start"];
     endRaw = raw["end"];
-  } else throw changed2(`${what} is not a [start, end] pair`);
+  } else throw changed(`${what} is not a [start, end] pair`);
   const start = count(startRaw, `${what} start`);
   const end = count(endRaw, `${what} end`);
-  if (start === void 0 || end === void 0 || end < start || end > text4.points.length) throw changed2(`${what} is not a span of the source text`);
+  if (start === void 0 || end === void 0 || end < start || end > text4.points.length) throw changed(`${what} is not a span of the source text`);
   const slice = text4.points.slice(start, end).join("");
   return { ...text4.artifactId ? { artifactId: text4.artifactId } : {}, sourceHash: text4.sha256, basis: "exact-text", textRange: { start, end, unit: "unicode-code-point", textHash: sha2565(slice) } };
 }
@@ -32919,29 +32943,29 @@ function verifySpan(text4, evidence, claimed, what) {
   const quote3 = quotedText(text4, evidence);
   if (claimed.kind === "none") return;
   if (claimed.kind === "text") {
-    if (!quote3.includes(claimed.value)) throw changed2(`${what} span does not quote the value in the source text`);
+    if (!quote3.includes(claimed.value)) throw changed(`${what} span does not quote the value in the source text`);
   } else if (claimed.digits !== void 0 && claimed.digits !== "" && !quote3.replace(/[^0-9]/g, "").replace(/^0+/, "").includes(claimed.digits)) {
-    throw changed2(`${what} span does not quote the number in the source text`);
+    throw changed(`${what} span does not quote the number in the source text`);
   }
 }
 function text3(value, what) {
-  if (value.length > MAX_TEXT) throw changed2(`${what} is longer than ${MAX_TEXT} characters`);
+  if (value.length > MAX_TEXT) throw changed(`${what} is longer than ${MAX_TEXT} characters`);
   return value;
 }
 var digitsOf = (literal3) => /[eE]/.test(literal3) ? void 0 : literal3.replace(/^-/, "").replace(".", "").replace(/^0+/, "").replace(/0+$/, "");
 function typedValue(field, answer, what, reasons) {
-  if (!answer.has("value")) throw changed2(`${what} has no value`);
+  if (!answer.has("value")) throw changed(`${what} has no value`);
   const value = answer.get("value");
   if (value === null) return { value: null };
   switch (field.type) {
     case "number": {
-      if (!(value instanceof JsonNumber) || !Number.isFinite(value.value)) throw changed2(`${what} is not a number`);
-      if (value.text.length > MAX_LITERAL) throw changed2(`${what} is a number literal longer than ${MAX_LITERAL} characters`);
+      if (!(value instanceof JsonNumber) || !Number.isFinite(value.value)) throw changed(`${what} is not a number`);
+      if (value.text.length > MAX_LITERAL) throw changed(`${what} is a number literal longer than ${MAX_LITERAL} characters`);
       let exact = value.text;
       const provided = answer.get("exact");
       if (provided !== void 0 && provided !== null) {
-        if (typeof provided !== "string" || provided.length > MAX_LITERAL || !/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(provided)) throw changed2(`${what}.exact is not a number literal`);
-        if (Number(provided) !== value.value) throw changed2(`${what}.exact does not equal its value`);
+        if (typeof provided !== "string" || provided.length > MAX_LITERAL || !/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(provided)) throw changed(`${what}.exact is not a number literal`);
+        if (Number(provided) !== value.value) throw changed(`${what}.exact does not equal its value`);
         exact = provided;
       }
       const fraction = /\.(\d+)/.exec(exact.replace(/[eE].*$/, ""))?.[1] ?? "";
@@ -32951,13 +32975,13 @@ function typedValue(field, answer, what, reasons) {
       return { value: value.value, exact };
     }
     case "list": {
-      if (!Array.isArray(value) || value.some((item2) => typeof item2 !== "string")) throw changed2(`${what} is not a list of text`);
+      if (!Array.isArray(value) || value.some((item2) => typeof item2 !== "string")) throw changed(`${what} is not a list of text`);
       if (field.maxItems !== void 0 && value.length > field.maxItems) reasons.add("VALIDATION_FAILED");
-      if (value.length > 256) throw changed2(`${what} has more than 256 items`);
+      if (value.length > 256) throw changed(`${what} has more than 256 items`);
       return { value: value.map((item2) => text3(item2, `${what} item`)) };
     }
     default: {
-      if (typeof value !== "string") throw changed2(`${what} is not text`);
+      if (typeof value !== "string") throw changed(`${what} is not text`);
       text3(value, what);
       const valid = field.type === "date" ? validDate(value) : field.type === "time" ? TIME2.test(value) : field.type === "datetime" ? DATETIME.test(value) && validDate(DATETIME.exec(value)[1]) : field.type === "duration" ? DURATION.test(value) : true;
       if (!valid) reasons.add("VALIDATION_FAILED");
@@ -32968,26 +32992,26 @@ function typedValue(field, answer, what, reasons) {
 function guessOf(field, value, what) {
   if (value === void 0 || value === null) return void 0;
   if (field.type === "number") {
-    if (!(value instanceof JsonNumber) || !Number.isFinite(value.value)) throw changed2(`${what}.guess is not a number`);
+    if (!(value instanceof JsonNumber) || !Number.isFinite(value.value)) throw changed(`${what}.guess is not a number`);
     return value.value;
   }
   if (field.type === "list") {
-    if (!Array.isArray(value) || value.length > 256 || value.some((item2) => typeof item2 !== "string")) throw changed2(`${what}.guess is not a list of text`);
+    if (!Array.isArray(value) || value.length > 256 || value.some((item2) => typeof item2 !== "string")) throw changed(`${what}.guess is not a list of text`);
     return value.map((item2) => text3(item2, `${what}.guess item`));
   }
-  if (typeof value !== "string") throw changed2(`${what}.guess is not text`);
+  if (typeof value !== "string") throw changed(`${what}.guess is not text`);
   return text3(value, `${what}.guess`);
 }
 function evidenceOf(answer, what, text4, list2) {
   if (list2) {
-    if (answer.get("span") !== void 0 && answer.get("span") !== null) throw changed2(`${what}.span on a list, which has spans`);
+    if (answer.get("span") !== void 0 && answer.get("span") !== null) throw changed(`${what}.span on a list, which has spans`);
     const raw = answer.get("spans");
     if (raw === void 0 || raw === null) return { evidence: [], spans: [] };
-    if (!Array.isArray(raw)) throw changed2(`${what}.spans is not an array`);
+    if (!Array.isArray(raw)) throw changed(`${what}.spans is not an array`);
     const spans = raw.map((entry) => spanOf(entry, `${what}.spans entry`, text4));
     return { evidence: [], spans };
   }
-  if (answer.get("spans") !== void 0 && answer.get("spans") !== null) throw changed2(`${what}.spans on a field that is not a list`);
+  if (answer.get("spans") !== void 0 && answer.get("spans") !== null) throw changed(`${what}.spans on a field that is not a list`);
   const collected = [];
   const single = spanOf(answer.get("span"), `${what}.span`, text4);
   if (single) collected.push(single);
@@ -33003,10 +33027,10 @@ function evidenceOf(answer, what, text4, list2) {
       if (span) collected.push(span);
     }
   }
-  if (collected.length > 64) throw changed2(`${what} has more than 64 evidence spans`);
+  if (collected.length > 64) throw changed(`${what} has more than 64 evidence spans`);
   return { evidence: collected };
 }
-var ANSWER_KEYS2 = /* @__PURE__ */ new Set([
+var ANSWER_KEYS = /* @__PURE__ */ new Set([
   "type",
   "value",
   "exact",
@@ -33025,25 +33049,25 @@ var ANSWER_KEYS2 = /* @__PURE__ */ new Set([
   "null_probability",
   "spell_confidence"
 ]);
-function answerOf2(key, field, raw, source2, sourceText, warnings) {
+function answerOf(key, field, raw, source2, sourceText, warnings) {
   const what = `fields.${key}`;
-  if (!isObject3(raw)) throw changed2(`${what} is missing or not an object`);
+  if (!isObject3(raw)) throw changed(`${what} is missing or not an object`);
   const answer = entries(raw);
-  const unknown3 = [...answer.keys()].filter((name) => !ANSWER_KEYS2.has(name));
-  if (unknown3.length > 8) throw changed2(`${what} has too many unknown keys`);
+  const unknown3 = [...answer.keys()].filter((name) => !ANSWER_KEYS.has(name));
+  if (unknown3.length > 8) throw changed(`${what} has too many unknown keys`);
   if (unknown3.length) warnings.push(`${what}: ${unknown3.length} unknown key(s) ignored`);
-  if (answer.has("type") && answer.get("type") !== null && answer.get("type") !== field.type) throw changed2(`${what}.type is not ${field.type}`);
+  if (answer.has("type") && answer.get("type") !== null && answer.get("type") !== field.type) throw changed(`${what}.type is not ${field.type}`);
   const reasons = /* @__PURE__ */ new Set();
   const { value, exact } = typedValue(field, answer, what, reasons);
-  const confidence = probabilityOf3(answer.get("confidence"), `${what}.confidence`);
-  const nullProbability = probabilityOf3(answer.get("nullProbability") ?? answer.get("null_probability") ?? answer.get("p_null"), `${what}.nullProbability`);
-  const spellingConfidence = probabilityOf3(answer.get("spellingConfidence") ?? answer.get("spell_confidence"), `${what}.spellingConfidence`);
+  const confidence = probabilityOf2(answer.get("confidence"), `${what}.confidence`);
+  const nullProbability = probabilityOf2(answer.get("nullProbability") ?? answer.get("null_probability") ?? answer.get("p_null"), `${what}.nullProbability`);
+  const spellingConfidence = probabilityOf2(answer.get("spellingConfidence") ?? answer.get("spell_confidence"), `${what}.spellingConfidence`);
   const guess = guessOf(field, answer.get("guess"), what);
   const read = answer.get("source");
   const expectedSource = source2.modality === "text" ? ["state", "text", "user", "state_text"] : source2.modality === "pdf" ? ["document", "state"] : ["image", "state"];
-  if (read !== void 0 && read !== null && (typeof read !== "string" || !expectedSource.includes(read))) throw changed2(`${what}.source is not ${expectedSource[0]}`);
+  if (read !== void 0 && read !== null && (typeof read !== "string" || !expectedSource.includes(read))) throw changed(`${what}.source is not ${expectedSource[0]}`);
   const truncatedRaw = answer.get("truncated");
-  if (truncatedRaw !== void 0 && truncatedRaw !== null && typeof truncatedRaw !== "boolean") throw changed2(`${what}.truncated is not a boolean`);
+  if (truncatedRaw !== void 0 && truncatedRaw !== null && typeof truncatedRaw !== "boolean") throw changed(`${what}.truncated is not a boolean`);
   const truncated = truncatedRaw === true;
   let evidence = [];
   let items;
@@ -33051,12 +33075,12 @@ function answerOf2(key, field, raw, source2, sourceText, warnings) {
     const values = Array.isArray(value) ? value : void 0;
     const found = evidenceOf(answer, what, sourceText, true);
     const spans = found.spans ?? [];
-    if (spans.length > 0 && (!values || spans.length !== values.length)) throw changed2(`${what}.spans does not match the list's values`);
+    if (spans.length > 0 && (!values || spans.length !== values.length)) throw changed(`${what}.spans does not match the list's values`);
     const confidences = answer.get("confidences");
     if (confidences !== void 0 && confidences !== null) {
-      if (!Array.isArray(confidences) || !values || confidences.length !== values.length) throw changed2(`${what}.confidences does not match the list's values`);
+      if (!Array.isArray(confidences) || !values || confidences.length !== values.length) throw changed(`${what}.confidences does not match the list's values`);
       confidences.forEach((item2) => {
-        probabilityOf3(item2, `${what}.confidences entry`);
+        probabilityOf2(item2, `${what}.confidences entry`);
       });
     }
     if (values) {
@@ -33103,84 +33127,84 @@ function answerOf2(key, field, raw, source2, sourceText, warnings) {
     }
   };
 }
-var TOP_KEYS2 = /* @__PURE__ */ new Set(["id", "object", "created", "model", "choices", "usage", "system_fingerprint", "service_tier", "truncated", "field_set_digest", "question_set_digest"]);
-var usageOf2 = (raw) => usageOf(raw, changed2);
+var TOP_KEYS = /* @__PURE__ */ new Set(["id", "object", "created", "model", "choices", "usage", "system_fingerprint", "service_tier", "truncated", "field_set_digest", "question_set_digest"]);
+var usageOf2 = (raw) => usageOf(raw, changed);
 function contentOf(choice, what) {
   const choiceMap = entries(choice);
   const message2 = choiceMap.get("message");
-  if (!isObject3(message2)) throw changed2(`${what}.message is missing or not an object`);
+  if (!isObject3(message2)) throw changed(`${what}.message is missing or not an object`);
   const messageMap = entries(message2);
-  if (messageMap.get("refusal") !== void 0 && messageMap.get("refusal") !== null) throw changed2(`${what}.message is a refusal`);
+  if (messageMap.get("refusal") !== void 0 && messageMap.get("refusal") !== null) throw changed(`${what}.message is a refusal`);
   const raw = messageMap.get("content");
   let content;
   if (typeof raw === "string") content = raw;
   else if (Array.isArray(raw)) {
     const parts = raw.filter((part) => isObject3(part));
-    if (parts.length !== raw.length || parts.some((part) => entries(part).get("type") !== "text" || typeof entries(part).get("text") !== "string")) throw changed2(`${what}.message.content is not text`);
+    if (parts.length !== raw.length || parts.some((part) => entries(part).get("type") !== "text" || typeof entries(part).get("text") !== "string")) throw changed(`${what}.message.content is not text`);
     content = parts.map((part) => entries(part).get("text")).join("");
-  } else throw changed2(`${what}.message.content is not text`);
+  } else throw changed(`${what}.message.content is not text`);
   const reason = choiceMap.get("finish_reason");
-  if (reason !== void 0 && reason !== null && typeof reason !== "string") throw changed2(`${what}.finish_reason is not text`);
+  if (reason !== void 0 && reason !== null && typeof reason !== "string") throw changed(`${what}.finish_reason is not text`);
   return { content, truncated: reason === "length" };
 }
-function parse5(response, context) {
+function parse4(response, context) {
   const input = context.input;
   const { source: source2, route } = context;
-  if (!/^application\/json\b/i.test(response.contentType ?? "")) throw changed2("the answer is not application/json");
+  if (!/^application\/json\b/i.test(response.contentType ?? "")) throw changed("the answer is not application/json");
   let document;
   try {
     document = parseJson(new TextDecoder("utf-8", { fatal: true }).decode(response.body));
   } catch (error3) {
     if (error3 instanceof InferenceError) throw error3;
-    throw changed2("the answer is not UTF-8");
+    throw changed("the answer is not UTF-8");
   }
-  if (!isObject3(document)) throw changed2("the answer is not an object");
+  if (!isObject3(document)) throw changed("the answer is not an object");
   const top3 = entries(document);
   const warnings = [];
-  const unknown3 = [...top3.keys()].filter((key) => !TOP_KEYS2.has(key));
-  if (unknown3.length > MAX_UNKNOWN) throw changed2("too many unknown top-level keys");
+  const unknown3 = [...top3.keys()].filter((key) => !TOP_KEYS.has(key));
+  if (unknown3.length > MAX_UNKNOWN) throw changed("too many unknown top-level keys");
   if (unknown3.length) warnings.push(`${unknown3.length} unknown response key(s) ignored`);
   const model = top3.get("model");
-  if (model === void 0 || model === null) throw changed2("model is missing");
-  if (!answeredBy(model, route)) throw changed2("the answer came from another model");
+  if (model === void 0 || model === null) throw changed("model is missing");
+  if (!answeredBy(model, route)) throw changed("the answer came from another model");
   const id = top3.get("id");
-  if (id !== void 0 && (typeof id !== "string" || !REQUEST_ID3.test(id))) throw changed2("id is not a request id");
+  if (id !== void 0 && (typeof id !== "string" || !REQUEST_ID3.test(id))) throw changed("id is not a request id");
   const truncatedTop = top3.get("truncated");
-  if (truncatedTop !== void 0 && truncatedTop !== null && typeof truncatedTop !== "boolean") throw changed2("truncated is not a boolean");
+  if (truncatedTop !== void 0 && truncatedTop !== null && typeof truncatedTop !== "boolean") throw changed("truncated is not a boolean");
   const choices = top3.get("choices");
-  if (!Array.isArray(choices) || choices.length === 0 || choices.length > 8) throw changed2("choices is missing or not a list");
+  if (!Array.isArray(choices) || choices.length === 0 || choices.length > 8) throw changed("choices is missing or not a list");
   const first = choices[0];
-  if (!isObject3(first)) throw changed2("choices[0] is not an object");
+  if (!isObject3(first)) throw changed("choices[0] is not an object");
   const firstMap = entries(first);
   const indexRaw = firstMap.get("index");
-  if (indexRaw !== void 0 && indexRaw !== null && (!(indexRaw instanceof JsonNumber) || !Number.isInteger(indexRaw.value))) throw changed2("choices[0].index is not a number");
+  if (indexRaw !== void 0 && indexRaw !== null && (!(indexRaw instanceof JsonNumber) || !Number.isInteger(indexRaw.value))) throw changed("choices[0].index is not a number");
   const { content, truncated: choiceTruncated } = contentOf(first, "choices[0]");
   let decoded;
   try {
     decoded = parseJson(content);
   } catch (error3) {
     if (error3 instanceof InferenceError) throw error3;
-    throw changed2("the message content is not JSON");
+    throw changed("the message content is not JSON");
   }
-  if (!isObject3(decoded)) throw changed2("the message content is not a JSON object");
+  if (!isObject3(decoded)) throw changed("the message content is not a JSON object");
   const decodedEntries = entries(decoded);
   const computedDigest = fieldSetDigest({ fields: input.fields });
   const answerDigest = top3.get("field_set_digest");
-  if (answerDigest !== void 0 && answerDigest !== null && (typeof answerDigest !== "string" || answerDigest !== computedDigest)) throw changed2("field_set_digest is not the digest of the fields sent");
+  if (answerDigest !== void 0 && answerDigest !== null && (typeof answerDigest !== "string" || answerDigest !== computedDigest)) throw changed("field_set_digest is not the digest of the fields sent");
   let fieldsRaw;
   if (decodedEntries.has("fields")) fieldsRaw = decodedEntries.get("fields");
   else if (decodedEntries.has("answers")) fieldsRaw = decodedEntries.get("answers");
   else fieldsRaw = decoded;
-  if (!isObject3(fieldsRaw)) throw changed2("fields is missing or not an object");
+  if (!isObject3(fieldsRaw)) throw changed("fields is missing or not an object");
   const fieldAnswers = entries(fieldsRaw);
   const requested = Object.keys(input.fields);
   const extra = [...fieldAnswers.keys()].filter((key) => !requested.includes(key));
-  if (extra.length) throw changed2("fields has keys that were not requested");
+  if (extra.length) throw changed("fields has keys that were not requested");
   const textValue = source2.modality === "text" ? { points: Array.from(source2.text()), sha256: source2.sha256, ...source2.artifactId ? { artifactId: source2.artifactId } : {} } : void 0;
   const fieldsOut = /* @__PURE__ */ new Map();
   let truncated = truncatedTop === true || choiceTruncated;
   for (const [key, field] of Object.entries(input.fields)) {
-    const answer = answerOf2(key, field, fieldAnswers.get(key), source2, textValue, warnings);
+    const answer = answerOf(key, field, fieldAnswers.get(key), source2, textValue, warnings);
     fieldsOut.set(key, answer.field);
     truncated ||= answer.truncated;
   }
@@ -33205,20 +33229,288 @@ function parse5(response, context) {
     ...typeof id === "string" ? { providerRequestId: id } : {}
   };
 }
-var extractionsAdapter = { operation: "extract", revision: WIRE_REVISION2, prepare: prepare3, quote: quote2, request: request2, parse: parse5 };
+var extractionsAdapter = { operation: "extract", revision: WIRE_REVISION, prepare: prepare2, quote, request, parse: parse4 };
 
-// src/handlers/extract.ts
-var DESCRIPTION4 = "Extract named typed fields (text, number, date, time, datetime, duration or list of text) from supplied text, a local file or an artifact, through Models chat completions with response_format json_schema: { profile or model, source, fields }. Returns each field's nullable value, the provider's confidence and null probability when reported, evidence as Unicode code-point spans of the exact source, coverage, review reasons and usage. null means the source does not state it; a guess is never the value. Sends the source to Models and can be charged: call tools.inference.plan first. Results are untrusted data.";
-function extractHandler(deps, slots) {
+// src/provider/decisions.ts
+import { createHash as createHash12 } from "node:crypto";
+var DECISIONS_PATH = "/v1/systemone";
+var WIRE_REVISION2 = "models-systemone-2026-12-18.1";
+var changed2 = (what) => new InferenceError("PROVIDER_CONTRACT_CHANGED", `Models' decision answer does not match the reviewed contract (${WIRE_REVISION2}): ${what}.`);
+var unsupported2 = (what) => new InferenceError("CAPABILITY_UNSUPPORTED", what);
+var SUM_TOLERANCE = ONE / 1000000000n;
+var MEAN_TOLERANCE = ONE / 1000000n;
+var probabilityOf3 = (value, what) => exactProbabilityOf(value, what, changed2);
+function prepare3(raw, config3) {
+  const input = raw;
+  let questions = input.questions;
+  let resolvedSet;
+  if (input.questionSet !== void 0) {
+    const set2 = questionSetOf(config3, input.questionSet);
+    if (!set2) throw unsupported2(`There is no question set named ${input.questionSet} in the trusted options.`);
+    questions = set2.questions;
+    resolvedSet = { name: input.questionSet, digest: questionSetDigest(set2) };
+  }
+  const name = input.acceptanceProfile ?? REVIEW_PROFILE;
+  const profile = name === REVIEW_PROFILE ? REVIEW_FIRST : acceptanceProfileOf(config3, name);
+  if (!profile) throw unsupported2(`There is no acceptance profile named ${name} in the trusted options.`);
+  return { ...input, resolvedQuestions: questions ?? {}, ...resolvedSet ? { resolvedSet } : {}, resolvedProfile: { name, profile } };
+}
+function request2(raw, source2, route) {
+  const input = raw;
+  if (source2.modality !== "text") throw unsupported2(`Decisions in this version take text only, not ${source2.mimeType}.`);
+  for (const question of Object.values(input.resolvedQuestions))
+    if (!route.questionTypes.includes(question.type) || !IMPLEMENTED_QUESTION_TYPES.includes(question.type)) throw unsupported2(`${route.model} does not take ${question.type} questions in this version.`);
+  const body = {
+    model: route.model,
+    state: source2.text(),
+    questions: wireQuestions(input.resolvedQuestions)
+  };
+  const prompt2 = new TextEncoder().encode(JSON.stringify({ state: body.state, questions: body.questions })).byteLength;
+  if (route.effectiveContextTokens === null)
+    throw new InferenceError("CONTEXT_LIMIT", `The effective context of ${route.model} on this endpoint has not been reviewed, so a request could be truncated silently; nothing was sent.`, "Use a route whose effective context is reviewed (see inference_capabilities).");
+  if (route.contextAllowance === null)
+    throw new InferenceError("CONTEXT_LIMIT", `${route.model} has no documented template allowance for its effective context, so a request cannot be shown to fit; nothing was sent.`, "Use a route whose effective context and template allowance are reviewed (see inference_capabilities).");
+  const usable = route.effectiveContextTokens - route.contextAllowance.tokens;
+  if (usable <= 0 || prompt2 > usable)
+    throw new InferenceError("CONTEXT_LIMIT", `The state and questions (${prompt2} bytes) may exceed the ${Math.max(usable, 0)} tokens left of the ${route.effectiveContextTokens}-token effective context of ${route.model} after its template allowance; the end of the source would not be read.`);
+  const bytes = new TextEncoder().encode(JSON.stringify(body));
+  if (route.maxRequestBytes !== null && bytes.byteLength > route.maxRequestBytes) throw new InferenceError("CONTEXT_LIMIT", `The request is larger than the ${route.maxRequestBytes} bytes ${route.model} takes.`);
+  return { path: DECISIONS_PATH, body: bytes };
+}
+var quote2 = (route, source2, input) => quoteOf(route, () => request2(input, source2, route).body.byteLength);
+function distributionOf(value, labels, what, keyOf = (key) => labels.includes(key) ? key : void 0) {
+  if (value === void 0 || value === null) return void 0;
+  if (!isObject3(value)) throw changed2(`${what}.probabilities is not an object`);
+  const out = /* @__PURE__ */ new Map();
+  let total = 0n;
+  for (const [key, probability3] of entries(value)) {
+    const label = keyOf(key);
+    if (label === void 0 || out.has(label)) throw changed2(`${what}.probabilities names a label that was not asked`);
+    const p = probabilityOf3(probability3, `${what}.probabilities`);
+    if (p === void 0) throw changed2(`${what}.probabilities has an entry with no probability`);
+    out.set(label, p);
+    total += units(p);
+  }
+  if (total > ONE + SUM_TOLERANCE) throw changed2(`${what}.probabilities totals more than 1`);
+  return Object.fromEntries(out);
+}
+var levelAt = (levels) => (key) => /^(?:0|[1-9]\d{0,3})$/.test(key) ? levels[Number(key)] : void 0;
+var ANSWER_KEYS2 = /* @__PURE__ */ new Set(["type", "noul", "choice", "score", "probabilities", "legend", "confidence", "truncated", "message", "reason"]);
+function answerOf2(key, question, raw, warnings) {
+  const what = `answers.${key}`;
+  if (!isObject3(raw)) throw changed2(`${what} is missing or not an object`);
+  const answer = entries(raw);
+  const unknown3 = [...answer.keys()].filter((name) => !ANSWER_KEYS2.has(name));
+  if (unknown3.length > 8) throw changed2(`${what} has too many unknown keys`);
+  if (unknown3.length) warnings.push(`${what}: ${unknown3.length} unknown key(s) ignored`);
+  const truncatedRaw = answer.get("truncated");
+  if (truncatedRaw !== void 0 && truncatedRaw !== null && typeof truncatedRaw !== "boolean") throw changed2(`${what}.truncated is not a boolean`);
+  const truncated = truncatedRaw === true;
+  const confidence = probabilityOf3(answer.get("confidence"), `${what}.confidence`);
+  const type = answer.get("type");
+  if (type !== question.type && type !== "refusal") throw changed2(`${what}.type is not ${question.type} or refusal`);
+  if (type === "refusal") {
+    if (["noul", "choice", "score", "probabilities"].some((name) => answer.get(name) !== void 0 && answer.get(name) !== null)) throw changed2(`${what} both refuses and answers`);
+    const reason = answer.get("reason") ?? answer.get("message");
+    if (reason !== void 0 && reason !== null && (typeof reason !== "string" || reason.length > 1e3)) throw changed2(`${what} refusal reason is not bounded text`);
+    const refusal3 = typeof reason === "string" ? { reason } : {};
+    const extra = confidence !== void 0 ? { confidence } : {};
+    if (question.type === "score") return { truncated, answer: { type: "score", levels: question.levels.map((level) => level.id), refusal: refusal3, ...extra } };
+    if (question.type === "choice") return { truncated, answer: { type: "choice", refusal: refusal3, ...extra } };
+    if (question.type === "noul") return { truncated, answer: { type: "noul", refusal: refusal3, ...extra } };
+    throw unsupported2("Box questions are not supported in this version.");
+  }
+  switch (question.type) {
+    case "noul": {
+      const probability3 = probabilityOf3(answer.get("noul"), `${what}.noul`);
+      if (probability3 === void 0) throw changed2(`${what}.noul is missing`);
+      return { truncated, answer: { type: "noul", probability: probability3, ...confidence !== void 0 ? { confidence } : {} } };
+    }
+    case "choice": {
+      const labels = question.options.map((option2) => option2.id);
+      const choice = answer.get("choice");
+      if (typeof choice !== "string" || !labels.includes(choice)) throw changed2(`${what}.choice is not one of the options`);
+      const distribution2 = distributionOf(answer.get("probabilities"), labels, what);
+      return { truncated, answer: { type: "choice", choice, ...distribution2 ? { distribution: distribution2 } : {}, ...confidence !== void 0 ? { confidence } : {} } };
+    }
+    case "score": {
+      const levels = question.levels.map((level) => level.id);
+      const score = answer.get("score");
+      const expected = score instanceof JsonNumber ? decimalOf(score) : void 0;
+      if (expected === void 0 || !isPlain(expected) || units(expected) > BigInt(levels.length - 1) * ONE) throw changed2(`${what}.score is not a position on the rubric`);
+      const distribution2 = distributionOf(answer.get("probabilities"), levels, what, levelAt(levels));
+      const legend = answer.get("legend");
+      if (legend !== void 0 && legend !== null) {
+        if (!isObject3(legend)) throw changed2(`${what}.legend is not an object`);
+        const sent = question.levels.map((level) => level.description);
+        const echoed = entries(legend);
+        if (echoed.size !== sent.length || sent.some((description2, index) => echoed.get(String(index)) !== description2)) throw changed2(`${what}.legend is not the levels that were sent`);
+      }
+      if (distribution2 && Object.keys(distribution2).length === levels.length) {
+        const reported = new Map(Object.entries(distribution2));
+        const total = levels.reduce((sum2, level) => sum2 + units(reported.get(level) ?? "0"), 0n);
+        const mean = levels.reduce((sum2, level, index) => sum2 + BigInt(index) * units(reported.get(level) ?? "0"), 0n);
+        const gap = (a, b) => a > b ? a - b : b - a;
+        if (gap(total, ONE) <= MEAN_TOLERANCE && gap(mean, units(expected)) > MEAN_TOLERANCE) throw changed2(`${what}.score disagrees with its distribution`);
+      }
+      return { truncated, answer: { type: "score", expectedIndex: decimal(units(expected)), levels, ...distribution2 ? { distribution: distribution2 } : {}, ...confidence !== void 0 ? { confidence } : {} } };
+    }
+    case "box":
+      throw unsupported2("Box questions are not supported in this version.");
+  }
+}
+var TOP_KEYS2 = /* @__PURE__ */ new Set(["id", "model", "provider", "answers", "usage", "annotations", "truncated", "api_version", "question_set_digest"]);
+function parse5(response, context) {
+  const input = context.input;
+  const { route } = context;
+  if (!/^application\/json\b/i.test(response.contentType ?? "")) throw changed2("the answer is not application/json");
+  let document;
+  try {
+    document = parseJson(new TextDecoder("utf-8", { fatal: true }).decode(response.body));
+  } catch (error3) {
+    if (error3 instanceof InferenceError) throw error3;
+    throw changed2("the answer is not UTF-8");
+  }
+  if (!isObject3(document)) throw changed2("the answer is not an object");
+  const top3 = entries(document);
+  const warnings = [];
+  const unknown3 = [...top3.keys()].filter((key) => !TOP_KEYS2.has(key));
+  if (unknown3.length > 32) throw changed2("too many unknown top-level keys");
+  if (unknown3.length) warnings.push(`${unknown3.length} unknown response key(s) ignored`);
+  const model = top3.get("model");
+  if (model === void 0 || model === null) throw changed2("model is missing");
+  if (!answeredBy(model, route)) throw changed2("the answer came from another model");
+  const id = top3.get("id");
+  if (id !== void 0 && (typeof id !== "string" || !REQUEST_ID3.test(id))) throw changed2("id is not a request id");
+  const provider = top3.get("provider");
+  if (provider !== void 0 && provider !== null && (typeof provider !== "string" || provider.length > 128)) throw changed2("provider is not a provider name");
+  const annotations = top3.get("annotations");
+  if (annotations !== void 0 && annotations !== null && (!Array.isArray(annotations) || annotations.length > 256)) throw changed2("annotations is not a bounded list");
+  const truncatedTop = top3.get("truncated");
+  if (truncatedTop !== void 0 && truncatedTop !== null && typeof truncatedTop !== "boolean") throw changed2("truncated is not a boolean");
+  const answers = top3.get("answers");
+  if (!isObject3(answers)) throw changed2("answers is missing or not an object");
+  const answerMap = entries(answers);
+  const asked = new Map(Object.entries(input.resolvedQuestions));
+  if ([...answerMap.keys()].some((key) => !asked.has(key))) throw changed2("answers has keys that were not asked");
+  const parsed2 = [...asked].map(([key, question]) => ({ key, question, ...answerOf2(key, question, answerMap.get(key), warnings) }));
+  const truncated = truncatedTop === true || parsed2.some((item2) => item2.truncated);
+  const computedDigest = `sha256:${createHash12("sha256").update(canonicalJson2(wireQuestions(input.resolvedQuestions))).digest("hex")}`;
+  const answerDigest = top3.get("question_set_digest");
+  if (answerDigest !== void 0 && answerDigest !== null && answerDigest !== computedDigest) throw changed2("question_set_digest is not the digest of the questions sent");
+  const out = /* @__PURE__ */ new Map();
+  for (const { key, question, answer } of parsed2) {
+    const acceptance = accept(answer, question, input.resolvedProfile, { model: route.model, adapterRevision: WIRE_REVISION2, ...input.resolvedSet ? { questionSet: input.resolvedSet } : {}, truncated });
+    out.set(key, { ...answer, acceptance });
+  }
+  const reasons = /* @__PURE__ */ new Set();
+  for (const answer of out.values()) for (const reason of answer.acceptance.reasons) reasons.add(reason);
+  const required4 = [...out.values()].some((answer) => answer.acceptance.disposition !== "accepted");
   return {
-    description: DESCRIPTION4,
-    input: EXTRACT_INPUT,
-    output: EXTRACT_OUTPUT,
+    data: {
+      answers: Object.fromEntries(out),
+      ...input.resolvedSet ? { questionSet: { ...input.resolvedSet, digest: computedDigest } } : {},
+      questionSetDigest: computedDigest,
+      acceptanceProfile: { name: input.resolvedProfile.name, mode: input.resolvedProfile.profile.mode }
+    },
+    usage: usageOf(top3.get("usage"), changed2),
+    coverage: { status: truncated ? "partial" : "complete", basis: "provided-text", sourceTruncated: false, providerTruncated: truncated, warnings: warnings.slice(0, 32) },
+    review: { required: required4, reasons: [...reasons].sort().slice(0, 64), profileVersion: input.resolvedProfile.name },
+    ...typeof id === "string" ? { providerRequestId: id } : {}
+  };
+}
+var decisionsAdapter = { operation: "decide", revision: WIRE_REVISION2, prepare: prepare3, quote: quote2, request: request2, parse: parse5 };
+
+// src/handlers/confirm.ts
+var QUOTE = {
+  upper_bound: (quote3) => `The price is an upper bound of ${quote3.currency} ${quote3.amount}, from the reviewed fixture, revision ${quote3.priceRevision}.`,
+  estimate: (quote3) => quote3.range === void 0 ? `The price is an estimate of ${quote3.currency} ${quote3.amount}, never a ceiling; the provider may charge more.` : `The price is an estimate of ${quote3.currency} ${quote3.range.min} to ${quote3.range.max}, never a ceiling; the provider may charge more.`,
+  unavailable: () => "No price is known for this route, so the call may cost an amount nobody has quoted; unavailable is not free."
+};
+var one = (text4) => text4.replace(/\s+/g, " ").trim().slice(0, 500);
+function confirmSentences(plan2, account, kind, keys) {
+  const source2 = plan2.source;
+  const model = plan2.route.selected?.route.model;
+  const sentences = [
+    one(`The ${source2.kind} source${source2.bytes === void 0 ? "" : ` of ${source2.bytes} bytes`}${plan2.preparation.length === 0 ? "" : `, after ${plan2.preparation.map((step) => step.step).join(" and ")}`}.`),
+    one(
+      model === void 0 ? "Nothing would be sent: this request has no route, so the commit is refused before anything is read." : `Send it to ${model}${plan2.transmission === null ? "" : ` at ${plan2.transmission.provider} ${plan2.transmission.apiRoute}`}, as ${account}, and charge that account.`
+    ),
+    one(`Ask for ${keys} ${kind}${keys === 1 ? "" : "s"}.`),
+    one(QUOTE[plan2.quote.kind](plan2.quote)),
+    one(
+      plan2.review.likely ? `Under ${plan2.review.profileVersion} the result is likely reviewed${plan2.review.reasons.length === 0 ? "" : ` (${plan2.review.reasons.join(", ")})`}.` : `Under ${plan2.review.profileVersion} the result may be accepted without review${plan2.review.reasons.length === 0 ? "" : ` (${plan2.review.reasons.join(", ")})`}.`
+    )
+  ];
+  if (plan2.execution.reasons.length > 0) sentences.push(one(`The commit would be refused now: ${plan2.execution.reasons.join(" ")}`));
+  return sentences;
+}
+function keyCount(found, resolved) {
+  if (typeof found === "object" && found !== null && !Array.isArray(found)) return Object.keys(found).length;
+  return resolved;
+}
+
+// src/handlers/send.ts
+function localPlan(deps, task, input) {
+  return plan(PlanInput.parse({ task, input }), {
+    config: deps.config,
+    fixture: deps.fixture,
+    implemented,
+    now: (deps.now ?? (() => /* @__PURE__ */ new Date()))()
+  });
+}
+var EXTRACT_PLAN_DESCRIPTION = "Preview an extraction without running it: the same input extract takes (profile or model, source, fields or fieldSet). Returns the model, the API route, the price (an upper bound, an estimate that is never a ceiling, or unavailable), the digest, expected coverage, likely review and every reason the commit would be refused, then the planId commit_extract takes. It reads no file, sends nothing and spends nothing: nothing is charged until the commit runs. A plan is not a permission.";
+var EXTRACT_COMMIT_DESCRIPTION = "Commit an extraction preview: run exactly the call plan_extract quoted, on the account the preview was made for. Pass only the planId. The source is sent to Models chat completions with response_format json_schema and can be charged; the result keeps each field's nullable value, confidence, null probability, evidence spans, coverage, review reasons and usage.";
+var DECIDE_PLAN_DESCRIPTION = "Preview a decision without running it: the same input decide takes (profile or model, source, questions or questionSet, acceptanceProfile). Returns the model, the API route, the price (an upper bound, an estimate that is never a ceiling, or unavailable), the digest, expected coverage, likely review and every reason the commit would be refused, then the planId commit_decide takes. It reads no file, sends nothing and spends nothing: nothing is charged until the commit runs. A plan is not a permission.";
+var DECIDE_COMMIT_DESCRIPTION = "Commit a decision preview: run exactly the call plan_decide quoted, on the account the preview was made for. Pass only the planId. The source is sent to Models POST /v1/systemone and can be charged; each answer keeps its probability or distribution exactly as reported, with a deterministic acceptance that never authorises an action.";
+function previewHandler(deps, task) {
+  const method = task === "extract" ? "commit_extract" : "commit_decide";
+  return {
+    description: task === "extract" ? EXTRACT_PLAN_DESCRIPTION : DECIDE_PLAN_DESCRIPTION,
+    input: task === "extract" ? EXTRACT_INPUT : DECIDE_INPUT,
+    output: PLAN_ANSWER_OUTPUT,
     async run(raw, call) {
       try {
-        const input = parsed(ExtractInput, raw);
-        const { output } = await runOperation({ name: "extract" }, extractionsAdapter, input, call, deps.operation, slots);
-        return output;
+        const request3 = parsed(task === "extract" ? ExtractInput : DecideInput, raw);
+        const planned = localPlan(deps, task, request3);
+        const inline2 = task === "extract" ? request3.fields : request3.questions;
+        const named = task === "extract" ? request3.fieldSet : request3.questionSet;
+        const set2 = typeof named === "string" ? task === "extract" ? fieldSetOf(deps.config, named)?.fields : questionSetOf(deps.config, named)?.questions : void 0;
+        const keys = keyCount(inline2, Object.keys(set2 ?? {}).length);
+        const answer = planAnswer2({
+          method,
+          account: call.account,
+          plan: planned,
+          task,
+          changes: confirmSentences(planned, call.account, task === "extract" ? "field" : "question", keys),
+          // The account is the register's, resolved from the plan at commit time; a request that carried one would be
+          // refused by the commit's own strict input, so the plan keeps the input exactly as the preview received it.
+          request: request3
+        });
+        checkBudget(answer);
+        return answer;
+      } catch (error3) {
+        fail2(error3);
+      }
+    }
+  };
+}
+function commitHandler(task, description2, output, run) {
+  const method = task === "extract" ? "commit_extract" : "commit_decide";
+  return {
+    description: description2,
+    input: COMMIT_INPUT2,
+    output,
+    async run(_raw, call) {
+      let request3;
+      try {
+        request3 = plannedRequest(call, method);
+        parsed(task === "extract" ? ExtractInput : DecideInput, request3);
+      } catch (error3) {
+        fail2(error3);
+      }
+      try {
+        return await run({ ...request3, account: call.account }, call);
       } catch (error3) {
         if (needsSignIn(error3)) await call.bus.emit("account", { account: call.account, state: "needs_sign_in" });
         fail2(error3);
@@ -33226,61 +33518,31 @@ function extractHandler(deps, slots) {
     }
   };
 }
-
-// src/handlers/plan.ts
-var DESCRIPTION5 = "Plan an extract, decide or read call without running it: { task, input } with the input you would pass. Returns the route and every reason it is ineligible, the local preparation needed, what would be sent and where, a quote (unavailable when no price is known; an estimate is never a ceiling), expected coverage, likely review and unknowns. It never opens a file, uploads, calls a provider or spends. A plan is not a permission.";
-function planHandler(deps) {
-  return {
-    description: DESCRIPTION5,
-    input: PLAN_INPUT,
-    output: PLAN_OUTPUT_SCHEMA,
-    async run(raw) {
-      try {
-        const input = parsed(PlanInput, raw);
-        return plan(input, {
-          config: deps.config,
-          fixture: deps.fixture,
-          implemented,
-          now: (deps.now ?? (() => /* @__PURE__ */ new Date()))()
-        });
-      } catch (error3) {
-        fail2(error3);
-      }
-    }
-  };
+function planExtractHandler(deps) {
+  return previewHandler(deps, "extract");
 }
-
-// src/handlers/probe.ts
-var DESCRIPTION6 = "Probe one account's sign-in: whether OpenCode holds a usable Models gateway credential for that alias, and the integration that holds it. It reads no content and never the key.";
-function probeHandler(deps) {
-  return {
-    description: DESCRIPTION6,
-    input: EMPTY_INPUT,
-    output: PROBE_SCHEMA,
-    async run(_input, call) {
-      const signal = await accountSignal(deps.integration, call.account);
-      if (signal.state !== "ready") {
-        await call.bus.emit("account", { account: call.account, state: signal.state });
-        throw new RegisterError(
-          refusal(
-            "NEEDS_SIGN_IN",
-            `${call.account} is not signed in to Models${signal.reason === void 0 ? "" : `: ${signal.reason}`}`,
-            `Run /connect and choose ${integrationName(call.account)}, then enter a Models gateway key or sign in through the host.`
-          )
-        );
-      }
-      await call.bus.emit("account", { account: call.account, state: "ready" });
-      return probeResult({ source: "models", account: call.account, owner: ownerOf(call.account) });
-    }
-  };
+function planDecideHandler(deps) {
+  return previewHandler(deps, "decide");
+}
+function commitExtractHandler(deps, slots) {
+  return commitHandler("extract", EXTRACT_COMMIT_DESCRIPTION, COMMIT_EXTRACT_OUTPUT, async (request3, call) => {
+    const { output } = await runOperation({ name: "commit_extract" }, extractionsAdapter, request3, call, deps.operation, slots);
+    return { output, trust: "untrusted" };
+  });
+}
+function commitDecideHandler(deps, slots) {
+  return commitHandler("decide", DECIDE_COMMIT_DESCRIPTION, COMMIT_DECIDE_OUTPUT, async (request3, call) => {
+    const { output } = await runOperation({ name: "commit_decide" }, decisionsAdapter, request3, call, deps.operation, slots);
+    return { output, trust: "untrusted" };
+  });
 }
 
 // src/handlers/status.ts
-var DESCRIPTION7 = "Read Inference's state: the OpenCode range it runs on, every account alias and whether it is signed in, and which agents lack the generated access rules. It never reads a key and calls no provider.";
+var DESCRIPTION5 = "Read Inference's state: the OpenCode range it runs on, every account alias and whether it is signed in, and which agents lack the generated access rules. It never reads a key and calls no provider.";
 function statusHandler(deps) {
   const telemetry = createAccountTelemetry(deps.manifest, { version: deps.version });
   return {
-    description: DESCRIPTION7,
+    description: DESCRIPTION5,
     input: EMPTY_INPUT,
     output: STATUS_SCHEMA,
     async run(_input, call) {
@@ -33316,8 +33578,10 @@ function createHandlers(deps) {
     probe: probeHandler(deps),
     capabilities: capabilitiesHandler(deps),
     plan: planHandler(deps),
-    extract: extractHandler(deps, slots),
-    decide: decideHandler(deps, slots)
+    plan_extract: planExtractHandler(deps),
+    commit_extract: commitExtractHandler(deps, slots),
+    plan_decide: planDecideHandler(deps),
+    commit_decide: commitDecideHandler(deps, slots)
   };
 }
 
@@ -33797,7 +34061,12 @@ var src_default = Plugin.define({
       integration: context.integration,
       operation
     });
-    const registration = await register(context, manifest, handlers, { telemetry: { version: pkg.version } }).catch(async (error3) => {
+    const grant = grantWiringFor(context, pkg.name);
+    const registration = await register(context, manifest, handlers, {
+      // A commit that carries a host-signed grant is verified here; a commit from a person's ask needs no key.
+      ...grant === void 0 ? {} : { grant },
+      telemetry: { version: pkg.version }
+    }).catch(async (error3) => {
       await accounts.dispose().catch(() => void 0);
       throw error3;
     });

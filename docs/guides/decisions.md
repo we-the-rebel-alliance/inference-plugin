@@ -1,7 +1,8 @@
 # Decisions
 
-`decide` takes a source and bounded questions, and returns one answer for each question. It sends the source to the
-Models gateway at `POST /v1/systemone` and can be charged, so quote the call with `plan` first.
+`plan_decide` then `commit_decide` takes a source and bounded questions, and returns one answer for each question. The
+commit sends the source to the Models gateway at `POST /v1/systemone` and can be charged. The preview is local: quote
+the call with `plan` or `plan_decide` first, then commit the `planId`.
 
 ## The request
 

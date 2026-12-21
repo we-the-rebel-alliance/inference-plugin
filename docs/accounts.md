@@ -23,7 +23,7 @@ Accounts are held by the **integration** mechanism: the plugin holds the credent
 The same integration can also be signed in from a terminal with `opencode auth login inference-work`. A hyphen
 separates the plugin's name from the alias, so an alias itself is lowercase letters and digits and has no hyphen.
 
-The credential is resolved at the transport boundary only, when `extract` or `decide` runs on an enabled route, through
+The credential is resolved at the transport boundary only, when `commit_extract` or `commit_decide` runs on an enabled route, through
 `resourceToken("models")`, and is sent only to the configured Models gateway origin (`gatewayUrl`, or
 `http://127.0.0.1:8080` by default). It is never a plugin option, never returned, logged or stored, and `status` reads
 only whether the connection or host accessor is present and usable.
@@ -39,9 +39,10 @@ Every method that uses the key takes an `account`:
 - With one account, omitting `account` is fine.
 - With several, omitting it is `ACCOUNT_REQUIRED`; the next step lists the aliases.
 - An alias the plugin does not serve is `ACCOUNT_UNKNOWN`.
-- A method that takes no account (`status`, `accounts_list`, `capabilities`, `plan`) refuses an `account` field with `INPUT_INVALID`.
+- A method that takes no account (`status`, `accounts_list`, `capabilities`, `plan`, and either commit) refuses an `account` field with
+  `INPUT_INVALID`. A preview and the `plan` method do take one, because the plan names the account the commit runs as.
 
-`extract` and `decide` are billed to the account's own Models credential and keep their own journal, so a call on `work` and a call on
+`commit_extract` and `commit_decide` are billed to the account's own Models credential and keep their own journal, so a call on `work` and a call on
 `personal` never mix reservations.
 
 ## Status and probe
@@ -70,6 +71,6 @@ belongs to. The probe reads no content and never the credential. It emits the `a
 }
 ```
 
-`status` then shows both aliases, `extract` and `decide` need `account`, and each alias signs in and refreshes
+`status` then shows both aliases, a preview and the `plan` method take `account`, the commits take only the planId, and each alias signs in and refreshes
 independently. A saved approval for `work` never approves a call on `personal`: the contract's permission resource
 starts with the alias.

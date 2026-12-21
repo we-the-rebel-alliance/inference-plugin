@@ -63,7 +63,7 @@ describe("plan", () => {
     const result = run({ task: "extract", input: { source: text, profile: "extract-typed", fields } })
     expect(result.route).toMatchObject({ status: "eligible", requested: { profile: "extract-typed" }, reasons: [] })
     expect(result.route.selected).toMatchObject({ route: { model: "deepseek-v4.1-flash", capabilityRevision: MODELS_CAPABILITIES.revision }, eligible: true, exclusions: [] })
-    expect(result.execution).toEqual({ available: true, tool: "inference.extract", reasons: [] })
+    expect(result.execution).toEqual({ available: true, tool: "inference.commit_extract", reasons: [] })
     // A per-token price is an estimate, never a ceiling.
     expect(result.quote).toMatchObject({ kind: "estimate", basis: "fixture", priceRevision: "models-catalog-2026-12-16", freshness: { reviewedOn: "2026-12-18", ageDays: 0, stale: false } })
     expect(result.transmission).toEqual({ provider: "models", apiRoute: "POST /v1/chat/completions", representation: "text", credentialScope: "inference (per-account: inference-<alias>)" })
@@ -204,7 +204,7 @@ describe("quotes from a priced fixture (synthetic; the committed fixture has no 
   test("with an enabled, priced route and an implemented tool, the plan is eligible and executable", () => {
     const result = run(request, { fixture: priced({ revision: "t1", currency: "USD", perRequest: "0.002", upperBound: true }), implemented: () => true })
     expect(result.route.status).toBe("eligible")
-    expect(result.execution).toEqual({ available: true, tool: "inference.extract", reasons: [] })
+    expect(result.execution).toEqual({ available: true, tool: "inference.commit_extract", reasons: [] })
   })
 
   test("decimal arithmetic round-trips without floats", () => {
@@ -221,8 +221,8 @@ describe("capabilities", () => {
   test("names extract and decide as implemented and read as not, and every route with why it cannot run", () => {
     const result = capabilities({}, context())
     expect(result.operations.map((operation) => [operation.tool, operation.class, operation.implemented])).toEqual([
-      ["inference.extract", "send", true],
-      ["inference.decide", "send", true],
+      ["inference.commit_extract", "send", true],
+      ["inference.commit_decide", "send", true],
       ["inference.read", "send", false],
     ])
     // A route is available exactly when it is enabled (and priced, which an enabled route always is); every other route

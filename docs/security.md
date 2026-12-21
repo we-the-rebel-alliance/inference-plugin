@@ -7,9 +7,9 @@ Report a vulnerability privately through GitHub's security advisories for this r
 
 ## What leaves the machine
 
-- `status`, `accounts_list`, `probe`, `capabilities` and `plan` send nothing and resolve no key. `accounts_list` and `probe` read only the connection's presence
-  and status, never the key.
-- `extract` and `decide` send what the call supplies (text, a local file's bytes, or an artifact's file) to the configured
+- `status`, `accounts_list`, `probe`, `capabilities`, `plan`, `plan_extract` and `plan_decide` send nothing and resolve no key. `accounts_list` and
+  `probe` read only the connection's presence and status, never the key; a preview reads no file, because it answers a plan rather than the call.
+- `commit_extract` and `commit_decide` send what the call supplies (text, a local file's bytes, or an artifact's file) to the configured
   Models gateway, on an enabled, verified route only. A route whose canary did not pass for the adapter's wire revision
   refuses before reading a file, resolving the credential or sending.
 - Nothing else is sent: no telemetry, no catalogue refresh, no update check, no per-request hook.

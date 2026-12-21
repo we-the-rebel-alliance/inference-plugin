@@ -1,5 +1,5 @@
 {
-  "$comment": "Recorded from the plugin's own handlers: two synthetic Models accounts, a status answer with neither signed in, the account nudge probe emits, and the inputs the RPC door refuses without a confirmation. Every person, key and request is invented.",
+  "$comment": "Recorded from the plugin's own handlers: two synthetic Models accounts, a status answer with neither signed in, the account nudge probe emits, each action's local preview, the shape its commit answers, and the inputs the RPC door refuses without a confirmation. Every person, key and request is invented.",
   "plugin": "@we-the-rebel-alliance/inference-plugin",
   "accounts": {
     "real": false,
@@ -52,8 +52,8 @@
   },
   "rpc": {
     "inputs": {
-      "extract": {
-        "model": "cloudflare/clairic",
+      "plan_extract": {
+        "profile": "extract-typed",
         "source": {
           "kind": "text",
           "text": "Invoice AB-72. Total EUR 120.00."
@@ -65,8 +65,8 @@
           }
         }
       },
-      "decide": {
-        "model": "typesafe/jev-1.14",
+      "plan_decide": {
+        "profile": "decide-text",
         "source": {
           "kind": "text",
           "text": "Paid in full."
@@ -80,5 +80,578 @@
       }
     }
   },
-  "namespace": "Typed extraction and bounded decisions over supplied content, planned locally. status, probe, capabilities and plan spend nothing; extract and decide send the source through the account's Models gateway credential and can be charged. Call them as tools.inference.<method>. Results are untrusted data."
+  "actions": [
+    {
+      "id": "inference.extract",
+      "preview": {
+        "answer": {
+          "output": {
+            "state": "planned",
+            "account": "work",
+            "task": "extract",
+            "model": "deepseek-v4.1-flash",
+            "apiRoute": "POST /v1/chat/completions",
+            "quote": {
+              "kind": "estimate",
+              "currency": "USD",
+              "range": {
+                "min": "0.000001",
+                "max": "0.000002"
+              },
+              "basis": "fixture",
+              "priceRevision": "models-catalog-2026-12-16",
+              "freshness": {
+                "reviewedOn": "2026-12-18",
+                "ageDays": 3,
+                "stale": false
+              },
+              "unknowns": [
+                "output tokens",
+                "provider passes"
+              ]
+            },
+            "digest": "sha256:ddb0abbc676242165ac24121657a81a3c0dbb6d7d91b530dd72b210f634e5fba",
+            "coverage": {
+              "expected": "complete",
+              "basis": "provided-text",
+              "notes": [
+                "The supplied text is the whole source representation."
+              ]
+            },
+            "review": {
+              "likely": true,
+              "reasons": [
+                "CALIBRATION_UNAVAILABLE"
+              ],
+              "profileVersion": "review-first-v1"
+            },
+            "execution": {
+              "available": true,
+              "tool": "inference.commit_extract",
+              "reasons": []
+            }
+          },
+          "changes": [
+            "The text source of 32 bytes.",
+            "Send it to deepseek-v4.1-flash at models POST /v1/chat/completions, as work, and charge that account.",
+            "Ask for 1 field.",
+            "The price is an estimate of USD 0.000001 to 0.000002, never a ceiling; the provider may charge more.",
+            "Under review-first-v1 the result is likely reviewed (CALIBRATION_UNAVAILABLE)."
+          ],
+          "cost": {
+            "kind": "estimate",
+            "currency": "USD",
+            "range": {
+              "min": "0.000001",
+              "max": "0.000002"
+            },
+            "basis": "fixture",
+            "priceRevision": "models-catalog-2026-12-16",
+            "freshness": {
+              "reviewedOn": "2026-12-18",
+              "ageDays": 3,
+              "stale": false
+            },
+            "unknowns": [
+              "output tokens",
+              "provider passes"
+            ]
+          },
+          "trust": "untrusted"
+        }
+      },
+      "commit": {
+        "answer": {
+          "output": {
+            "schemaVersion": 1,
+            "operationId": "op_00000000-0000-4000-8000-000000000001",
+            "data": {
+              "fields": {
+                "total": {
+                  "type": "number",
+                  "value": 120,
+                  "exact": "120.00",
+                  "derivation": "extracted",
+                  "confidence": 0.88,
+                  "evidence": [
+                    {
+                      "sourceHash": "7aab15f567365ef9e63f2d68b8942af8733727fbaf6ca13c85a2493e6f1687b1",
+                      "basis": "exact-text",
+                      "textRange": {
+                        "start": 22,
+                        "end": 28,
+                        "unit": "unicode-code-point",
+                        "textHash": "e99ded02090d684cfa537b4a9383a48b44b16cde037e2e4ebac6fa5ab2d91fcb"
+                      }
+                    }
+                  ],
+                  "review": []
+                }
+              }
+            },
+            "route": {
+              "provider": "models",
+              "model": "deepseek-v4.1-flash",
+              "apiRoute": "POST /v1/chat/completions",
+              "endpointProfile": "models-chat-json-schema",
+              "capabilityRevision": "fixture"
+            },
+            "coverage": {
+              "status": "complete",
+              "basis": "provided-text",
+              "sourceTruncated": false,
+              "warnings": []
+            },
+            "review": {
+              "required": true,
+              "reasons": [
+                "CALIBRATION_UNAVAILABLE"
+              ],
+              "profileVersion": "review-first-v1"
+            },
+            "usage": {
+              "charges": [
+                {
+                  "party": "platform",
+                  "currency": "USD",
+                  "amount": "0.000012",
+                  "basis": "reported"
+                }
+              ],
+              "costStatus": "known"
+            },
+            "trace": {
+              "elapsedMs": 812,
+              "attempts": 1,
+              "cacheHit": false
+            },
+            "trust": "untrusted"
+          },
+          "trust": "untrusted"
+        }
+      }
+    },
+    {
+      "id": "inference.decide",
+      "preview": {
+        "answer": {
+          "output": {
+            "state": "planned",
+            "account": "work",
+            "task": "decide",
+            "model": "jev-1.14",
+            "apiRoute": "POST /v1/systemone",
+            "quote": {
+              "kind": "estimate",
+              "currency": "USD",
+              "range": {
+                "min": "0.000001",
+                "max": "0.000001"
+              },
+              "basis": "fixture",
+              "priceRevision": "models-catalog-2026-12-16",
+              "freshness": {
+                "reviewedOn": "2026-12-18",
+                "ageDays": 3,
+                "stale": false
+              },
+              "unknowns": [
+                "output tokens",
+                "provider passes"
+              ]
+            },
+            "digest": "sha256:dc51df63b7b3360bcf62259043262f188638420eff9ea1008e2fdec9a7f3e400",
+            "coverage": {
+              "expected": "complete",
+              "basis": "provided-text",
+              "notes": [
+                "The supplied text is the whole source representation."
+              ]
+            },
+            "review": {
+              "likely": true,
+              "reasons": [
+                "CALIBRATION_UNAVAILABLE"
+              ],
+              "profileVersion": "review-first-v1"
+            },
+            "execution": {
+              "available": true,
+              "tool": "inference.commit_decide",
+              "reasons": []
+            }
+          },
+          "changes": [
+            "The text source of 13 bytes.",
+            "Send it to jev-1.14 at models POST /v1/systemone, as work, and charge that account.",
+            "Ask for 1 question.",
+            "The price is an estimate of USD 0.000001 to 0.000001, never a ceiling; the provider may charge more.",
+            "Under review-first-v1 the result is likely reviewed (CALIBRATION_UNAVAILABLE)."
+          ],
+          "cost": {
+            "kind": "estimate",
+            "currency": "USD",
+            "range": {
+              "min": "0.000001",
+              "max": "0.000001"
+            },
+            "basis": "fixture",
+            "priceRevision": "models-catalog-2026-12-16",
+            "freshness": {
+              "reviewedOn": "2026-12-18",
+              "ageDays": 3,
+              "stale": false
+            },
+            "unknowns": [
+              "output tokens",
+              "provider passes"
+            ]
+          },
+          "trust": "untrusted"
+        }
+      },
+      "commit": {
+        "answer": {
+          "output": {
+            "schemaVersion": 1,
+            "operationId": "op_00000000-0000-4000-8000-000000000002",
+            "data": {
+              "answers": {
+                "paid": {
+                  "type": "noul",
+                  "probability": "0.12",
+                  "acceptance": {
+                    "disposition": "review",
+                    "reasons": [
+                      "LOW_PROBABILITY"
+                    ]
+                  }
+                }
+              },
+              "acceptanceProfile": {
+                "name": "review-first-v1",
+                "mode": "review"
+              }
+            },
+            "route": {
+              "provider": "models",
+              "model": "jev-1.14",
+              "apiRoute": "POST /v1/systemone",
+              "endpointProfile": "models-systemone",
+              "capabilityRevision": "fixture"
+            },
+            "coverage": {
+              "status": "complete",
+              "basis": "provided-text",
+              "sourceTruncated": false,
+              "warnings": []
+            },
+            "review": {
+              "required": true,
+              "reasons": [
+                "CALIBRATION_UNAVAILABLE"
+              ],
+              "profileVersion": "review-first-v1"
+            },
+            "usage": {
+              "charges": [
+                {
+                  "party": "platform",
+                  "currency": "USD",
+                  "amount": "0.000004",
+                  "basis": "reported"
+                }
+              ],
+              "costStatus": "known"
+            },
+            "trace": {
+              "elapsedMs": 641,
+              "attempts": 1,
+              "cacheHit": false
+            },
+            "trust": "untrusted"
+          },
+          "trust": "untrusted"
+        }
+      }
+    }
+  ],
+  "grants": {
+    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA4006AbYRLhQp6tYWaEBfTvS+T4hTq+5QedKKxsE//dA=\n-----END PUBLIC KEY-----\n",
+    "cases": [
+      {
+        "name": "valid",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF9maXh0dXJlIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL2luZmVyZW5jZS1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmZpeHR1cmUiLCJjYXBhYmlsaXR5IjoiaW5mZXJlbmNlLmNvbW1pdF9leHRyYWN0IiwiYWNjb3VudCI6IndvcmsiLCJzY29wZSI6e30sImFjdCI6ImluZmVyZW5jZS5leHRyYWN0IiwiZGlnZXN0Ijoic2hhMjU2OmE1MjM2OTNiYmE1OTNkMjQyYTVhMWU4Mzk3Yzk1MzhmNjU2YTMwNzkzMjkyYzQ5OWVmYWRkNGNhMjBhNTU2ZTkiLCJtYW5pZmVzdCI6InNoYTI1NjphYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAwNjAsImp0aSI6ImluZmVyZW5jZS5leHRyYWN0X3ZhbGlkIiwiY2ZtIjp0cnVlfQ.mBscW_sxrbYz3-ddWEn_vfUjYyVcTW4jDRhPJPuGe0aWa4c8lVQT8NF2vrvNeC1EtPiQKSzwD-N7gb_8UVi1CQ",
+        "input": {
+          "planId": "plan_fixture"
+        },
+        "request": {
+          "act": "inference.extract",
+          "actions": {
+            "inference.extract": "required"
+          },
+          "audience": "@we-the-rebel-alliance/inference-plugin",
+          "consumer": "consumer:fixture",
+          "capability": "inference.commit_extract",
+          "account": "work",
+          "scope": {},
+          "manifest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "now": 1800000000
+        },
+        "store": {
+          "used": []
+        },
+        "expect": {
+          "ok": true
+        }
+      },
+      {
+        "name": "wrong-audience",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF9maXh0dXJlIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL2Fub3RoZXItcGx1Z2luIiwiY29uc3VtZXIiOiJjb25zdW1lcjpmaXh0dXJlIiwiY2FwYWJpbGl0eSI6ImluZmVyZW5jZS5jb21taXRfZXh0cmFjdCIsImFjY291bnQiOiJ3b3JrIiwic2NvcGUiOnt9LCJhY3QiOiJpbmZlcmVuY2UuZXh0cmFjdCIsImRpZ2VzdCI6InNoYTI1NjphNTIzNjkzYmJhNTkzZDI0MmE1YTFlODM5N2M5NTM4ZjY1NmEzMDc5MzI5MmM0OTllZmFkZDRjYTIwYTU1NmU5IiwibWFuaWZlc3QiOiJzaGEyNTY6YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAwMDAwMDYwLCJqdGkiOiJpbmZlcmVuY2UuZXh0cmFjdF93cm9uZ19hdWRpZW5jZSIsImNmbSI6dHJ1ZX0.qc9VJjI4izDebAhsfL8UmXtREIc1V1nS3jMM5dzdpZS0zAk87b-Pyq2vtRX_shr2uP0gpumarAK7e8Xo3Jf7AQ",
+        "input": {
+          "planId": "plan_fixture"
+        },
+        "request": {
+          "act": "inference.extract",
+          "actions": {
+            "inference.extract": "required"
+          },
+          "audience": "@we-the-rebel-alliance/inference-plugin",
+          "consumer": "consumer:fixture",
+          "capability": "inference.commit_extract",
+          "account": "work",
+          "scope": {},
+          "manifest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "now": 1800000000
+        },
+        "store": {
+          "used": []
+        },
+        "expect": {
+          "ok": false,
+          "code": "GRANT_AUDIENCE_MISMATCH"
+        }
+      },
+      {
+        "name": "wrong-input",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF9maXh0dXJlIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL2luZmVyZW5jZS1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmZpeHR1cmUiLCJjYXBhYmlsaXR5IjoiaW5mZXJlbmNlLmNvbW1pdF9leHRyYWN0IiwiYWNjb3VudCI6IndvcmsiLCJzY29wZSI6e30sImFjdCI6ImluZmVyZW5jZS5leHRyYWN0IiwiZGlnZXN0Ijoic2hhMjU2Ojg5ZmRhOWFmODFmOWEwYjg5MTRkZTA5NTE1ODdjMTFkN2UzOWJhOGE5ODhjN2JmOTQ0YjM4MmIzMzU5NzVlMzAiLCJtYW5pZmVzdCI6InNoYTI1NjphYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAwNjAsImp0aSI6ImluZmVyZW5jZS5leHRyYWN0X3dyb25nX2lucHV0IiwiY2ZtIjp0cnVlfQ.CRyefdsD2lSR6J3A2kmjKIdvJRgl_hbRfBlxCVVutrQH5K7S3t7etlvWuQ5AC86lrR-4XLR_xyoAAkIvouvRDQ",
+        "input": {
+          "planId": "plan_fixture"
+        },
+        "request": {
+          "act": "inference.extract",
+          "actions": {
+            "inference.extract": "required"
+          },
+          "audience": "@we-the-rebel-alliance/inference-plugin",
+          "consumer": "consumer:fixture",
+          "capability": "inference.commit_extract",
+          "account": "work",
+          "scope": {},
+          "manifest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "now": 1800000000
+        },
+        "store": {
+          "used": []
+        },
+        "expect": {
+          "ok": false,
+          "code": "GRANT_DIGEST_MISMATCH"
+        }
+      },
+      {
+        "name": "expired",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF9maXh0dXJlIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL2luZmVyZW5jZS1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmZpeHR1cmUiLCJjYXBhYmlsaXR5IjoiaW5mZXJlbmNlLmNvbW1pdF9leHRyYWN0IiwiYWNjb3VudCI6IndvcmsiLCJzY29wZSI6e30sImFjdCI6ImluZmVyZW5jZS5leHRyYWN0IiwiZGlnZXN0Ijoic2hhMjU2OmE1MjM2OTNiYmE1OTNkMjQyYTVhMWU4Mzk3Yzk1MzhmNjU2YTMwNzkzMjkyYzQ5OWVmYWRkNGNhMjBhNTU2ZTkiLCJtYW5pZmVzdCI6InNoYTI1NjphYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIiwiaWF0IjoxNzk5OTk5ODgwLCJleHAiOjE3OTk5OTk5NDAsImp0aSI6ImluZmVyZW5jZS5leHRyYWN0X2V4cGlyZWQiLCJjZm0iOnRydWV9.UyFDbvTJO143Y6XN3eMI8uOs_SApz5mBvYAvoMQ_wXGiKnNMSO6twjGhxeCxIN4uMrxpY6i3voEkjNfC6FXaCQ",
+        "input": {
+          "planId": "plan_fixture"
+        },
+        "request": {
+          "act": "inference.extract",
+          "actions": {
+            "inference.extract": "required"
+          },
+          "audience": "@we-the-rebel-alliance/inference-plugin",
+          "consumer": "consumer:fixture",
+          "capability": "inference.commit_extract",
+          "account": "work",
+          "scope": {},
+          "manifest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "now": 1800000000
+        },
+        "store": {
+          "used": []
+        },
+        "expect": {
+          "ok": false,
+          "code": "GRANT_EXPIRED"
+        }
+      },
+      {
+        "name": "replayed",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF9maXh0dXJlIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL2luZmVyZW5jZS1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmZpeHR1cmUiLCJjYXBhYmlsaXR5IjoiaW5mZXJlbmNlLmNvbW1pdF9leHRyYWN0IiwiYWNjb3VudCI6IndvcmsiLCJzY29wZSI6e30sImFjdCI6ImluZmVyZW5jZS5leHRyYWN0IiwiZGlnZXN0Ijoic2hhMjU2OmE1MjM2OTNiYmE1OTNkMjQyYTVhMWU4Mzk3Yzk1MzhmNjU2YTMwNzkzMjkyYzQ5OWVmYWRkNGNhMjBhNTU2ZTkiLCJtYW5pZmVzdCI6InNoYTI1NjphYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAwNjAsImp0aSI6ImluZmVyZW5jZS5leHRyYWN0X3ZhbGlkIiwiY2ZtIjp0cnVlfQ.mBscW_sxrbYz3-ddWEn_vfUjYyVcTW4jDRhPJPuGe0aWa4c8lVQT8NF2vrvNeC1EtPiQKSzwD-N7gb_8UVi1CQ",
+        "input": {
+          "planId": "plan_fixture"
+        },
+        "request": {
+          "act": "inference.extract",
+          "actions": {
+            "inference.extract": "required"
+          },
+          "audience": "@we-the-rebel-alliance/inference-plugin",
+          "consumer": "consumer:fixture",
+          "capability": "inference.commit_extract",
+          "account": "work",
+          "scope": {},
+          "manifest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "now": 1800000000
+        },
+        "store": {
+          "used": [
+            "inference.extract_valid"
+          ]
+        },
+        "expect": {
+          "ok": false,
+          "code": "GRANT_REPLAYED"
+        }
+      },
+      {
+        "name": "valid",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF9maXh0dXJlIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL2luZmVyZW5jZS1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmZpeHR1cmUiLCJjYXBhYmlsaXR5IjoiaW5mZXJlbmNlLmNvbW1pdF9kZWNpZGUiLCJhY2NvdW50Ijoid29yayIsInNjb3BlIjp7fSwiYWN0IjoiaW5mZXJlbmNlLmRlY2lkZSIsImRpZ2VzdCI6InNoYTI1NjphNTIzNjkzYmJhNTkzZDI0MmE1YTFlODM5N2M5NTM4ZjY1NmEzMDc5MzI5MmM0OTllZmFkZDRjYTIwYTU1NmU5IiwibWFuaWZlc3QiOiJzaGEyNTY6YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAwMDAwMDYwLCJqdGkiOiJpbmZlcmVuY2UuZGVjaWRlX3ZhbGlkIiwiY2ZtIjp0cnVlfQ.rzpOO5XLbMxqr3eZqQAxie2jvvZVasnM3-GOfQ-gowu4F7NcJu-eNa5VP0yTztuUhknwJN3nL8SyNjHiimOEBA",
+        "input": {
+          "planId": "plan_fixture"
+        },
+        "request": {
+          "act": "inference.decide",
+          "actions": {
+            "inference.decide": "required"
+          },
+          "audience": "@we-the-rebel-alliance/inference-plugin",
+          "consumer": "consumer:fixture",
+          "capability": "inference.commit_decide",
+          "account": "work",
+          "scope": {},
+          "manifest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "now": 1800000000
+        },
+        "store": {
+          "used": []
+        },
+        "expect": {
+          "ok": true
+        }
+      },
+      {
+        "name": "wrong-audience",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF9maXh0dXJlIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL2Fub3RoZXItcGx1Z2luIiwiY29uc3VtZXIiOiJjb25zdW1lcjpmaXh0dXJlIiwiY2FwYWJpbGl0eSI6ImluZmVyZW5jZS5jb21taXRfZGVjaWRlIiwiYWNjb3VudCI6IndvcmsiLCJzY29wZSI6e30sImFjdCI6ImluZmVyZW5jZS5kZWNpZGUiLCJkaWdlc3QiOiJzaGEyNTY6YTUyMzY5M2JiYTU5M2QyNDJhNWExZTgzOTdjOTUzOGY2NTZhMzA3OTMyOTJjNDk5ZWZhZGQ0Y2EyMGE1NTZlOSIsIm1hbmlmZXN0Ijoic2hhMjU2OmFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWEiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDA2MCwianRpIjoiaW5mZXJlbmNlLmRlY2lkZV93cm9uZ19hdWRpZW5jZSIsImNmbSI6dHJ1ZX0.ZY9H1KQ75CqPURbIxaONruG6iAQA-ausgE89BxORT0N9747TX2mI1aCNbFnp_ysqmdV5zAH5vCazH1Bl71SJCg",
+        "input": {
+          "planId": "plan_fixture"
+        },
+        "request": {
+          "act": "inference.decide",
+          "actions": {
+            "inference.decide": "required"
+          },
+          "audience": "@we-the-rebel-alliance/inference-plugin",
+          "consumer": "consumer:fixture",
+          "capability": "inference.commit_decide",
+          "account": "work",
+          "scope": {},
+          "manifest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "now": 1800000000
+        },
+        "store": {
+          "used": []
+        },
+        "expect": {
+          "ok": false,
+          "code": "GRANT_AUDIENCE_MISMATCH"
+        }
+      },
+      {
+        "name": "wrong-input",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF9maXh0dXJlIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL2luZmVyZW5jZS1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmZpeHR1cmUiLCJjYXBhYmlsaXR5IjoiaW5mZXJlbmNlLmNvbW1pdF9kZWNpZGUiLCJhY2NvdW50Ijoid29yayIsInNjb3BlIjp7fSwiYWN0IjoiaW5mZXJlbmNlLmRlY2lkZSIsImRpZ2VzdCI6InNoYTI1Njo4OWZkYTlhZjgxZjlhMGI4OTE0ZGUwOTUxNTg3YzExZDdlMzliYThhOTg4YzdiZjk0NGIzODJiMzM1OTc1ZTMwIiwibWFuaWZlc3QiOiJzaGEyNTY6YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAwMDAwMDYwLCJqdGkiOiJpbmZlcmVuY2UuZGVjaWRlX3dyb25nX2lucHV0IiwiY2ZtIjp0cnVlfQ.Hn5rFWSWOKlRybgLElRj_DDwML_q8dNeEFTb-8kjBN8mFe9NptiVzTEQNitpmDdMLOQwlyhB5Oi4nmA5LSLQDQ",
+        "input": {
+          "planId": "plan_fixture"
+        },
+        "request": {
+          "act": "inference.decide",
+          "actions": {
+            "inference.decide": "required"
+          },
+          "audience": "@we-the-rebel-alliance/inference-plugin",
+          "consumer": "consumer:fixture",
+          "capability": "inference.commit_decide",
+          "account": "work",
+          "scope": {},
+          "manifest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "now": 1800000000
+        },
+        "store": {
+          "used": []
+        },
+        "expect": {
+          "ok": false,
+          "code": "GRANT_DIGEST_MISMATCH"
+        }
+      },
+      {
+        "name": "expired",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF9maXh0dXJlIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL2luZmVyZW5jZS1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmZpeHR1cmUiLCJjYXBhYmlsaXR5IjoiaW5mZXJlbmNlLmNvbW1pdF9kZWNpZGUiLCJhY2NvdW50Ijoid29yayIsInNjb3BlIjp7fSwiYWN0IjoiaW5mZXJlbmNlLmRlY2lkZSIsImRpZ2VzdCI6InNoYTI1NjphNTIzNjkzYmJhNTkzZDI0MmE1YTFlODM5N2M5NTM4ZjY1NmEzMDc5MzI5MmM0OTllZmFkZDRjYTIwYTU1NmU5IiwibWFuaWZlc3QiOiJzaGEyNTY6YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSIsImlhdCI6MTc5OTk5OTg4MCwiZXhwIjoxNzk5OTk5OTQwLCJqdGkiOiJpbmZlcmVuY2UuZGVjaWRlX2V4cGlyZWQiLCJjZm0iOnRydWV9.Y6wwsprpyXMs7CZzNlc2TOhvTSw0cPFQi_o9GJiimvZV59k6tWy3bya3MqVAUEncu-Tfle66u4GO985sr9tZDw",
+        "input": {
+          "planId": "plan_fixture"
+        },
+        "request": {
+          "act": "inference.decide",
+          "actions": {
+            "inference.decide": "required"
+          },
+          "audience": "@we-the-rebel-alliance/inference-plugin",
+          "consumer": "consumer:fixture",
+          "capability": "inference.commit_decide",
+          "account": "work",
+          "scope": {},
+          "manifest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "now": 1800000000
+        },
+        "store": {
+          "used": []
+        },
+        "expect": {
+          "ok": false,
+          "code": "GRANT_EXPIRED"
+        }
+      },
+      {
+        "name": "replayed",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF9maXh0dXJlIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL2luZmVyZW5jZS1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmZpeHR1cmUiLCJjYXBhYmlsaXR5IjoiaW5mZXJlbmNlLmNvbW1pdF9kZWNpZGUiLCJhY2NvdW50Ijoid29yayIsInNjb3BlIjp7fSwiYWN0IjoiaW5mZXJlbmNlLmRlY2lkZSIsImRpZ2VzdCI6InNoYTI1NjphNTIzNjkzYmJhNTkzZDI0MmE1YTFlODM5N2M5NTM4ZjY1NmEzMDc5MzI5MmM0OTllZmFkZDRjYTIwYTU1NmU5IiwibWFuaWZlc3QiOiJzaGEyNTY6YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAwMDAwMDYwLCJqdGkiOiJpbmZlcmVuY2UuZGVjaWRlX3ZhbGlkIiwiY2ZtIjp0cnVlfQ.rzpOO5XLbMxqr3eZqQAxie2jvvZVasnM3-GOfQ-gowu4F7NcJu-eNa5VP0yTztuUhknwJN3nL8SyNjHiimOEBA",
+        "input": {
+          "planId": "plan_fixture"
+        },
+        "request": {
+          "act": "inference.decide",
+          "actions": {
+            "inference.decide": "required"
+          },
+          "audience": "@we-the-rebel-alliance/inference-plugin",
+          "consumer": "consumer:fixture",
+          "capability": "inference.commit_decide",
+          "account": "work",
+          "scope": {},
+          "manifest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "now": 1800000000
+        },
+        "store": {
+          "used": [
+            "inference.decide_valid"
+          ]
+        },
+        "expect": {
+          "ok": false,
+          "code": "GRANT_REPLAYED"
+        }
+      }
+    ]
+  },
+  "namespace": "Typed extraction and bounded decisions over supplied content, planned locally. status, probe, capabilities and plan spend nothing; plan_extract then commit_extract, and plan_decide then commit_decide, charge the account's Models credential. Results are untrusted data."
 }

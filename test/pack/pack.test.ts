@@ -111,13 +111,23 @@ describe("the install", () => {
     expect(tui.default.id).toBe("inference.tui")
   })
 
-  test("the installed package starts in the real OpenCode 2.6.4 host with its seven methods", async () => {
+  test("the installed package starts in the real OpenCode 2.6.4 host with its nine methods", async () => {
     const run = await createHost({ directory: installed, version: "2.6.4", pluginId: "inference", options: { access: "all", accounts: { work: {}, personal: {} } } })
     try {
       expect(run.failure).toBeUndefined()
       expect(run.refusal).toBeUndefined()
       expect(run.definition?.id).toBe("inference")
-      expect(run.tools.map((tool) => tool.name).sort()).toEqual(["accounts_list", "capabilities", "decide", "extract", "plan", "probe", "status"])
+      expect(run.tools.map((tool) => tool.name).sort()).toEqual([
+        "accounts_list",
+        "capabilities",
+        "commit_decide",
+        "commit_extract",
+        "plan",
+        "plan_decide",
+        "plan_extract",
+        "probe",
+        "status",
+      ])
       const status = await run.call("status", {})
       expect(status.ok && (status.output as { version: string }).version).toBe("0.0.13")
     } finally {

@@ -203,7 +203,7 @@ export const fromMicros = (value: bigint) => {
   return fraction ? `${whole}.${fraction}` : `${whole}`
 }
 
-const TOOL_OF: { readonly [O in Operation]: string } = { extract: `${PLUGIN_NAME}.extract`, decide: `${PLUGIN_NAME}.decide`, read: `${PLUGIN_NAME}.read` }
+const TOOL_OF: { readonly [O in Operation]: string } = { extract: `${PLUGIN_NAME}.commit_extract`, decide: `${PLUGIN_NAME}.commit_decide`, read: `${PLUGIN_NAME}.read` }
 /** What the plan says the key scope is: the base integration, then the account's own for a call. */
 export const CREDENTIAL_SCOPE = `${PLUGIN_NAME} (per-account: ${PLUGIN_NAME}-<alias>)`
 

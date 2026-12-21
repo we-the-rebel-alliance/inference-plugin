@@ -13,8 +13,10 @@ the agent tool, Code Mode and RPC are the same handler. The generated table belo
 | `probe` | read | optional | none |
 | `capabilities` | read | none | none |
 | `plan` | read | none | none |
-| `extract` | send | optional | `models.chat` |
-| `decide` | send | optional | `models.systemone` |
+| `plan_extract` | read | optional | none |
+| `commit_extract` | send | none | `models.chat` |
+| `plan_decide` | read | optional | none |
+| `commit_decide` | send | none | `models.systemone` |
 
 ### Sources
 
@@ -23,7 +25,10 @@ the agent tool, Code Mode and RPC are the same handler. The generated table belo
 
 ### Actions
 
-None.
+| Action | Effect | Preview | Commit |
+|---|---|---|---|
+| `inference.extract` | spend | `plan_extract` | `commit_extract` |
+| `inference.decide` | spend | `plan_decide` | `commit_decide` |
 
 ### Bus events
 
@@ -46,16 +51,18 @@ None.
   fixture; nothing is refreshed or called.
 - `plan`: a local quote and review for an extract, decide or read call. It returns the route and its exclusions, the
   preparation execution would need, what would be sent and where, a quote, expected coverage, likely review and the
-  unknowns. It never opens a file, uploads, calls a provider or spends. **A plan is not a permission** and it mints no
-  plan id: `extract` and `decide` are plain sends that take their full input.
+  unknowns. It never opens a file, uploads, calls a provider or spends. **A plan is not a permission**: `plan` mints no plan id and commits nothing, while `plan_extract` and `plan_decide` answer the planId their
+  commits take.
 
 **Sends, which reach the provider and can be charged**
 
-- `extract`: named typed fields from supplied text, a local file or an artifact, through Models chat completions with `response_format: json_schema`. Each
+- `plan_extract` then `commit_extract`: a preview answers the planId, then the commit extracts named typed fields from supplied text, a local file or
+  an artifact, through Models chat completions with `response_format: json_schema`. Each
   result keeps the nullable value (a guess never fills it), evidence verified as exact Unicode code-point spans of the
   source,
   the number exactly as written, review reasons, coverage, usage and cost. `operations: models.chat`.
-- `decide`: noul, choice and score answers through Models `POST /v1/systemone`, with exact decimal-string probabilities
+- `plan_decide` then `commit_decide`: a preview answers the planId, then the commit returns noul, choice and score answers through Models
+  `POST /v1/systemone`, with exact decimal-string probabilities
   and `questionSetDigest`, per-question refusal, and a deterministic acceptance under `review-first-v1` or an evaluated
   automatic profile. `operations: models.systemone`.
 

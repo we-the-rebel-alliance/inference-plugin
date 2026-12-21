@@ -47,3 +47,17 @@ asks every repository to state the same five lines; this page is the full versio
 From `plugin-contract` it takes the manifest shape, the accounts module, the access rules, the error table and the
 one `register` call, all bundled at build time. From OpenCode it takes only the public `@opencode/plugin` 2.6.4 API.
 It imports no host or app internals and has no runtime dependency.
+
+## The preview and the commit
+
+Each send is one action with two methods: a preview that writes nothing, and a commit that takes only the planId the
+preview answered.
+
+- `plan_extract` answers what `commit_extract` would do, and `plan_decide` what `commit_decide` would. A preview runs the
+  same local planner `plan` runs, so the quote, the coverage and the blockers a person confirms are the ones execution
+  will meet.
+- A preview decides nothing about a person's consent. The register asserts `inference.commit_extract` or
+  `inference.commit_decide` on the commit, so an `access` level, a session's rules and a host-signed action grant all
+  apply to the call that spends.
+- A commit answers `{ output, trust: "untrusted" }`, where `output` is the same result its send produced before. Only the
+  account the preview was made for may commit its plan, because the register resolves a commit's account from its plan.
