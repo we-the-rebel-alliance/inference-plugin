@@ -3,10 +3,10 @@
 Releases are tags, not npm packages, and this package is private. A consumer pins the tag:
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.13
+opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.14
 ```
 
-`v0.0.13` is the latest release.
+`v0.0.14` is the latest release.
 
 ## Cutting a release
 

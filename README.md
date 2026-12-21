@@ -99,7 +99,7 @@ The package includes an original plugin mark and two PNG sizes rendered from tha
 
 ```sh
 # install the plugin from its release tag
-opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.13
+opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.14
 
 # open OpenCode, run /connect, choose Inference, and sign in or paste a Models gateway
 # credential (or configure a host resource-token bridge); then ask for a field, for example:

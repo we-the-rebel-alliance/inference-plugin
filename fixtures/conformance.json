@@ -24,7 +24,7 @@
     ],
     "status": {
       "name": "inference",
-      "version": "0.0.13",
+      "version": "0.0.14",
       "host": {
         "version": "2.6.4",
         "range": ">=2.5.1 <2.7.0",

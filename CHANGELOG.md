@@ -2,7 +2,9 @@
 
 The release line starts at `v0.0.0`. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-**Pending changes**
+## 0.0.14 (2026-12-21)
+
+Wave 4: both sends become preview-then-commit actions, with host-signed grants and the actions declared in the manifest.
 
 - **Both sends are now preview-then-commit actions.** `extract` and `decide` are replaced by `plan_extract` then
   `commit_extract`, and `plan_decide` then `commit_decide`. A preview writes nothing, opens no file, calls no provider and
@@ -14,6 +16,8 @@ The release line starts at `v0.0.0`. The format follows [Keep a Changelog](https
   single-use grant, spent once through OpenCode's durable storage.
 - **The conformance fixture records the actions and the grants,** and its suite rebuilds the file from the handlers so it
   cannot drift. `npm run fixtures` records it and `npm run manifest:actions` writes the actions from the handler schemas.
+- **The tampered-request test uses a schema-valid field type.** `test/unit/actions.test.ts` now names `type: "text"` in
+  its drifted request, so the call passes schema parsing and reaches the task digest check that answers `PLAN_INVALID`.
 
 ## 0.0.13 (2026-12-20)
 
