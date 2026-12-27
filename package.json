@@ -1,6 +1,6 @@
 {
   "name": "@we-the-rebel-alliance/inference-plugin",
-  "version": "0.0.0-beta",
+  "version": "0.0.0-beta.1",
   "private": true,
   "description": "Typed extraction and bounded decisions with evidence for an agent, planned locally and sent through Models",
   "keywords": [
@@ -7488,7 +7488,7 @@
     "@opentui/core": "0.8.0",
     "@opentui/solid": "0.8.0",
     "@types/bun": "1.4.4",
-    "@we-the-rebel-alliance/plugin-contract": "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta.1",
+    "@we-the-rebel-alliance/plugin-contract": "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta.2",
     "babel-preset-solid": "1.9.16",
     "esbuild": "0.28.2",
     "solid-js": "1.9.16",

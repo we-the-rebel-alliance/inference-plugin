@@ -122,9 +122,9 @@ const LEGACY: [RegExp, string][] = [
 ]
 
 describe("the package", () => {
-  test("carries a valid v2 capabilities manifest, version 0.0.0-beta, the standard name and exports, and no runtime dependency", () => {
+  test("carries a valid v2 capabilities manifest, version 0.0.0-beta.1, the standard name and exports, and no runtime dependency", () => {
     const { version, capabilities } = packageOf()
-    expect(version).toBe("0.0.0-beta")
+    expect(version).toBe("0.0.0-beta.1")
     expect(capabilities.version).toBe(2)
     expect(checkManifest(capabilities)).toEqual({ ok: true, value: capabilities })
     const pkg = JSON.parse(read("package.json")) as Record<string, unknown> & {
@@ -509,14 +509,14 @@ describe("the docs and the install path", () => {
     expect(found).toEqual([])
   })
 
-  test("install from the published v0.0.0-beta release tag", () => {
+  test("install from the published v0.0.0-beta.1 release tag", () => {
     const readme = read("README.md")
     const installation = read("docs/getting-started/installation.md")
     const { version } = packageOf()
-    expect(version).toBe("0.0.0-beta")
-    for (const page of [readme, installation]) expect(page).toContain("opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.0-beta")
+    expect(version).toBe("0.0.0-beta.1")
+    for (const page of [readme, installation]) expect(page).toContain("opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.0-beta.1")
     for (const page of ["README.md", "docs/getting-started/installation.md", "docs/reference/contract.md", "docs/development/release.md", "CHANGELOG.md"]) {
-      expect(read(page)).toContain("v0.0.0-beta")
+      expect(read(page)).toContain("v0.0.0-beta.1")
       expect(read(page)).not.toMatch(/reserved for a separately approved release/i)
     }
     expect(`${readme}\n${installation}`).not.toMatch(/opencode plugin add github:we-the-rebel-alliance\/inference-plugin\s*$/m)
@@ -526,11 +526,11 @@ describe("the docs and the install path", () => {
     const { version } = packageOf()
     const tag = `v${version}`
     const found = ["README.md", ...pages("docs")].flatMap((page) =>
-      [...read(page).matchAll(/github:we-the-rebel-alliance\/inference-plugin#((?:beta-)?v\d+\.\d+\.\d+(?:-beta)?)/g)].map((match) => ({ page, tag: match[1] })),
+      [...read(page).matchAll(/github:we-the-rebel-alliance\/inference-plugin#((?:beta-)?v\d+\.\d+\.\d+(?:-beta(?:\.\d+)?)?)/g)].map((match) => ({ page, tag: match[1] })),
     )
     expect(found.length).toBeGreaterThan(0)
     expect(found.filter((entry) => entry.tag !== tag)).toEqual([])
-    expect(tag).toBe("v0.0.0-beta")
+    expect(tag).toBe("v0.0.0-beta.1")
   })
 
   test("CHANGELOG keeps its release line clean: the newest section is the package version and no history is claimed", () => {
