@@ -63,7 +63,7 @@ export const TextSource = z.strictObject({
 })
 export const PathSource = z.strictObject({
   kind: z.literal("path"),
-  path: bounded(4096).describe("A local file. Its bytes are read only at execution, after the host authorizes the read; plan never opens it."),
+  path: bounded(4096).describe("A local file. Its bytes are read only at execution, after the host authorises the read; plan never opens it."),
 })
 export const ArtifactSource = z.strictObject({ kind: z.literal("artifact"), artifact: ArtifactRef })
 export const SourceLeaf = z.discriminatedUnion("kind", [TextSource, PathSource, ArtifactSource])
@@ -210,7 +210,7 @@ const nullThreshold = z
   .min(0)
   .max(1)
   .optional()
-  .describe("Answer null when the provider's null probability is at least this. Only on routes and field kinds that support it; Clairic does not on lists, ScaleDown not at all. Refused locally otherwise.")
+  .describe("Answer null when the provider's null probability is at least this. Only on routes and field kinds that support it; refused locally otherwise.")
 
 /** The field kinds this version accepts. estimate and forecast stay out until they have their own result and evaluation. */
 export const FIELD_TYPES = ["text", "number", "date", "time", "datetime", "duration", "list"] as const
@@ -286,7 +286,8 @@ const executionFields = {
       maxEstimatedCostUsd: Decimal.optional().describe("Can only lower the trusted per-request budget.").meta({ title: "Maximum estimated cost" }),
     })
     .optional()
-    .meta({ title: "Limits" }),
+    .meta({ title: "Limits" })
+    .describe("Bounds the caller may lower for this one call; never a raise of the trusted limits."),
 }
 /** Exactly one of `profile` and `model`. */
 const oneRoute = (value: { profile?: string | undefined; model?: string | undefined }, context: z.RefinementCtx) => {
@@ -415,7 +416,7 @@ export const Acceptance = z
     outcome: z.union([z.boolean(), Key]).optional().describe("The accepted outcome: true or false for noul, an option or level id otherwise. A label, never a permission."),
     reasons: z.array(z.enum(ACCEPTANCE_REASONS)).max(ACCEPTANCE_REASONS.length),
   })
-  .describe("The deterministic acceptance result. It never authorizes an action: a separately permitted tool does that.")
+  .describe("The deterministic acceptance result. It never authorises an action: a separately permitted tool does that.")
 
 /** A probability exactly as the provider reported it, as a plain decimal string: never a rounded binary float. */
 export const ExactProbability = z
@@ -549,9 +550,11 @@ export const PlanResult = z.strictObject({
       apiRoute: bounded(128),
       representation: bounded(64),
       credentialScope: bounded(64).describe("The integration whose key would be used. Never the key."),
+      origin: z.string().url().max(512).describe("The verified egress origin the commit would call: the reviewed HTTPS host or a loopback address."),
+      host: bounded(256).describe("The verified egress host the commit would call."),
     })
     .nullable()
-    .describe("What execution would send, and where; null when no route is selected."),
+    .describe("What execution would send off this machine, and where; null when no route is selected."),
   limits: z.strictObject({
     maxFields: z.number().int().positive(),
     deadlineMs: z.number().int().positive(),
@@ -564,7 +567,7 @@ export const PlanResult = z.strictObject({
   execution: z.strictObject({
     available: z.boolean(),
     tool: bounded(64),
-    reasons: z.array(bounded(512)).max(8).describe("Why the operation cannot run now. A plan is reviewable information, not authorization."),
+    reasons: z.array(bounded(512)).max(8).describe("Why the operation cannot run now. A plan is reviewable information, not authorisation."),
   }),
   unknowns: z.array(bounded(256)).max(32),
 })

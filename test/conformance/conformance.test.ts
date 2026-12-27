@@ -1,10 +1,11 @@
 // The conformance recording: the two synthetic accounts the kit replays, the status answer and account nudge the
 // plugin's own handlers produce, each action's own preview and the shape its commit answers, and the inputs the RPC door
-// refuses without a confirmation. T0 and T1 are the kit's: `npx plugin-kit check` runs them on the real 2.6.4 host and
+// refuses without a confirmation. T0 and T1 are the kit's: `npx plugin-kit check` runs them on the real 2.6.7 host and
 // on an unsupported one. `test/conformance/fixture.test.ts` fails when the committed file has drifted from what these
 // handlers answer now.
 import { describe, expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
+import * as z from "zod"
 import type { MethodCall } from "@we-the-rebel-alliance/plugin-contract/register"
 import { createHost } from "@we-the-rebel-alliance/plugin-contract/kit"
 import { verifyGrant } from "@we-the-rebel-alliance/plugin-contract/grant"
@@ -12,6 +13,7 @@ import type { ConnectionHost } from "../../src/accounts.js"
 import { loadConfig } from "../../src/domain/config.js"
 import { DecideInput, ExtractInput } from "../../src/domain/contracts.js"
 import { createHandlers } from "../../src/handlers/index.js"
+import { PLAN_ANSWER_OUTPUT } from "../../src/handlers/schemas.js"
 import type { HandlerDeps } from "../../src/handlers/deps.js"
 import { MODELS_CAPABILITIES } from "../../src/provider/capabilities.js"
 import type { OperationRuntime } from "../../src/runtime/operation.js"
@@ -29,7 +31,7 @@ function deps(overrides: Partial<HandlerDeps> = {}): HandlerDeps {
   return {
     manifest,
     version,
-    hostVersion: "2.6.4",
+    hostVersion: "2.6.7",
     config: loadConfig({ accounts: { work: {}, personal: {} } }),
     fixture: MODELS_CAPABILITIES,
     profiles: [
@@ -65,6 +67,17 @@ describe("the recording", () => {
   test("every recorded RPC input is a valid input for its preview method", () => {
     expect(ExtractInput.safeParse(fixture["rpc"]["inputs"]["plan_extract"]).success).toBe(true)
     expect(DecideInput.safeParse(fixture["rpc"]["inputs"]["plan_decide"]).success).toBe(true)
+  })
+
+  test("the actual fixture records no private request and its preview answers fit the public plan schema", () => {
+    const publicPlan = z.fromJSONSchema(PLAN_ANSWER_OUTPUT)
+    for (const recorded of fixture["actions"] as { id: string; preview: { answer: Record<string, unknown> } }[]) {
+      expect({ id: recorded.id, request: Object.hasOwn(recorded.preview.answer, "request") }).toEqual({ id: recorded.id, request: false })
+      expect(Object.keys(recorded.preview.answer).sort()).toEqual(["changes", "cost", "output", "trust"])
+      expect(recorded.preview.answer["trust"]).toBe("untrusted")
+      const action = manifest.actions.find((entry) => entry.id === recorded.id)!
+      expect({ id: recorded.id, publicPlan: publicPlan.safeParse({ planId: "plan_fixture", method: action.commit, ...recorded.preview.answer }).success }).toEqual({ id: recorded.id, publicPlan: true })
+    }
   })
 
   test("every action is recorded with a preview and a commit, and its preview is the handler's own answer", async () => {
@@ -141,12 +154,12 @@ describe("the recorded account nudge", () => {
 })
 
 describe("two accounts on the real host", () => {
-  // Starting the embedded OpenCode 2.6.4 host inside the test takes longer than bun's five-second default on a busy
+  // Starting the embedded OpenCode 2.6.7 host inside the test takes longer than bun's five-second default on a busy
   // runner, and this is the only test in the file that starts it.
   test(
     "a missing account is ACCOUNT_REQUIRED, an unknown one is ACCOUNT_UNKNOWN, and a known one needs its sign-in",
     async () => {
-      const run = await createHost({ directory: ROOT, version: "2.6.4", pluginId: "inference", options: { access: "all", accounts: { work: {}, personal: {} } } })
+      const run = await createHost({ directory: ROOT, version: "2.6.7", pluginId: "inference", options: { access: "all", accounts: { work: {}, personal: {} } } })
       try {
         expect(run.failure).toBeUndefined()
         expect(run.refusal).toBeUndefined()

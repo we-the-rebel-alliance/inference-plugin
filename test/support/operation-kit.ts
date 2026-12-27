@@ -16,6 +16,7 @@ import { TransportError, type Account, type Transport, type TransportRequest, ty
 import { Journal } from "../../src/runtime/journal.js"
 import { runOperation, Slots, type Adapter, type OperationRuntime } from "../../src/runtime/operation.js"
 import type { FileAccess } from "../../src/runtime/sources.js"
+import { FIXTURE_NOW } from "./fixture.js"
 import { tempRoot } from "./temp.js"
 
 export const PROBE_MODEL = "test/probe"
@@ -33,13 +34,14 @@ export const probeRoute = (overrides: Partial<RouteCapability> = {}): RouteCapab
   enabled: true,
   inputs: { text: true, images: { maxCount: 1, maxBytesEach: 4 * KiB, maxBytesTotal: 4 * KiB, mimeTypes: ["image/png"], ordered: true }, pdf: null, textWithDocument: null },
   maxRequestBytes: 64 * KiB,
+  maxOutputTokens: 2048,
   effectiveContextTokens: null,
   contextAllowance: null,
   fieldTypes: ["text"],
   listItemTypes: [],
   questionTypes: [],
   nullThreshold: { supported: true, unsupportedOn: [] },
-  pricing: { revision: "test-1", currency: "USD", perRequest: "0.01", upperBound: true },
+  pricing: { revision: "test-1", source: "M3", currency: "USD", perRequest: "0.01", upperBound: true },
   zdr: "unknown",
   // Test routes stand for verified ones.
   canary: { status: "passed", on: "2026-11-12", reports: { request: "extractions-20261112T000000Z.json", malformed: "extractions-20261112T000001Z.json" }, wireRevision: "probe-adapter-1" },
@@ -47,7 +49,7 @@ export const probeRoute = (overrides: Partial<RouteCapability> = {}): RouteCapab
   ...overrides,
 })
 
-export const probeFixture = (route = probeRoute()): CapabilityFixture => ({ ...MODELS_CAPABILITIES, revision: "test-fixture-1", routes: [route] })
+export const probeFixture = (route = probeRoute()): CapabilityFixture => ({ ...MODELS_CAPABILITIES, revision: "test-fixture-1", verified: true, routes: [route] })
 
 export const ProbeData = z.strictObject({ fields: z.record(z.string(), z.string().nullable()) })
 
@@ -148,6 +150,7 @@ const effectOf = (rules: readonly Rule[], request: AssertRequest): Rule["effect"
 export interface ProbeOptions {
   readonly options?: Options
   readonly route?: RouteCapability
+  readonly fixture?: CapabilityFixture
   readonly adapter?: Adapter
   readonly agentRules?: readonly Rule[]
   readonly onAsk?: (request: AssertRequest) => Promise<"once" | "reject">
@@ -159,6 +162,8 @@ export interface ProbeOptions {
   /** The tool to run instead of the probe; its adapter is `adapter`. */
   readonly tool?: TestTool
   readonly now?: () => Date
+  /** Defaults to host so verified fixture tests stay strict; pass plugin-local to exercise stock OpenCode. */
+  readonly authority?: "host" | "plugin-local"
 }
 
 /** Everything a pipeline test needs, wired the way src/index.ts wires the operation runtime. */
@@ -168,7 +173,7 @@ export async function probeHarness(options: ProbeOptions = {}) {
   const state = join(root, "state")
   mkdirSync(project, { recursive: true })
   const config = loadConfig({ profiles: { probe: { model: PROBE_MODEL } }, ...options.options })
-  const fixture = probeFixture(options.route)
+  const fixture = options.fixture ?? probeFixture(options.route)
   const rules = options.agentRules ?? [{ action: "*", resource: "*", effect: "allow" as const }]
   const asserted: AssertRequest[] = []
   const assert = async (input: { action: string; resources?: readonly string[] }) => {
@@ -181,7 +186,8 @@ export async function probeHarness(options: ProbeOptions = {}) {
   const { transport, sent, replies, ok } = fakeTransport("account" in options ? options.account : ACCOUNT)
   const { files, counts } = countingFiles()
   const store = createJournalStore(join(state, "journal"), { lockWaitMs: 200 })
-  const journal = new Journal(store, ACCOUNT.scope, options.now)
+  const now = options.now ?? (() => FIXTURE_NOW)
+  const journal = new Journal(store, ACCOUNT.scope, now)
   const tool = options.tool ?? PROBE
   const adapter = options.adapter ?? probeAdapter()
   const slots = new Slots(config.limits.concurrency)
@@ -194,7 +200,8 @@ export async function probeHarness(options: ProbeOptions = {}) {
     transport: options.transport ?? transport,
     journal: () => journal,
     adapters: { [tool.name]: adapter },
-    ...(options.now ? { now: options.now } : {}),
+    now,
+    authority: options.authority ?? "host",
   }
   const call = (signal = new AbortController().signal) => ({ account: ACCOUNT.alias, sessionID: "ses_1", agent: "build", messageID: "msg_1", id: `call_${Math.random().toString(36).slice(2)}`, signal, progress: async () => undefined })
   const run = async (input: unknown, signal?: AbortSignal) => {

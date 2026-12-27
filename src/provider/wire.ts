@@ -1,4 +1,5 @@
 import type { InferenceError } from "../domain/errors.js"
+import { inputTokenRange, tokenPrice, type RequestAccounting } from "../domain/accounting.js"
 import { isPlain, ONE, units } from "../domain/decimal.js"
 import { decimalOf, JsonNumber, type Json } from "../domain/json.js"
 import { format, money, roundUp } from "../domain/money.js"
@@ -73,13 +74,32 @@ export function usageOf(raw: Json | undefined, fail: Fail): AdapterResult["usage
   const usage = entries(raw)
   const cost = amountOf(usage.get("cost"), "usage.cost", fail)
   // Models annotates usage with cost and router; provider token names stay beside them (input_tokens or prompt_tokens).
-  const inputTokens = countOf(usage.get("input_tokens"), "usage.input_tokens", fail) ?? countOf(usage.get("prompt_tokens"), "usage.prompt_tokens", fail)
-  const outputTokens = countOf(usage.get("output_tokens"), "usage.output_tokens", fail) ?? countOf(usage.get("completion_tokens"), "usage.completion_tokens", fail)
+  // Both spellings may appear; contradictory counts are a contract failure, never silently one of them.
+  const inputTokens = countOf(usage.get("input_tokens"), "usage.input_tokens", fail)
+  const promptTokens = countOf(usage.get("prompt_tokens"), "usage.prompt_tokens", fail)
+  if (inputTokens !== undefined && promptTokens !== undefined && inputTokens !== promptTokens) throw fail("usage has contradictory input token counts")
+  const outputTokens = countOf(usage.get("output_tokens"), "usage.output_tokens", fail)
+  const completionTokens = countOf(usage.get("completion_tokens"), "usage.completion_tokens", fail)
+  if (outputTokens !== undefined && completionTokens !== undefined && outputTokens !== completionTokens) throw fail("usage has contradictory output token counts")
+  const measuredInput = inputTokens ?? promptTokens
+  const measuredOutput = outputTokens ?? completionTokens
   for (const name of ["state_tokens", "image_tokens", "schema_tokens", "passes"]) countOf(usage.get(name), `usage.${name}`, fail)
   const byok = usage.get("is_byok")
   if (byok !== undefined && byok !== null && typeof byok !== "boolean") throw fail("usage.is_byok is not a boolean")
   const router = usage.get("router")
   if (router !== undefined && router !== null && !isObject(router)) throw fail("usage.router is not an object")
+  if (isObject(router)) {
+    const routerValue = entries(router)
+    const tokens = routerValue.get("tokens")
+    if (tokens !== undefined && tokens !== null) {
+      if (!isObject(tokens)) throw fail("usage.router.tokens is not an object")
+      const routerTokens = entries(tokens)
+      const routerInput = countOf(routerTokens.get("input"), "usage.router.tokens.input", fail)
+      const routerOutput = countOf(routerTokens.get("output"), "usage.router.tokens.output", fail)
+      if (routerInput !== undefined && measuredInput !== undefined && routerInput !== measuredInput) throw fail("usage.router.tokens.input contradicts usage input tokens")
+      if (routerOutput !== undefined && measuredOutput !== undefined && routerOutput !== measuredOutput) throw fail("usage.router.tokens.output contradicts usage output tokens")
+    }
+  }
   const details = usage.get("cost_details")
   if (details !== undefined && details !== null && !isObject(details)) throw fail("usage.cost_details is not an object")
   const upstream = isObject(details) ? amountOf(entries(details).get("upstream_inference_cost"), "usage.cost_details.upstream_inference_cost", fail) : undefined
@@ -89,8 +109,8 @@ export function usageOf(raw: Json | undefined, fail: Fail): AdapterResult["usage
   ]
   return {
     charges,
-    ...(inputTokens !== undefined ? { inputTokens } : {}),
-    ...(outputTokens !== undefined ? { outputTokens } : {}),
+    ...(measuredInput !== undefined ? { inputTokens: measuredInput } : {}),
+    ...(measuredOutput !== undefined ? { outputTokens: measuredOutput } : {}),
     // Under BYOK without a reported upstream amount, part of the cost is unknown.
     costStatus: cost === undefined || (byok === true && upstream === undefined) ? "unknown" : "known",
   }
@@ -100,20 +120,29 @@ export function usageOf(raw: Json | undefined, fail: Fail): AdapterResult["usage
  * The price before sending. A per-request price alone, marked as the whole charge, is an exact upper bound. A per-token
  * price is never bounded locally: a provider's server-side prompt template can add tokens the request body does not
  * contain, so it is an upper bound only through a ceiling the provider documents (`pricing.ceiling`, with its source);
- * otherwise it is an estimate, and the call reserves the whole per-request budget. The estimate itself (per-request
- * price plus the input price for the body's UTF-8 bytes) is exact and rounded UP to 12 places.
+ * otherwise it is an estimate over the full serialized provider input (prompts, schema, escaping and envelope included,
+ * with no more tokens than its UTF-8 bytes) plus the output token ceiling enforced in the request. The amount is exact
+ * and rounded UP once to 12 places.
  */
-export function quoteOf(route: RouteCapability, bodyBytes: () => number): ReturnType<Adapter["quote"]> {
+export function quoteOf(route: RouteCapability, input: RequestAccounting): ReturnType<Adapter["quote"]> {
   const pricing = route.pricing
   if (!pricing) return { kind: "unavailable" }
-  const perToken = pricing.perMillionInputTokens !== undefined || pricing.perMillionOutputTokens !== undefined
+  const hasInput = pricing.perMillionInputTokens !== undefined
+  const hasOutput = pricing.perMillionOutputTokens !== undefined
+  const perToken = hasInput || hasOutput
   if (perToken && pricing.ceiling !== undefined) return { kind: "upper_bound", amount: format(money(pricing.ceiling.amount)) }
-  let units = pricing.perRequest === undefined ? 0n : money(pricing.perRequest).units
-  if (pricing.perMillionInputTokens !== undefined) {
-    // units are 10^-12 USD; per million tokens means a further 10^-6: the exact product has 18 places.
-    const exact = money(pricing.perMillionInputTokens).units * BigInt(bodyBytes())
-    const text = exact.toString().padStart(19, "0")
-    units += roundUp(`${text.slice(0, -18)}.${text.slice(-18)}`, 12).units
+  if (perToken) {
+    const tokens = inputTokenRange(input)
+    const output = input.outputTokens
+    if ((hasInput && tokens === undefined) || (hasOutput && (typeof output !== "number" || !Number.isFinite(output) || output < 0)))
+      return { kind: "unavailable" }
+    return {
+      kind: "estimate",
+      amount: tokenPrice(pricing, hasInput ? tokens!.max : 0, hasOutput ? Math.ceil(output!) : 0),
+    }
   }
-  return { kind: !perToken && pricing.upperBound ? "upper_bound" : "estimate", amount: format({ currency: "USD", units }) }
+  return {
+    kind: pricing.upperBound ? "upper_bound" : "estimate",
+    amount: tokenPrice(pricing, 0),
+  }
 }

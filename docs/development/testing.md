@@ -1,6 +1,6 @@
 # Testing
 
-You need Node 24 and [Bun](https://bun.sh): 1.4.4, the Bun inside stock OpenCode 2.6.4, or newer. CI uses the runner's
+You need Node 24 and [Bun](https://bun.sh): 1.4.4, the Bun inside stock OpenCode 2.6.7, or newer. CI uses the runner's
 own Bun, 1.4.5 or newer.
 
 ```sh
@@ -17,10 +17,10 @@ npm run check
 | `npm run bundle` | `dist/index.js` and `dist/tui.js` are built, and the committed bundle is the built one |
 | `npm run test:unit` | the unit tests on Bun |
 | `npm run test:conformance` | the recorded two-account behaviour, the status answer and the bus nudge |
-| `npm run test:host` | the built plugin in the real OpenCode 2.6.4 host |
-| `npm run test:pack` | `npm pack`, an offline install, and the installed package in the real host |
+| `npm run test:host` | the built plugin in the embedded OpenCode 2.6.7 SDK host |
+| `npm run test:pack` | `npm pack`, an offline install, and the installed package in the embedded 2.6.7 host |
 | `npm run check:brand` | no file names another product, and the guard fails on a planted name and passes an ordinary word that ends in the same letters |
-| `npm run check:kit` | `npx plugin-kit check`: conformance T0 and T1, accounts, bus, status, docs, the forbidden scan and no bundled kit |
+| `npm run check:kit` | `node scripts/check-contract.mjs`: conformance T0 and T1 with the trusted synthetic provider fixture, accounts, bus, status, docs, the forbidden scan and no bundled kit |
 | `npx plugin-kit docs --check` | every generated doc section is current |
 
 The `npm run check` line runs these in that order. In CI, the reusable `plugin` job runs lint, typecheck, the committed
@@ -34,13 +34,14 @@ entries (`node --test "test/node/**/*.test.mjs"`), because the reusable plugin C
 | Suite | Proves |
 |---|---|
 | `test/node` | the committed bundle on Node alone: both entries are this version's build and import without the host |
-| `test/unit` | the manifest, the routes and their fixture, the two wire adapters, the operation pipeline, the budget and journal, planning, acceptance, status, accounts, the skills loader, and every refusal's shape |
+| `test/unit` | the manifest, the routes and their fixture, the two wire adapters, the operation pipeline, the budget and journal, planning, acceptance, status, accounts, presentation screens, the skills loader, synthetic fake-gateway extraction and decision doubles, and every refusal's shape |
 | `test/conformance` | the real handlers over a fake transport for the two synthetic aliases `work` and `personal`, and the fixture they record |
-| `test/host` | the built bundle in the real OpenCode 2.6.4 host: id, namespace, tools, RPC, status, the access rules and the skills |
+| `test/host` | the built bundle in the embedded OpenCode 2.6.7 host: id, namespace, tools, RPC, status, the access rules and the skills |
 | `test/pack` | the tarball `npm pack` builds, that it holds only the declared files, and that its entries load |
 
 The unit tests spy every fetch; the transport tests talk only to loopback servers they start; the host tests run the
-embedded SDK offline. No check calls Models or any other network service.
+embedded SDK offline. No check calls Models or any other network service. These tests use synthetic service doubles
+and are not stock binary host qualification or provider compatibility claims.
 
 ## Fixtures
 
@@ -54,10 +55,17 @@ npx plugin-kit record --account work
 The command redacts credentials, emails, phone numbers and home directories. Read the diff before committing it: the
 fixture carries no credential and no person's data.
 
+`fixtures/screens/` holds the synthetic connection screen fixtures: the neutral page, two alternate host brands and a
+wrong-account callback. They use invented aliases, targets and scopes only, and the production sidecar stays neutral.
+`test/unit/beta-synthetic.test.ts` uses a loopback fake Models gateway with an independent request count; no test calls
+a real provider, model, credential or stock OpenCode binary. The built-in capability fixture stays unverified and its
+per-token prices are estimates; on stock OpenCode an old, unverified or missing price is disclosed and never refuses,
+while hosted paths refuse with `PRICE_UNKNOWN`. Any bare HTTPS gateway origin configured in plugin options is accepted;
+loopback is accepted over HTTP or HTTPS for local self-hosting and isolated synthetic tests.
+
 ## The contract pin
 
-`package.json` pins the contract to `git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta`, and
-`package-lock.json` resolves it to commit `06404083bb6a9f201e05c95410afefcbee0ca570`. Move the pin to the contract's next release tag;
+`package.json` pins `@we-the-rebel-alliance/plugin-contract` to `git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta.1`, commit `db6f0b6c3d407022e0ec8527df9063589a33fc10`. Move the pin to the contract's next release tag;
 never follow a branch, and never copy a contract module into this repository. The lock records the contract's repository
 over `git+https://`, which is public and needs no key on a runner or on a laptop.
 

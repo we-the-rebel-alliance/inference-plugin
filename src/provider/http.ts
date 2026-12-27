@@ -3,6 +3,7 @@ import type { Plugin } from "@opencode/plugin"
 import { accountName } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import { createResourceTokenAccessor, type ResourceTokenAccessor, type ResourceTokenCallOptions } from "@we-the-rebel-alliance/plugin-contract/credentials"
 import type { Manifest } from "@we-the-rebel-alliance/plugin-contract/manifest"
+import { checkedOrigin, originProblem } from "../domain/egress.js"
 import { PLUGIN_NAME } from "../domain/ids.js"
 
 // The transport boundary: the ONLY module allowed to call `fetch` or resolve a Models credential. Everything that
@@ -20,8 +21,6 @@ import { PLUGIN_NAME } from "../domain/ids.js"
 
 /** The local bare-metal Models gateway address, used when no gatewayUrl option is configured. */
 export const MODELS_ORIGIN = "http://127.0.0.1:8080"
-/** Alias for the default gateway origin, kept descriptive for callers. */
-export const DEFAULT_GATEWAY_URL = MODELS_ORIGIN
 /** The Models API paths this transport may call. A path is matched exactly. */
 export const API_PATHS = ["/v1/systemone", "/v1/chat/completions"] as const
 export const RESOURCE_AUDIENCE = "models"
@@ -115,15 +114,10 @@ export interface ModelsTransportOptions {
   readonly gatewayUrlFor?: (alias: string) => string | undefined
 }
 
-const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"])
-
-/** The trusted origin: a deployment's bare https origin, or a loopback server for tests and local self-hosting. */
-export function trustedOrigin(origin: string) {
-  const url = new URL(origin)
-  if (url.origin !== origin) throw new Error("the transport origin must be a bare origin")
-  if (url.protocol === "https:") return url
-  if (url.protocol === "http:" && LOOPBACK.has(url.hostname)) return url
-  throw new Error("the transport origin must be https or a loopback test server")
+/** The trusted origin: the one reviewed egress host over HTTPS, or a loopback server for tests and local self-hosting. */
+export function trustedOrigin(origin: string): URL {
+  checkedOrigin(origin)
+  return new URL(origin)
 }
 
 export const scopeOf = (connection: Connection) =>
@@ -200,11 +194,7 @@ export function createTransport(input: Integration | ModelsTransportOptions, ori
   const post = async (request: TransportRequest): Promise<TransportResponse> => {
     if (!reviewedPath(request.path)) throw new TransportError("path_refused", false)
     const originForAccount = resolved.gatewayUrlFor?.(request.account.alias) ?? base
-    try {
-      trustedOrigin(originForAccount)
-    } catch {
-      throw new TransportError("path_refused", false)
-    }
+    if (originProblem(originForAccount) !== undefined) throw new TransportError("path_refused", false)
     const url = originForAccount + request.path
     if (request.body.byteLength > request.maxRequestBytes) throw new TransportError("request_too_large", false)
     if (request.signal.aborted) throw new TransportError("cancelled", false)

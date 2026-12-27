@@ -7,7 +7,9 @@
 // the plan's input rather than the caller's.
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { generateKeyPairSync } from "node:crypto"
+import * as z from "zod"
 import type { MethodCall } from "@we-the-rebel-alliance/plugin-contract/register"
+import { PLAN_ANSWER_OUTPUT } from "../../src/handlers/schemas.js"
 import type { ConnectionHost } from "../../src/accounts.js"
 import { loadConfig } from "../../src/domain/config.js"
 import { DecideInput, ExtractInput } from "../../src/domain/contracts.js"
@@ -24,6 +26,7 @@ import type { OperationRuntime } from "../../src/runtime/operation.js"
 import { spyNetwork } from "../support/network-spy.js"
 import { manifestOf, packageOf } from "../support/manifest.js"
 import { tempRoot } from "../support/temp.js"
+import { boundedRoute, verifiedFixture } from "../support/verified.js"
 import { mkdirSync } from "node:fs"
 import { join } from "node:path"
 
@@ -45,7 +48,7 @@ const unconnected: ConnectionHost = { connection: { active: async () => undefine
 const deps = (overrides: Partial<HandlerDeps> = {}): HandlerDeps => ({
   manifest,
   version,
-  hostVersion: "2.6.4",
+  hostVersion: "2.6.7",
   config: loadConfig({ accounts: { work: {}, personal: {} } }),
   fixture: MODELS_CAPABILITIES,
   profiles: [
@@ -101,16 +104,28 @@ describe("a preview", () => {
     expect(answer["trust"]).toBe("untrusted")
     // The register mints the planId; a handler that answered one would be refused at the door.
     expect(Object.hasOwn(answer, "planId")).toBe(false)
-    const output = answer["output"] as { state: string; account: string; task: string; model: string; apiRoute: string; quote: { kind: string }; execution: { available: boolean } }
+    const output = answer["output"] as { state: string; account: string; task: string; model: string; apiRoute: string; quote: { kind: string }; execution: { available: boolean; tool: string; reasons: string[] } }
     expect(output).toMatchObject({ state: "planned", account: "work", task: "extract", model: "deepseek-v4.1-flash", apiRoute: "POST /v1/chat/completions" })
     expect(output.quote.kind).toBe("estimate")
-    expect(output.execution.available).toBe(true)
-    // The quote a person reads is the plan's own, and the sentences describe the transmission.
-    expect(answer["cost"]).toEqual(output.quote)
+    // Stock OpenCode accepts the unverified estimate with an unknown-price disclosure and a fresh forced question.
+    expect(output.execution).toEqual({ available: true, tool: "inference.commit_extract", reasons: [] })
+    expect(answer["cost"]).toMatchObject({ kind: "unknown", unit: "tokens", limit: 16_781_312 })
+    expect(answer["cost"]).not.toHaveProperty("usd_micros")
+    expect(answer["cost"]).not.toHaveProperty("usd")
+    expect((answer["changes"] as string[]).join(" ")).toContain("off this machine")
+    expect((answer["changes"] as string[]).join(" ")).toContain("models POST /v1/chat/completions")
     expect((answer["changes"] as string[]).join(" ")).toContain("deepseek-v4.1-flash")
-    expect((answer["changes"] as string[]).join(" ")).toContain("never a ceiling")
+    expect((answer["changes"] as string[]).join(" ")).toContain("price is unknown")
     // The kept request is the input the commit will run, exactly as the preview received it.
     expect(answer["request"]).toEqual(EXTRACT)
+    // A hosted path keeps the strict verified-USD preview and refuses the unverified estimate.
+    const hosted = (await createHandlers(deps({ spendAuthority: "host" })).plan_extract!.run(EXTRACT, call("work"))) as Record<string, unknown>
+    const hostedOutput = hosted["output"] as { execution: { available: boolean; reasons: string[] } }
+    expect(hostedOutput.execution.available).toBe(false)
+    expect(hostedOutput.execution.reasons.join(" ")).toContain("not verified against the provider")
+    expect(hosted["cost"]).toEqual({ usd_micros: 2145, currency: "USD", kind: "estimate" })
+    expect((hosted["changes"] as string[]).join(" ")).toContain("never a ceiling")
+    expect((hosted["changes"] as string[]).join(" ")).toContain("refused now")
   })
 
   test("quotes a decision on its own route, and answers the plan's blockers when the request cannot run", async () => {
@@ -134,6 +149,20 @@ describe("a preview", () => {
     // A field and a field set together is refused the same way, and neither is sent.
     expect(await refusal(handlers.plan_extract!.run({ ...EXTRACT, fieldSet: "invoice-v1" }, call("work")))).toMatch(/^INPUT_INVALID: /)
     expect(await refusal(handlers.plan_decide!.run({ ...DECIDE, questionSet: "invoice-v1" }, call("work")))).toMatch(/^INPUT_INVALID: /)
+  })
+
+  test("PLAN_ANSWER_OUTPUT is the public plan answer: it requires planId and excludes the private request", async () => {
+    const answer = (await createHandlers(deps()).plan_extract!.run(EXTRACT, call("work"))) as Record<string, unknown>
+    const { request: _request, ...publicFields } = answer
+    const publicAnswer = { planId: "plan_public", ...publicFields }
+    const schema = z.fromJSONSchema(PLAN_ANSWER_OUTPUT)
+    expect(schema.safeParse(publicAnswer).success).toBe(true)
+    expect(schema.safeParse({ ...publicAnswer, request: EXTRACT }).success).toBe(false)
+    expect(schema.safeParse(publicFields).success).toBe(false)
+    const properties = (PLAN_ANSWER_OUTPUT as { properties?: Record<string, unknown> }).properties ?? {}
+    expect(properties["planId"]).toBeDefined()
+    expect(Object.hasOwn(properties, "request")).toBe(false)
+    expect((PLAN_ANSWER_OUTPUT as { required?: string[] }).required).toContain("planId")
   })
 
   test("every answer is a plan the register can keep, and one too large is refused by name", async () => {
@@ -180,29 +209,27 @@ describe("a commit", () => {
     expect(await refusal(handlers.commit_extract!.run({ planId: "plan_test" }, call("work", kept(tampered))))).toMatch(/^PLAN_INVALID: /)
   })
 
-  test("a commit runs the whole pipeline once it has its plan, and spends nothing before its own gate", async () => {
-    // The pipeline's own suites prove every step with a recording transport; here the commit is shown to reach that
-    // pipeline with the plan's request rather than the caller's, and to stop at its first real gate.
-    const handlers = createHandlers(deps())
+  test("a hosted commit whose preview had no exact upper bound is refused before the pipeline, reading or sending anything", async () => {
+    const handlers = createHandlers(deps({ spendAuthority: "host" }))
     const preview = (await handlers.plan_extract!.run(EXTRACT, call("work"))) as Record<string, unknown>
     const message = await refusal(handlers.commit_extract!.run({ planId: "plan_test" }, call("work", { ...preview, planId: "plan_test" })))
-    // The empty runtime has no config, so the pipeline refuses at its first step: it was reached, with the plan's input.
-    expect(message).not.toMatch(/^PLAN_INVALID/)
-    expect(message).not.toMatch(/^INPUT_INVALID/)
+    expect(message).toMatch(/^INPUT_INVALID: This plan has no verified, current, exact upper bound/)
   })
 
   test("runs through the real pipeline to the credential gate, nudges the bus, and sends nothing", async () => {
-    // A runtime the way src/index.ts builds one, with the real reviewed fixture, a real journal and a transport that
-    // reports no connected account: the route is eligible, the credential is absent, and the pipeline stops there.
+    // A runtime the way src/index.ts builds one, with a synthetic verified exact upper bound, a real journal and a
+    // transport that reports no connected account: the route is eligible, the credential is absent, and the pipeline
+    // stops there.
     const root = tempRoot("actions")
     const project = join(root, "project")
     mkdirSync(project, { recursive: true })
     const config = loadConfig({ accounts: { work: {} } })
+    const fixture = verifiedFixture(MODELS_CAPABILITIES.routes.map((route) => (route.enabled ? boundedRoute(route) : route)))
     const journal = new Journal(createJournalStore(join(root, "state", "journal"), { lockWaitMs: 200 }), `models:${"0".repeat(16)}`)
     const sent: unknown[] = []
     const runtime: OperationRuntime = {
       config,
-      fixture: MODELS_CAPABILITIES,
+      fixture,
       project: { id: "prj_actions", directory: project, worktree: project },
       files: hostFiles,
       authorize: async () => undefined,
@@ -215,9 +242,12 @@ describe("a commit", () => {
       },
       journal: () => journal,
       adapters: { extract: extractionsAdapter, decide: decisionsAdapter },
+      now: () => new Date("2026-12-21T12:00:00Z"),
+      authority: "host",
     }
-    const handlers = createHandlers({ ...deps(), config, operation: runtime })
+    const handlers = createHandlers({ ...deps(), config, fixture, operation: runtime, spendAuthority: "host" })
     const preview = (await handlers.plan_extract!.run(EXTRACT, call("work"))) as Record<string, unknown>
+    expect((preview["output"] as { quote: { kind: string }; execution: { available: boolean } })).toMatchObject({ quote: { kind: "upper_bound" }, execution: { available: true } })
     const emitted: unknown[] = []
     const bus = { name: "inference", emit: async (event: string, data: unknown) => (emitted.push({ event, data }), { ok: true }) }
     const signedOut = { ...call("work", { ...preview, planId: "plan_test" }), bus } as unknown as MethodCall
@@ -226,13 +256,14 @@ describe("a commit", () => {
     expect(emitted).toEqual([{ event: "account", data: { account: "work", state: "needs_sign_in" } }])
     expect(sent).toEqual([])
   })
+
 })
 
 describe("the action contracts", () => {
   test("both actions are declared as spends with a preview and a distinct commit, and their inputs take an account", () => {
-    expect(manifest.actions.map((action) => [action.id, action.effect, action.preview, action.commit])).toEqual([
-      ["inference.extract", "spend", "plan_extract", "commit_extract"],
-      ["inference.decide", "spend", "plan_decide", "commit_decide"],
+    expect(manifest.actions.map((action) => [action.id, action.effects, action.preview, action.commit])).toEqual([
+      ["inference.extract", ["spend"], "plan_extract", "commit_extract"],
+      ["inference.decide", ["spend"], "plan_decide", "commit_decide"],
     ])
     for (const action of manifest.actions) {
       const input = action.input as { properties: Record<string, unknown>; additionalProperties: boolean }

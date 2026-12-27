@@ -6,6 +6,7 @@ import { ACCESS_LEVELS, DEFAULT_ACCESS, type AccessLevel } from "@we-the-rebel-a
 import { canonicalJson } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import { AcceptanceProfile, automaticProblem, HeldOutReport, QuestionSet } from "./acceptance.js"
 import { Decimal, MAX_KEYS, ModelId, ProfileName, VersionedName } from "./contracts.js"
+import { originProblem } from "./egress.js"
 import { FieldSet } from "./fields.js"
 import { InferenceError } from "./errors.js"
 import { MODULES, type Module } from "./ids.js"
@@ -27,9 +28,9 @@ export const DEFAULTS = {
   access: DEFAULT_ACCESS,
   modules: { extractions: true, decisions: true, understanding: false },
   limits: { concurrency: 2, maxFields: 32, deadlineMs: 60_000 },
-  // No spend cap unless one is set: each call still reports its cost. requirePricedRoute is a truthful-cost guard, not a
-  // limit, so it stays on.
-  spend: { requestUsd: null, sessionUsd: null, rolling24hUsd: null, requirePricedRoute: true, requireUpperBound: false },
+  // Conservative finite defaults so no call is uncapped unless the operator deliberately unsets a scope while leaving
+  // another cap in place. Only a verified, current, exact upper bound or documented ceiling can authorise a charge.
+  spend: { requestUsd: "0.10", sessionUsd: "1.00", rolling24hUsd: "10.00" },
   data: { requireZdr: false },
   allowUntestedHost: false,
   gatewayUrl: DEFAULT_GATEWAY_URL,
@@ -39,76 +40,89 @@ export const DEFAULTS = {
 } as const
 
 /** Option names that look like a secret are refused with a pointer to sign-in, never echoed. */
-const SECRET_KEY = /(?:api[_-]?key|token|secret|password|credential|authorization|bearer)/i
+const SECRET_KEY = /(?:api[_-]?key|token|secret|password|credential|authorization|authorisation|bearer)/i
 
 /** The account profile: credentials belong to the sign-in; a profile may override the Models gateway address. */
 export const AccountProfileSchema = z.strictObject({
-  gatewayUrl: z.url().describe("The Models gateway origin for this alias; must be https or loopback.").optional(),
+  gatewayUrl: z.url().meta({ title: "Gateway URL" }).describe("The Models gateway origin for this alias; must be https or loopback.").optional(),
 })
 
 /** Every option the plugin reads, including the accounts map the contract module owns. */
 export const Options = z.strictObject({
-  access: z.enum(ACCESS_LEVELS).default(DEFAULTS.access).describe("How much the plugin's methods may do without asking."),
+  access: z.enum(ACCESS_LEVELS).default(DEFAULTS.access).meta({ title: "Access" }).describe("How much the plugin's methods may do without asking."),
   accounts: z
     .record(z.string(), AccountProfileSchema)
+    .meta({ title: "Accounts" })
     .describe("One profile per account alias; the sign-in or host resource token holds the Models credential for that alias.")
     .optional(),
-  allowUntestedHost: z.boolean().default(DEFAULTS.allowUntestedHost).describe("Start outside the tested OpenCode range."),
-  gatewayUrl: z.url().describe("The Models gateway origin (https, or http on loopback). Defaults to the local bare-metal Models address.").optional(),
-  modelsUrl: z.url().describe("Alias of gatewayUrl: the Models gateway origin.").optional(),
-  resourceTokenEndpoint: z.url().describe("Optional neutral host resource-token broker URL; normally OPENCODE_RESOURCE_TOKEN_URL.").optional(),
+  allowUntestedHost: z.boolean().default(DEFAULTS.allowUntestedHost).meta({ title: "Allow untested host" }).describe("Accepted and has no effect. The plugin starts on any OpenCode version; status reports versions other than 2.6.7 as untested."),
+  gatewayUrl: z.url().meta({ title: "Gateway URL" }).describe("The Models gateway origin: any https origin, or a loopback http or https address for local self-hosting and tests. Defaults to the local bare-metal Models address.").optional(),
+  modelsUrl: z.url().meta({ title: "Models URL" }).describe("Alias of gatewayUrl: any https origin or a loopback origin.").optional(),
+  resourceTokenEndpoint: z.url().meta({ title: "Resource token endpoint" }).describe("Optional neutral host resource-token broker URL; normally OPENCODE_RESOURCE_TOKEN_URL.").optional(),
   modules: z
-    .strictObject({ extractions: z.boolean().default(true), decisions: z.boolean().default(true), understanding: z.boolean().default(false) })
+    .strictObject({
+      extractions: z.boolean().default(true).meta({ title: "Extractions" }).describe("Allow extraction previews and commits."),
+      decisions: z.boolean().default(true).meta({ title: "Decisions" }).describe("Allow decision previews and commits."),
+      understanding: z.boolean().default(false).meta({ title: "Understanding" }).describe("Reserved for a later version; no method uses it."),
+    })
+    .meta({ title: "Modules" })
     .describe("Which operations are on. understanding is reserved and has no method in this version.")
     .optional(),
   profiles: z
-    .record(ProfileName, z.strictObject({ model: ModelId }))
+    .record(ProfileName, z.strictObject({ model: ModelId.meta({ title: "Model" }).describe("The reviewed model id this profile names.") }))
     .refine((value) => Object.keys(value).length <= 32, "at most 32 profiles")
+    .meta({ title: "Profiles" })
     .describe("Task profiles, each naming a reviewed model. Setting it replaces the built-in profiles.")
     .optional(),
   limits: z
     .strictObject({
-      concurrency: z.number().int().min(1).max(8).describe("Requests in flight at once, from 1 to 8."),
-      maxFields: z.number().int().min(1).max(64).describe("The most fields or questions one call may name, up to 64."),
-      deadlineMs: z.number().int().min(1000).max(600_000).describe("The deadline for one provider call, from one second to ten minutes."),
+      concurrency: z.number().int().min(1).max(8).meta({ title: "Concurrency" }).describe("Requests in flight at once, from 1 to 8."),
+      maxFields: z.number().int().min(1).max(64).meta({ title: "Maximum fields" }).describe("The most fields or questions one call may name, up to 64."),
+      deadlineMs: z.number().int().min(1000).max(600_000).meta({ title: "Deadline milliseconds" }).describe("The deadline for one provider call, from one second to ten minutes."),
     })
     .partial()
+    .meta({ title: "Limits" })
     .describe("The trusted limits a method input can only lower.")
     .optional(),
   spend: z
     .strictObject({
-      requestUsd: Decimal.nullable().describe("The most one call may reserve, in USD; null for no cap."),
-      sessionUsd: Decimal.nullable().describe("The most one session may spend, in USD; null for no cap."),
-      rolling24hUsd: Decimal.nullable().describe("The most any rolling 24 hours may spend, in USD; null for no cap."),
-      requirePricedRoute: z.boolean().describe("Refuse a route with no price."),
-      requireUpperBound: z.boolean().describe("Refuse a route whose price is only an estimate."),
+      requestUsd: Decimal.nullable().default(DEFAULTS.spend.requestUsd).meta({ title: "Per-request limit" }).describe("The most one call may reserve, in USD; null for no limit on this scope."),
+      sessionUsd: Decimal.nullable().default(DEFAULTS.spend.sessionUsd).meta({ title: "Session limit" }).describe("The most one session may spend, in USD; null for no limit on this scope."),
+      rolling24hUsd: Decimal.nullable().default(DEFAULTS.spend.rolling24hUsd).meta({ title: "Rolling 24 hour limit" }).describe("The most any rolling 24 hours may spend, in USD; null for no limit on this scope."),
+      requirePricedRoute: z.boolean().meta({ title: "Require priced route" }).describe("Accepted for compatibility; every commit asks for confirmation before spending.").optional(),
+      requireUpperBound: z.boolean().meta({ title: "Require upper bound" }).describe("Accepted for compatibility; every commit asks for confirmation before spending.").optional(),
     })
     .partial()
-    .describe("The spend caps and the truthful-cost guards.")
+    .meta({ title: "Spend" })
+    .describe("The spend caps. Finite defaults apply unless set to null; setting all three to null removes the local caps. Every commit asks for confirmation before spending.")
     .optional(),
   data: z
     .strictObject({
-      requireZdr: z.boolean().describe("Refuse a route that does not document zero data retention (opt-in zdr_only)."),
-      zdrOnly: z.boolean().describe("Alias of requireZdr: enforce opt-in zero data retention on the selected route."),
+      requireZdr: z.boolean().meta({ title: "Require zero data retention" }).describe("Refuse a route that does not document zero data retention (opt-in zdr_only)."),
+      zdrOnly: z.boolean().meta({ title: "Zero data retention only" }).describe("Alias of requireZdr: enforce opt-in zero data retention on the selected route."),
     })
     .partial()
+    .meta({ title: "Data" })
     .describe("Data-handling options. The Models deployment enforces the allow_training: false floor for every call.")
     .optional(),
   questionSets: z
     .record(VersionedName, QuestionSet)
     .refine((value) => Object.keys(value).length <= 32, "at most 32 question sets")
     .refine((value) => Object.values(value).every((set) => Object.keys(set.questions).length >= 1 && Object.keys(set.questions).length <= MAX_KEYS), `each question set has 1 to ${MAX_KEYS} questions`)
+    .meta({ title: "Question sets" })
     .describe("Versioned question sets, by name, that decide may use instead of inline questions.")
     .optional(),
   fieldSets: z
     .record(VersionedName, z.union([FieldSet, z.string().min(1).max(4096)]))
     .refine((value) => Object.keys(value).length <= 32, "at most 32 field sets")
+    .meta({ title: "Field sets" })
     .describe("Versioned field sets, by name, from inline fields or a JSON data file path, that extract may use instead of inline fields.")
     .optional(),
   acceptanceProfiles: z
     .record(VersionedName, AcceptanceProfile)
     .refine((value) => Object.keys(value).length <= 32, "at most 32 acceptance profiles")
     .refine((value) => !Object.keys(value).includes("review-first-v1"), "review-first-v1 is built in and cannot be redefined")
+    .meta({ title: "Acceptance profiles" })
     .describe("Versioned acceptance profiles, by name. review-first-v1 is built in.")
     .optional(),
 })
@@ -120,13 +134,11 @@ export interface Config {
   readonly modules: { readonly [M in Module]: boolean }
   readonly profiles: Readonly<Record<string, { readonly model: string }>>
   readonly limits: { readonly concurrency: number; readonly maxFields: number; readonly deadlineMs: number }
-  /** The spend caps: `null` is no cap (the default). */
+  /** The spend caps: finite defaults; `null` unsets one scope only while another cap remains. */
   readonly spend: {
     readonly requestUsd: string | null
     readonly sessionUsd: string | null
     readonly rolling24hUsd: string | null
-    readonly requirePricedRoute: boolean
-    readonly requireUpperBound: boolean
   }
   readonly data: { readonly requireZdr: boolean }
   readonly allowUntestedHost: boolean
@@ -205,12 +217,17 @@ export function loadConfig(options: unknown): Config {
     Object.entries(value.accounts ?? {}).flatMap(([alias, profile]) => (profile.gatewayUrl === undefined ? [] : [[alias, checkGatewayUrl(profile.gatewayUrl, `options.accounts.${alias}.gatewayUrl`)]] as const)),
   )
   const data = { ...DEFAULTS.data, ...value.data }
+  const spend = {
+    requestUsd: value.spend?.requestUsd === undefined ? DEFAULTS.spend.requestUsd : value.spend.requestUsd,
+    sessionUsd: value.spend?.sessionUsd === undefined ? DEFAULTS.spend.sessionUsd : value.spend.sessionUsd,
+    rolling24hUsd: value.spend?.rolling24hUsd === undefined ? DEFAULTS.spend.rolling24hUsd : value.spend.rolling24hUsd,
+  }
   return {
     access: value.access,
     modules: Object.fromEntries(MODULES.map((name) => [name, value.modules?.[name] ?? DEFAULTS.modules[name]])) as Config["modules"],
     profiles: value.profiles ?? DEFAULT_PROFILES,
     limits: { ...DEFAULTS.limits, ...value.limits },
-    spend: { ...DEFAULTS.spend, ...value.spend },
+    spend,
     data: { requireZdr: data.requireZdr === true || data.zdrOnly === true },
     allowUntestedHost: value.allowUntestedHost,
     gatewayUrl,
@@ -221,7 +238,6 @@ export function loadConfig(options: unknown): Config {
   }
 }
 
-const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"])
 function resolveFieldSets(raw: Readonly<Record<string, z.infer<typeof FieldSet> | string>>): Record<string, FieldSet> {
   const sets = new Map<string, FieldSet>()
   for (const [name, entry] of Object.entries(raw)) {
@@ -245,11 +261,13 @@ function resolveFieldSets(raw: Readonly<Record<string, z.infer<typeof FieldSet> 
 const trimOrigin = (url: string) => url.replace(/\/+$/, "")
 function checkGatewayUrl(url: string, where: string): string {
   const origin = trimOrigin(url)
-  try {
-    const parsed = new URL(origin)
-    if (parsed.origin !== origin || (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && LOOPBACK.has(parsed.hostname)))) throw new Error("bad origin")
-  } catch {
-    throw new InferenceError("OPTIONS_INVALID", `The plugin options are invalid: ${where} must be a bare https origin or a loopback http origin.`, "Set the Models gateway origin such as https://models.example.com, or the default loopback address.")
+  const problem = originProblem(origin)
+  if (problem !== undefined) {
+    throw new InferenceError(
+      "OPTIONS_INVALID",
+      `The plugin options are invalid: ${where} ${problem}.`,
+      "Set the Models gateway origin to an https origin, or a loopback address for local self-hosting or tests.",
+    )
   }
   return origin
 }

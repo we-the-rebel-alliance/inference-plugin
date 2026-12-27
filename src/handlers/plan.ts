@@ -11,7 +11,7 @@ import { PLAN_INPUT, PLAN_OUTPUT_SCHEMA } from "./schemas.js"
 // It never opens a file, uploads, calls a provider or spends, and its answer is not a permission.
 
 const DESCRIPTION =
-  "Plan an extract, decide or read call without running it: { task, input } with the input you would pass. Returns the route and every reason it is ineligible, the local preparation needed, what would be sent and where, a quote (unavailable when no price is known; an estimate is never a ceiling), expected coverage, likely review and unknowns. It never opens a file, uploads, calls a provider or spends. A plan is not a permission."
+  "Plan an extract, decide or read call locally: { task, input }. Returns the route, exclusions, preparation, destination, quote, coverage, review and unknowns. Nothing is read, sent or spent. Stock OpenCode asks fresh on an unknown price; hosted paths need a verified bound."
 
 export function planHandler(deps: HandlerDeps): MethodHandler {
   return {
@@ -26,6 +26,7 @@ export function planHandler(deps: HandlerDeps): MethodHandler {
           fixture: deps.fixture,
           implemented,
           now: (deps.now ?? (() => new Date()))(),
+          authority: deps.spendAuthority ?? "plugin-local",
         })
       } catch (error) {
         fail(error)

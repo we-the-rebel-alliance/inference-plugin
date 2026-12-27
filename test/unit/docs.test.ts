@@ -122,9 +122,10 @@ const LEGACY: [RegExp, string][] = [
 ]
 
 describe("the package", () => {
-  test("carries a valid capabilities manifest, version 0.0.11, the standard name and exports, and no runtime dependency", () => {
+  test("carries a valid v2 capabilities manifest, version 0.0.0-beta, the standard name and exports, and no runtime dependency", () => {
     const { version, capabilities } = packageOf()
-    expect(version).toBe("0.0.14")
+    expect(version).toBe("0.0.0-beta")
+    expect(capabilities.version).toBe(2)
     expect(checkManifest(capabilities)).toEqual({ ok: true, value: capabilities })
     const pkg = JSON.parse(read("package.json")) as Record<string, unknown> & {
       exports: Record<string, string>
@@ -164,9 +165,24 @@ describe("the package", () => {
     expect(capabilities.plugin.summary.includes("\n")).toBe(false)
     for (const skill of skillsOf(ROOT)) expect({ file: skill.file, length: skill.description?.length }).toEqual({ file: skill.file, length: expect.any(Number) })
     for (const skill of skillsOf(ROOT)) expect(skill.description!.length).toBeLessThanOrEqual(300)
+    for (const [name, method] of Object.entries(capabilities.methods)) {
+      const description = method.description ?? ""
+      expect({ name, singleLine: !description.includes("\n"), withinBudget: description.length <= 300 }).toEqual({ name, singleLine: true, withinBudget: true })
+    }
+    for (const action of capabilities.actions) {
+      expect({ action: action.id, singleLine: !String(action.description).includes("\n"), withinBudget: String(action.description).length <= 300 }).toEqual({
+        action: action.id,
+        singleLine: true,
+        withinBudget: true,
+      })
+    }
     expect(Object.values(capabilities.methods).filter((method) => method.pinned === true)).toEqual([])
-    // No method carries an effect override: the class and the access level decide every call.
-    expect(Object.values(capabilities.methods).filter((method) => method.effect !== undefined)).toEqual([])
+    // The two metered commits ask explicitly even under access: all; reads and previews carry no effect override.
+    expect(Object.entries(capabilities.methods).filter(([, method]) => method.effect !== undefined).map(([name, method]) => [name, method.effect])).toEqual([
+      ["commit_extract", "ask"],
+      ["commit_decide", "ask"],
+    ])
+    expect(capabilities.egress).toBeUndefined()
   })
 
   test("every declared method is a contract method and status is present; no pass-through MCP server exists", () => {
@@ -182,20 +198,27 @@ describe("the package", () => {
       "probe",
       "status",
     ])
-    expect(capabilities.methods["status"]).toEqual({ class: "read", accounts: "none" })
-    expect(capabilities.methods["accounts_list"]).toEqual({ class: "read", accounts: "none" })
-    expect(capabilities.methods["probe"]).toEqual({ class: "read", accounts: "optional" })
+    const shape = (name: string) => {
+      const { description, input, ...rest } = capabilities.methods[name]!
+      expect(typeof description).toBe("string")
+      expect(description!.length).toBeGreaterThan(0)
+      expect(input).toBeDefined()
+      return rest
+    }
+    expect(shape("status")).toEqual({ class: "read", accounts: "none" })
+    expect(shape("accounts_list")).toEqual({ class: "read", accounts: "none" })
+    expect(shape("probe")).toEqual({ class: "read", accounts: "optional" })
     // Each send is owned by an action: a preview that writes nothing, and a commit that takes only the planId.
-    expect(capabilities.methods["plan_extract"]).toEqual({ class: "read", accounts: "optional", plans: true })
-    expect(capabilities.methods["commit_extract"]).toEqual({ class: "send", accounts: "none", commits: "plan_extract", operations: ["models.chat"] })
-    expect(capabilities.methods["plan_decide"]).toEqual({ class: "read", accounts: "optional", plans: true })
-    expect(capabilities.methods["commit_decide"]).toEqual({ class: "send", accounts: "none", commits: "plan_decide", operations: ["models.systemone"] })
+    expect(shape("plan_extract")).toEqual({ class: "read", accounts: "optional", plans: true })
+    expect(shape("commit_extract")).toEqual({ class: "send", accounts: "none", commits: "plan_extract", operations: ["models.chat"], effect: "ask" })
+    expect(shape("plan_decide")).toEqual({ class: "read", accounts: "optional", plans: true })
+    expect(shape("commit_decide")).toEqual({ class: "send", accounts: "none", commits: "plan_decide", operations: ["models.systemone"], effect: "ask" })
     expect(capabilities.sources).toEqual([])
     expect(capabilities.events).toEqual({ account: {} })
     expect(Object.keys(capabilities.methods).filter((method) => method.startsWith("mcp:"))).toEqual([])
   })
 
-  test("every method that writes or spends is owned by an action, and every action input and output property is titled", () => {
+  test("every method that writes or spends is owned by an action, and every rendered action input and output property is titled", () => {
     const { capabilities } = packageOf()
     // Nothing outside `read` is left without an action: a send that spends is previewed and committed like any write.
     const owned = Object.entries(capabilities.methods).filter(([, method]) => method.class !== "read")
@@ -205,16 +228,38 @@ describe("the package", () => {
     for (const action of capabilities.actions) {
       expect({ action: action.id, preview: capabilities.methods[action.preview]?.class, plans: capabilities.methods[action.preview]?.plans }).toEqual({ action: action.id, preview: "read", plans: true })
       expect({ action: action.id, commit: capabilities.methods[action.commit]?.class, commits: capabilities.methods[action.commit]?.commits }).toEqual({ action: action.id, commit: "send", commits: action.preview })
-      expect(action.effect).toBe("spend")
+      expect(action.effects).toEqual(["spend"])
+      expect(action.reversible).toBe(false)
+      expect(action.title.length).toBeGreaterThan(0)
+      expect(action.description).toContain("off this machine")
+      expect(action.description).toContain("charged")
     }
-    const untitled = (schema: { properties?: Record<string, { title?: unknown }> }) =>
-      Object.entries(schema.properties ?? {}).flatMap(([name, property]) => (typeof property.title === "string" ? [] : [name]))
+    /** Every object property a form can render, at any depth, has a title. */
+    const untitled = (schema: unknown, path = ""): string[] => {
+      if (Array.isArray(schema)) return schema.flatMap((item, index) => untitled(item, `${path}[${index}]`))
+      if (typeof schema !== "object" || schema === null) return []
+      const record = schema as Record<string, unknown>
+      const found: string[] = []
+      if (typeof record["properties"] === "object" && record["properties"] !== null) {
+        for (const [name, child] of Object.entries(record["properties"] as Record<string, unknown>)) {
+          const property = child as { title?: unknown }
+          if (typeof property.title !== "string" || property.title.trim() === "") found.push(`${path}.${name}`)
+          found.push(...untitled(child, `${path}.${name}`))
+        }
+      }
+      for (const key of ["anyOf", "oneOf", "allOf", "items", "additionalProperties"]) {
+        if (record[key] !== undefined) found.push(...untitled(record[key], `${path}.${key}`))
+      }
+      return found
+    }
     for (const action of capabilities.actions) {
       expect({ action: action.id, untitled: untitled(action.input) }).toEqual({ action: action.id, untitled: [] })
-      for (const branch of (action.output as { anyOf?: { properties?: Record<string, { title?: unknown }> }[] }).anyOf ?? []) {
-        expect({ action: action.id, untitled: untitled(branch) }).toEqual({ action: action.id, untitled: [] })
-      }
+      expect({ action: action.id, untitled: untitled(action.output) }).toEqual({ action: action.id, untitled: [] })
     }
+    const optionGaps = Object.entries((capabilities.options as { properties?: Record<string, { title?: unknown; description?: unknown }> }).properties ?? {}).flatMap(([name, property]) =>
+      typeof property.title === "string" && typeof property.description === "string" ? [] : [name],
+    )
+    expect(optionGaps).toEqual([])
   })
 })
 
@@ -316,7 +361,7 @@ describe("the docs and the install path", () => {
     )
     expect(plugin).toContain("runner: boxd-public")
     expect(plugin).toContain("install: true")
-    expect(plugin).toContain('opencode-version: "2.6.4"')
+    expect(plugin).toContain('opencode-version: "2.6.7"')
     expect(ci.get("suite") ?? "").toContain("npm run test:unit")
     const docs = ci.get("docs") ?? ""
     expect(docs).toContain(".venv/bin/mkdocs build --strict")
@@ -454,32 +499,45 @@ describe("the docs and the install path", () => {
   })
 
   test("no em or en dash appears in hand-written prose or the generated tables", () => {
-    const found = ["README.md", ...pages("docs")].flatMap((file) => (/[—–]/.test(prose(read(file))) ? [file] : []))
+    const found = ["README.md", "CHANGELOG.md", ...pages("docs"), ...skillsOf(ROOT).map((skill) => skill.file)].flatMap((file) => (/[—–]/.test(prose(read(file))) ? [file] : []))
     expect(found).toEqual([])
   })
 
-  test("install from a release tag, and the latest release is v0.0.14", () => {
+  test("no contraction appears in hand-written prose, skills or the changelog", () => {
+    const contraction = /\b(?:\w+(?:n't|'ll|'re|'ve|'d|'m))\b/i
+    const found = ["README.md", "CHANGELOG.md", ...pages("docs"), ...skillsOf(ROOT).map((skill) => skill.file)].flatMap((file) => (contraction.test(prose(read(file))) ? [file] : []))
+    expect(found).toEqual([])
+  })
+
+  test("install from the published v0.0.0-beta release tag", () => {
     const readme = read("README.md")
     const installation = read("docs/getting-started/installation.md")
-    for (const page of [readme, installation]) expect(page).toContain("opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.14")
-    expect(installation).toContain("`v0.0.14` is the latest release.")
+    const { version } = packageOf()
+    expect(version).toBe("0.0.0-beta")
+    for (const page of [readme, installation]) expect(page).toContain("opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.0-beta")
+    for (const page of ["README.md", "docs/getting-started/installation.md", "docs/reference/contract.md", "docs/development/release.md", "CHANGELOG.md"]) {
+      expect(read(page)).toContain("v0.0.0-beta")
+      expect(read(page)).not.toMatch(/reserved for a separately approved release/i)
+    }
     expect(`${readme}\n${installation}`).not.toMatch(/opencode plugin add github:we-the-rebel-alliance\/inference-plugin\s*$/m)
   })
 
-  test("every install line names the package's release tag", () => {
+  test("every install line names the package release tag only", () => {
     const { version } = packageOf()
+    const tag = `v${version}`
     const found = ["README.md", ...pages("docs")].flatMap((page) =>
-      [...read(page).matchAll(/github:we-the-rebel-alliance\/inference-plugin#(v\d+\.\d+\.\d+)/g)].map((match) => ({ page, tag: match[1] })),
+      [...read(page).matchAll(/github:we-the-rebel-alliance\/inference-plugin#((?:beta-)?v\d+\.\d+\.\d+(?:-beta)?)/g)].map((match) => ({ page, tag: match[1] })),
     )
     expect(found.length).toBeGreaterThan(0)
-    expect(found.filter((entry) => entry.tag !== `v${version}`)).toEqual([])
+    expect(found.filter((entry) => entry.tag !== tag)).toEqual([])
+    expect(tag).toBe("v0.0.0-beta")
   })
 
   test("CHANGELOG keeps its release line clean: the newest section is the package version and no history is claimed", () => {
     const changelog = read("CHANGELOG.md")
     const { version } = packageOf()
     const headings = changelog.match(/^## .*$/gm) ?? []
-    expect(headings[0]).toBe(`## ${version} (2026-12-21)`)
+    expect(headings[0]).toBe(`## ${version} (2026-12-27)`)
     expect(headings.at(-1)).toBe("## 0.0.0 (2026-12-06)")
     expect(changelog).not.toMatch(/Removed since v0\.0\./i)
     expect(changelog).not.toMatch(/earlier release/i)
@@ -487,26 +545,15 @@ describe("the docs and the install path", () => {
 })
 
 describe("the host range", () => {
-  test("every page that names the range names the manifest's, and the tested release is the one CI runs", () => {
+  test("the supported host is exact 2.6.7, tested is empty pending binary proof, and every page that names it agrees", () => {
     const { capabilities } = packageOf()
-    const range = capabilities.plugin.host.opencode
-    const tested = capabilities.plugin.host.tested
-    expect(tested).toEqual(["2.6.4", "2.5.1"])
-    // The range appears in the prose a person reads, so it moves with the manifest and never drifts to another release.
+    expect(capabilities.plugin.host).toEqual({ opencode: "2.6.7", tested: [] })
+    // The host release appears in the prose a person reads, so it moves with the manifest and never drifts.
     const pages = ["README.md", "docs/getting-started/installation.md", "docs/reference/contract.md", "docs/reference/errors.md", "docs/architecture.md"]
-    const stale = pages.flatMap((page) => [...read(page).matchAll(/>=(2\.\d+\.\d+) <(2\.\d+\.\d+)/g)].map((match) => ({ page, range: `>=${match[1]} <${match[2]}` })))
-    expect(stale.filter((entry) => entry.range !== range)).toEqual([])
-    expect(stale.length).toBe(pages.length)
-    // And every page that names a tested release names 2.5.1, and every page that should say so still does.
-    const testedInProse = ["README.md", "docs/getting-started/installation.md", "docs/reference/contract.md", "docs/reference/errors.md"].flatMap((page) =>
-      [...read(page).matchAll(/tested (?:on|at) (\d+\.\d+\.\d+)/g)].map((match) => ({ page, release: match[1] })),
-    )
-    expect(testedInProse.filter((entry) => !tested.includes(entry.release ?? ""))).toEqual([])
-    expect([...new Set(testedInProse.map((entry) => entry.page))].sort()).toEqual([
-      "README.md",
-      "docs/getting-started/installation.md",
-      "docs/reference/contract.md",
-      "docs/reference/errors.md",
-    ])
+    for (const page of pages) {
+      expect({ page, names: read(page).includes("2.6.7") }).toEqual({ page, names: true })
+      expect(read(page)).not.toMatch(/>=\d+\.\d+\.\d+ <\d+\.\d+\.\d+/)
+      expect(read(page)).not.toMatch(/tested (?:on|at) \d+\.\d+\.\d+/)
+    }
   })
 })

@@ -11,6 +11,8 @@ import { WIRE_REVISION as DECISIONS_REVISION } from "../../src/provider/decision
 import { extractionsAdapter, WIRE_REVISION } from "../../src/provider/extractions.js"
 import { resolveRoute } from "../../src/runtime/operation.js"
 import { probeHarness } from "../support/operation-kit.js"
+import { FIXTURE_NOW } from "../support/fixture.js"
+import { boundedRoute, verifiedFixture } from "../support/verified.js"
 
 const DEEPSEEK = MODELS_CAPABILITIES.routes.find((route) => route.model === "deepseek-v4.1-flash")!
 const tool = { name: "extract", class: "send" as const, operation: "extract" as const, module: "extractions" as const, effects: { network: true, uploadsSource: true, billable: true, readsFiles: true }, description: "extract", input: ExtractInput, output: ExtractResult }
@@ -34,17 +36,19 @@ test("an adapter whose revision is not the canary's refuses with ROUTE_NOT_VERIF
 
 test("the committed route resolves under its adapter's own revision; any other revision, or none recorded, refuses", () => {
   const config = loadConfig({})
+  const verified = verifiedFixture(MODELS_CAPABILITIES.routes.map((route) => (route.model === "deepseek-v4.1-flash" ? boundedRoute(route) : route)))
   expect(DEEPSEEK.canary.wireRevision).toBe(WIRE_REVISION)
-  expect(resolveRoute("extract", input, config, MODELS_CAPABILITIES, WIRE_REVISION).model).toBe("deepseek-v4.1-flash")
-  expect(() => resolveRoute("extract", input, config, MODELS_CAPABILITIES, BUMPED)).toThrow(/^ROUTE_NOT_VERIFIED: /)
-  const unrecorded = { ...MODELS_CAPABILITIES, routes: MODELS_CAPABILITIES.routes.map((route) => (route.model === "deepseek-v4.1-flash" ? { ...route, canary: { status: "passed" as const, on: "2026-12-18" } } : route)) }
-  expect(() => resolveRoute("extract", input, config, unrecorded, WIRE_REVISION)).toThrow(/^ROUTE_NOT_VERIFIED: .*\(none recorded\)/)
+  expect(resolveRoute("extract", input, config, verified, WIRE_REVISION, FIXTURE_NOW).model).toBe("deepseek-v4.1-flash")
+  expect(() => resolveRoute("extract", input, config, verified, BUMPED, FIXTURE_NOW)).toThrow(/^ROUTE_NOT_VERIFIED: /)
+  const unrecorded = { ...verified, routes: verified.routes.map((route) => (route.model === "deepseek-v4.1-flash" ? { ...route, canary: { status: "passed" as const, on: "2026-12-18" } } : route)) }
+  expect(() => resolveRoute("extract", input, config, unrecorded, WIRE_REVISION, FIXTURE_NOW)).toThrow(/^ROUTE_NOT_VERIFIED: .*\(none recorded\)/)
   const compatible = { ...input, model: "byok/vllm/extractor", fields: { name: { type: "text" as const } } }
-  expect(() => resolveRoute("extract", compatible, config, MODELS_CAPABILITIES, BUMPED)).toThrow(/^CAPABILITY_UNSUPPORTED: byok\/vllm\/extractor is disabled/)
+  expect(() => resolveRoute("extract", compatible, config, verified, BUMPED, FIXTURE_NOW)).toThrow(/^CAPABILITY_UNSUPPORTED: byok\/vllm\/extractor is disabled/)
 })
 
 test("both enabled routes resolve on their adapters' current revisions; bumping either adapter's revision makes that route refuse", () => {
   const config = loadConfig({})
+  const verified = verifiedFixture(MODELS_CAPABILITIES.routes.map((route) => (route.enabled ? boundedRoute(route) : route)))
   const decideInput = { model: "jev-1.14", source: { kind: "text" as const, text: "Paid." }, questions: { paid: { type: "noul" as const, prompt: "Paid?" } } }
   const routes = [
     { operation: "extract" as const, model: "deepseek-v4.1-flash", input, revision: WIRE_REVISION },
@@ -52,9 +56,9 @@ test("both enabled routes resolve on their adapters' current revisions; bumping 
   ]
   expect(MODELS_CAPABILITIES.routes.filter((route) => route.enabled).map((route) => [route.model, route.canary.wireRevision])).toEqual(routes.map((route) => [route.model, route.revision]))
   for (const route of routes) {
-    expect(resolveRoute(route.operation, route.input, config, MODELS_CAPABILITIES, route.revision).model).toBe(route.model)
+    expect(resolveRoute(route.operation, route.input, config, verified, route.revision, FIXTURE_NOW).model).toBe(route.model)
     const bumped = route.revision.replace(/\d+$/, (n) => String(Number(n) + 1))
     expect(bumped).not.toBe(route.revision)
-    expect(() => resolveRoute(route.operation, route.input, config, MODELS_CAPABILITIES, bumped)).toThrow(new RegExp(`^ROUTE_NOT_VERIFIED: ${route.model.replace("/", "\\/")}'s compatibility canary`))
+    expect(() => resolveRoute(route.operation, route.input, config, verified, bumped, FIXTURE_NOW)).toThrow(new RegExp(`^ROUTE_NOT_VERIFIED: ${route.model.replace("/", "\\/")}'s compatibility canary`))
   }
 })

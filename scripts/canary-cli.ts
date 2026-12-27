@@ -47,7 +47,7 @@ export function canaryArgs<C extends string>(script: string, canaries: readonly 
   if (budget.units === 0n) refuse("--budget-usd must be above zero")
   const perCall = amount("--per-call-usd", "0.005") ?? refuse("--per-call-usd is required: the worst case of one call, checked before each call")
   if (perCall.units === 0n || compare(perCall, budget) > 0) refuse("--per-call-usd must be above zero and at most --budget-usd")
-  const key = env.MODELS_CANARY_KEY ?? env.OPENROUTER_CANARY_KEY
+  const key = env.MODELS_CANARY_KEY
   if (!key) refuse("MODELS_CANARY_KEY is not set: the canary uses only an explicitly given key, never OpenCode's")
   const only = (value("--only") ?? canaries.join(",")).split(",")
   for (const name of only) if (!(canaries as readonly string[]).includes(name)) refuse(`unknown canary ${name}`)

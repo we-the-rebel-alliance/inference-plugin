@@ -7,6 +7,9 @@ import type { QuestionInput } from "./contracts.js"
 
 type Question = z.infer<typeof QuestionInput>
 
+/** The question types this version implements. Box is documented for Jev but not adopted (no region representation). */
+export const IMPLEMENTED_QUESTION_TYPES: readonly string[] = ["noul", "choice", "score"]
+
 export function wireQuestion(question: Question): Record<string, unknown> {
   switch (question.type) {
     case "noul":

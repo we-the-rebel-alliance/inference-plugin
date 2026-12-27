@@ -25,6 +25,7 @@
   ],
   "connection": {
     "accountLabel": "Inference account",
-    "instructions": "Choose the account to use for Models. If prompted, use its Models gateway key. Extraction and decision requests send the content you select to the gateway and can incur charges."
+    "instructions": "Choose the Inference account to use for Models. OpenCode asks for its Models gateway key. Local reads and previews are free; a confirmed extraction or decision commit transfers the selected content off this machine to the Models gateway and charges the account.",
+    "scopeDescriptions": {}
   }
 }

@@ -130,7 +130,7 @@ export async function buildFixture(preview: (method: "plan_extract" | "plan_deci
       status: {
         name: "inference",
         version,
-        host: { version: "2.6.4", range: ">=2.5.1 <2.7.0", tested: ["2.6.4", "2.5.1"] },
+        host: { version: "2.6.7", range: "2.6.7", tested: [], note: "OpenCode 2.6.7 is the supported target for inference, and has not been recorded as tested yet." },
         state: "needs_sign_in",
         accounts: [
           { alias: "work", state: "needs_sign_in", reason: "Not signed in yet." },

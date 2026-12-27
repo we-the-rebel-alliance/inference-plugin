@@ -7,11 +7,13 @@ import { acceptanceProfileOf, questionSetOf, type Config } from "../domain/confi
 import type { DecidedAnswer, DecideInput, QuestionInput } from "../domain/contracts.js"
 import { InferenceError } from "../domain/errors.js"
 import { JsonNumber, parseJson, type Json } from "../domain/json.js"
-import { IMPLEMENTED_QUESTION_TYPES, REVIEW_PROFILE } from "../domain/routing.js"
+import { IMPLEMENTED_QUESTION_TYPES } from "../domain/question-wire.js"
+import { REVIEW_PROFILE } from "../domain/acceptance.js"
 import type { Adapter, AdapterResult } from "../runtime/operation.js"
 import type { Snapshot } from "../runtime/sources.js"
 import type { RouteCapability } from "./capabilities.js"
 import type { TransportResponse } from "./http.js"
+import { serializedRequest } from "../domain/accounting.js"
 import { decimal, isPlain, ONE, units } from "../domain/decimal.js"
 import { decimalOf } from "../domain/json.js"
 import { answeredBy, entries, exactProbabilityOf, isObject, quoteOf, REQUEST_ID, usageOf } from "./wire.js"
@@ -82,6 +84,7 @@ function request(raw: unknown, source: Snapshot, route: RouteCapability) {
     model: route.model,
     state: source.text(),
     questions: wireQuestions(input.resolvedQuestions),
+    max_tokens: route.maxOutputTokens,
   }
   // The effective context, enforced by refusing: an unreviewed limit, or a request that may not fit, sends nothing.
   const prompt = new TextEncoder().encode(JSON.stringify({ state: body.state, questions: body.questions })).byteLength
@@ -99,7 +102,10 @@ function request(raw: unknown, source: Snapshot, route: RouteCapability) {
   return { path: DECISIONS_PATH, body: bytes }
 }
 
-const quote = (route: RouteCapability, source: Snapshot, input: unknown) => quoteOf(route, () => request(input, source, route).body.byteLength)
+const quote = (route: RouteCapability, source: Snapshot, input: unknown) => {
+  const built = request(input, source, route)
+  return quoteOf(route, serializedRequest(built.body, route.maxOutputTokens))
+}
 
 // --- Answers ------------------------------------------------------------------------------------------------------------
 

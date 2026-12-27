@@ -23,7 +23,7 @@ export const draft = (intent: string, amount: string, session: string): Draft =>
   reservation: { amount: money(amount), basis: "upper_bound" },
 })
 
-export const limits = (sessionUsd: string) => ({ requestUsd: "1", sessionUsd, rolling24hUsd: "1000", requirePricedRoute: true, requireUpperBound: false })
+export const limits = (sessionUsd: string) => ({ requestUsd: "1", sessionUsd, rolling24hUsd: "1000" })
 
 if (import.meta.main) {
   const [mode, dir, ...rest] = process.argv.slice(2)

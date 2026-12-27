@@ -73,9 +73,15 @@ write.
 
 ## Cost and limits
 
-The call reserves budget before it sends and settles the journal with the reported charges. `usage.charges` and
-`usage.costStatus` carry the cost. A call whose outcome is unknown keeps its reservation, and a second call is a second
-charge. See [Configuration](../configuration.md) for the caps.
+On stock OpenCode an old, unverified or missing price never refuses a commit: the preview and confirmation question say
+so, and a finite spend cap still holds when a positive estimate exists. On a hosted or signed-grant path, only a
+verified, current, exact upper bound or provider-documented ceiling with a positive USD amount can authorise a charge;
+stale, unverified, estimate-only, non-positive and unavailable prices are refused with `PRICE_UNKNOWN` before reading,
+sending or charging. The commit requires the exact same price revision and bound as the preview on a hosted path, checks
+the request cap before reading a file and every cap before sending, reserves that bound, and settles the journal only
+on consistent reported USD usage within it. `usage.charges` and `usage.costStatus` carry the measured cost; missing,
+contradictory or over-bound usage is uncertain and keeps its reservation, and a second call is a second charge. Finite
+caps are set by default. This plugin exposes no operation-status lookup. See [Configuration](../configuration.md) for the caps.
 
 ## Next
 

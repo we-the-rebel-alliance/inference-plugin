@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-// @we-the-rebel-alliance/inference-plugin 0.0.14. Built by scripts/build.mjs; do not edit.
+// @we-the-rebel-alliance/inference-plugin 0.0.0-beta. Built by scripts/build.mjs; do not edit.
 var __create = Object.create;
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
@@ -7372,10 +7372,10 @@ var require_dist = __commonJS({
 });
 
 // src/index.ts
-import { readFileSync as readFileSync6 } from "node:fs";
+import { readFileSync as readFileSync7 } from "node:fs";
 import { Plugin } from "@opencode/plugin";
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-WQKJFZFP.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-FNQBAVJJ.js
 import { randomBytes } from "node:crypto";
 var SUBJECT_KINDS = ["tenant", "acct", "org", "host", "agent", "session", "turn", "call", "routine", "device"];
 var PSEUDONYM_KINDS = ["tenant", "acct", "org", "host", "agent", "session", "turn", "call", "routine", "device", "ip", "ref"];
@@ -7425,14 +7425,14 @@ function traceHeaders(trace) {
   };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-LM4KVT5S.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-TYAMFMND.js
 var __defProp2 = Object.defineProperty;
 var __export2 = (target, all) => {
   for (var name in all)
     __defProp2(target, name, { get: all[name], enumerable: true });
 };
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-S5NTRWWY.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-P7A5IKOO.js
 var schemas_exports2 = {};
 __export2(schemas_exports2, {
   ZodAny: () => ZodAny,
@@ -16056,6 +16056,8 @@ function preprocess(fn, schema) {
     out: schema
   });
 }
+
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-OM63PN5R.js
 var iso_exports = {};
 __export2(iso_exports, {
   ZodISODate: () => ZodISODate,
@@ -16068,16 +16070,16 @@ __export2(iso_exports, {
   time: () => time2
 });
 function datetime2(params) {
-  return /* @__PURE__ */ _isoDateTime(ZodISODateTime, params);
+  return _isoDateTime(ZodISODateTime, params);
 }
 function date3(params) {
-  return /* @__PURE__ */ _isoDate(ZodISODate, params);
+  return _isoDate(ZodISODate, params);
 }
 function time2(params) {
-  return /* @__PURE__ */ _isoTime(ZodISOTime, params);
+  return _isoTime(ZodISOTime, params);
 }
 function duration2(params) {
-  return /* @__PURE__ */ _isoDuration(ZodISODuration, params);
+  return _isoDuration(ZodISODuration, params);
 }
 var z = {
   ...schemas_exports2,
@@ -16798,10 +16800,10 @@ function fromJSONSchema(schema, params) {
   } catch {
     throw new Error("fromJSONSchema input is not valid JSON (possibly cyclic); use $defs/$ref for recursive schemas");
   }
-  const version22 = detectVersion(normalized, params?.defaultTarget);
+  const version3 = detectVersion(normalized, params?.defaultTarget);
   const defs = normalized.$defs || normalized.definitions || {};
   const ctx = {
-    version: version22,
+    version: version3,
     defs,
     refs: /* @__PURE__ */ new Map(),
     processing: /* @__PURE__ */ new Set(),
@@ -16811,13 +16813,595 @@ function fromJSONSchema(schema, params) {
   return convertSchema(normalized, ctx);
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-DCENCSYP.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-5RTOD32Q.js
+import { createHash } from "node:crypto";
+function canonicalJson(value) {
+  return write(value, /* @__PURE__ */ new Set());
+}
+function write(value, seen) {
+  if (value === null) return "null";
+  switch (typeof value) {
+    case "string":
+      return JSON.stringify(value);
+    case "boolean":
+      return value ? "true" : "false";
+    case "number":
+      if (!Number.isFinite(value)) throw new Error("canonical JSON cannot represent a number that is not finite");
+      return Object.is(value, -0) ? "0" : JSON.stringify(value);
+    case "undefined":
+      return "null";
+    case "object":
+      break;
+    default:
+      throw new Error(`canonical JSON cannot represent a ${typeof value}`);
+  }
+  const object2 = value;
+  if (seen.has(object2)) throw new Error("canonical JSON cannot represent a cycle");
+  seen.add(object2);
+  try {
+    if (Array.isArray(value)) return `[${value.map((item2) => write(item2, seen)).join(",")}]`;
+    const record4 = value;
+    const entries2 = [];
+    for (const key of Object.keys(record4).sort()) {
+      const item2 = record4[key];
+      if (item2 === void 0) continue;
+      entries2.push(`${JSON.stringify(key)}:${write(item2, seen)}`);
+    }
+    return `{${entries2.join(",")}}`;
+  } finally {
+    seen.delete(object2);
+  }
+}
+function manifestHash(value) {
+  return `sha256:${createHash("sha256").update(canonicalJson(value)).digest("hex")}`;
+}
 function pathText(path) {
   if (path.length === 0) return "the value";
   return path.map((part, index) => typeof part === "number" ? `[${part}]` : index === 0 ? String(part) : `.${String(part)}`).join("");
 }
 function problemsOf(error3) {
   return error3.issues.map((issue3) => `${pathText(issue3.path)}: ${issue3.message}`);
+}
+var DECIMAL_NUMBER = /^(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/;
+function decimalParts(value) {
+  if (!Number.isFinite(value)) return void 0;
+  const match = DECIMAL_NUMBER.exec(String(Math.abs(value)));
+  if (match === null) return void 0;
+  const fraction = match[2] ?? "";
+  const exponent = match[3] === void 0 ? 0 : Number(match[3]);
+  if (!Number.isSafeInteger(exponent)) return void 0;
+  return { digits: BigInt(`${match[1]}${fraction}`), exponent: exponent - fraction.length };
+}
+function isExactMultiple(value, divisor) {
+  if (!Number.isFinite(value) || !Number.isFinite(divisor) || divisor === 0) return false;
+  const numerator = decimalParts(value);
+  const denominator = decimalParts(divisor);
+  if (numerator === void 0 || denominator === void 0 || denominator.digits === 0n) return false;
+  const shift = numerator.exponent - denominator.exponent;
+  let top3 = numerator.digits;
+  let bottom = denominator.digits;
+  if (shift >= 0) top3 *= 10n ** BigInt(shift);
+  else bottom *= 10n ** BigInt(-shift);
+  return bottom !== 0n && top3 % bottom === 0n;
+}
+var VALIDATOR_STEP_LIMIT = 25e4;
+var isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+function jsonEqual(left, right) {
+  if (left === right) return true;
+  if (Array.isArray(left)) {
+    return Array.isArray(right) && left.length === right.length && left.every((item2, index) => jsonEqual(item2, right[index]));
+  }
+  if (isRecord(left)) {
+    if (!isRecord(right)) return false;
+    const keys = Object.keys(left);
+    return keys.length === Object.keys(right).length && keys.every((key) => Object.hasOwn(right, key) && jsonEqual(left[key], right[key]));
+  }
+  return false;
+}
+function matchesType(value, type) {
+  if (type === "null") return value === null;
+  if (type === "boolean") return typeof value === "boolean";
+  if (type === "object") return isRecord(value);
+  if (type === "array") return Array.isArray(value);
+  if (type === "number") return typeof value === "number" && Number.isFinite(value);
+  if (type === "integer") return typeof value === "number" && Number.isFinite(value) && Number.isInteger(value);
+  if (type === "string") return typeof value === "string";
+  return false;
+}
+function resolveRef2(root, ref) {
+  if (ref === "#") return root;
+  if (!ref.startsWith("#/")) return void 0;
+  let current = root;
+  for (const segment of ref.slice(2).split("/")) {
+    let part;
+    try {
+      part = decodeURIComponent(segment);
+    } catch {
+      part = segment;
+    }
+    part = part.replaceAll("~1", "/").replaceAll("~0", "~");
+    if (Array.isArray(current)) {
+      const index = Number(part);
+      if (!Number.isInteger(index) || index < 0 || index >= current.length) return void 0;
+      current = current[index];
+    } else if (isRecord(current) && Object.hasOwn(current, part)) {
+      current = current[part];
+    } else {
+      return void 0;
+    }
+  }
+  return current;
+}
+function hasMultipleOf(node3, seen = /* @__PURE__ */ new Set()) {
+  if (typeof node3 !== "object" || node3 === null) return false;
+  if (seen.has(node3)) return false;
+  seen.add(node3);
+  if (Array.isArray(node3)) return node3.some((item2) => hasMultipleOf(item2, seen));
+  const record4 = node3;
+  if (typeof record4["multipleOf"] === "number") return true;
+  return Object.values(record4).some((value) => hasMultipleOf(value, seen));
+}
+var UNSUPPORTED_EVALUATOR_KEYWORDS = /* @__PURE__ */ new Set([
+  "unevaluatedProperties",
+  "unevaluatedItems",
+  "$dynamicRef",
+  "$dynamicAnchor",
+  "contentEncoding",
+  "contentMediaType",
+  "contentSchema"
+]);
+var EVALUATOR_KEYWORDS = /* @__PURE__ */ new Set([
+  "$schema",
+  "$id",
+  "$comment",
+  "$defs",
+  "definitions",
+  "$ref",
+  "title",
+  "description",
+  "default",
+  "examples",
+  "readOnly",
+  "writeOnly",
+  "deprecated",
+  "type",
+  "enum",
+  "const",
+  "minimum",
+  "maximum",
+  "exclusiveMinimum",
+  "exclusiveMaximum",
+  "multipleOf",
+  "minLength",
+  "maxLength",
+  "pattern",
+  "minItems",
+  "maxItems",
+  "uniqueItems",
+  "contains",
+  "minContains",
+  "maxContains",
+  "prefixItems",
+  "items",
+  "additionalItems",
+  "properties",
+  "required",
+  "additionalProperties",
+  "patternProperties",
+  "propertyNames",
+  "minProperties",
+  "maxProperties",
+  "dependentRequired",
+  "dependentSchemas",
+  "allOf",
+  "anyOf",
+  "oneOf",
+  "not",
+  "if",
+  "then",
+  "else"
+]);
+var RECORD_SCHEMA_CONTAINERS = ["properties", "patternProperties", "$defs", "definitions", "dependentSchemas"];
+var ARRAY_SCHEMA_CONTAINERS = ["allOf", "anyOf", "oneOf", "prefixItems"];
+function schemaChildren(node3) {
+  const children = [];
+  for (const key of RECORD_SCHEMA_CONTAINERS) {
+    const value = node3[key];
+    if (isRecord(value)) children.push(...Object.values(value));
+  }
+  for (const key of ARRAY_SCHEMA_CONTAINERS) {
+    const value = node3[key];
+    if (Array.isArray(value)) children.push(...value);
+  }
+  const items = node3["items"];
+  if (Array.isArray(items)) children.push(...items);
+  else if (Object.hasOwn(node3, "items")) children.push(items);
+  for (const key of ["additionalProperties", "additionalItems", "not", "if", "then", "else", "contains", "propertyNames"]) {
+    if (Object.hasOwn(node3, key)) children.push(node3[key]);
+  }
+  return children;
+}
+function malformedContainerProblems(node3) {
+  const problems = [];
+  for (const key of RECORD_SCHEMA_CONTAINERS) {
+    if (Object.hasOwn(node3, key) && !isRecord(node3[key])) problems.push(`schema keyword ${key} must be an object`);
+  }
+  if (Object.hasOwn(node3, "dependentRequired") && !isRecord(node3["dependentRequired"])) problems.push("schema keyword dependentRequired must be an object");
+  for (const key of ARRAY_SCHEMA_CONTAINERS) {
+    if (Object.hasOwn(node3, key) && !Array.isArray(node3[key])) problems.push(`schema keyword ${key} must be an array`);
+  }
+  if (Object.hasOwn(node3, "required") && !Array.isArray(node3["required"])) problems.push("schema keyword required must be an array");
+  if (Object.hasOwn(node3, "enum") && !Array.isArray(node3["enum"])) problems.push("schema keyword enum must be an array");
+  return problems;
+}
+function schemaSupportIssues(schema) {
+  const issues = [];
+  const seen = /* @__PURE__ */ new Set();
+  const add2 = (message2) => {
+    issues.push({ code: "invalid_value", path: [], message: message2, problem: `${pathText([])}: ${message2}` });
+  };
+  const visit = (node3) => {
+    if (typeof node3 === "boolean") return;
+    if (!isRecord(node3)) {
+      add2("schema node must be an object or boolean");
+      return;
+    }
+    if (seen.has(node3)) return;
+    seen.add(node3);
+    for (const key of Object.keys(node3)) {
+      if (UNSUPPORTED_EVALUATOR_KEYWORDS.has(key)) add2(`schema uses unsupported keyword ${key}`);
+    }
+    if (Object.hasOwn(node3, "$id") && (typeof node3["$id"] !== "string" || !node3["$id"].startsWith("#"))) {
+      add2("schema uses an unsupported non-fragment $id");
+    }
+    if (Object.hasOwn(node3, "$ref")) {
+      const ref = node3["$ref"];
+      if (typeof ref !== "string" || !ref.startsWith("#")) add2("schema uses an unsupported non-fragment $ref");
+      else if (resolveRef2(schema, ref) === void 0) add2("schema $ref cannot be resolved locally");
+    }
+    if (Object.hasOwn(node3, "multipleOf")) {
+      const multiple = node3["multipleOf"];
+      if (typeof multiple !== "number" || !Number.isFinite(multiple) || multiple <= 0) add2("schema multipleOf must be a positive finite number");
+    }
+    if (Object.hasOwn(node3, "pattern")) {
+      const pattern = node3["pattern"];
+      if (typeof pattern !== "string") add2("schema pattern must be a string");
+      else {
+        try {
+          new RegExp(pattern);
+        } catch {
+          add2("schema pattern is not a valid regular expression");
+        }
+      }
+    }
+    for (const problem of malformedContainerProblems(node3)) add2(problem);
+    if (isRecord(node3["patternProperties"])) {
+      for (const pattern of Object.keys(node3["patternProperties"])) {
+        try {
+          new RegExp(pattern);
+        } catch {
+          add2("schema patternProperties pattern is not a valid regular expression");
+        }
+      }
+    }
+    for (const child of schemaChildren(node3)) visit(child);
+  };
+  visit(schema);
+  return issues;
+}
+function jsonSchemaSupportProblems(schema) {
+  return schemaSupportIssues(schema).map((issue3) => issue3.problem);
+}
+function evaluateSchema(node3, value, path, report, redacted, ctx) {
+  ctx.steps.count += 1 + Math.floor(path.length / 8);
+  if (ctx.steps.count > ctx.steps.limit) {
+    const message2 = `schema evaluation exceeded the step limit of ${ctx.steps.limit}`;
+    return {
+      valid: false,
+      issues: [{
+        code: "invalid_value",
+        path: [...report],
+        message: message2,
+        problem: `${pathText(report)}: ${message2}`,
+        ...redacted.size > 0 ? { redactedKeys: redacted.size } : {}
+      }]
+    };
+  }
+  if (node3 === true) return { valid: true, issues: [] };
+  let valid = true;
+  const issues = [];
+  const add2 = (code, message2, issuePath = report, issueRedacted = redacted.size, divisor) => {
+    valid = false;
+    issues.push({
+      code,
+      path: [...issuePath],
+      ...divisor === void 0 ? {} : { divisor },
+      message: message2,
+      problem: `${pathText(issuePath)}: ${message2}`,
+      ...issueRedacted > 0 ? { redactedKeys: issueRedacted } : {}
+    });
+  };
+  if (node3 === false) {
+    add2("invalid_value", "is not allowed");
+    return { valid, issues };
+  }
+  if (!isRecord(node3)) {
+    add2("invalid_value", "schema node must be an object or boolean");
+    return { valid, issues };
+  }
+  const record4 = node3;
+  const childReport = (key) => redacted.size > 0 ? report : [...report, key];
+  const merge3 = (result) => {
+    if (!result.valid) valid = false;
+    for (const issue3 of result.issues) issues.push(issue3);
+  };
+  for (const key of Object.keys(record4)) {
+    if (UNSUPPORTED_EVALUATOR_KEYWORDS.has(key)) add2("invalid_value", `schema uses unsupported keyword ${key}`);
+  }
+  for (const problem of malformedContainerProblems(record4)) add2("invalid_value", problem);
+  if (Object.hasOwn(record4, "$id") && (typeof record4["$id"] !== "string" || !record4["$id"].startsWith("#"))) {
+    add2("invalid_value", "schema uses an unsupported non-fragment $id");
+  }
+  if (Object.hasOwn(record4, "$ref")) {
+    const ref = record4["$ref"];
+    if (typeof ref !== "string" || !ref.startsWith("#")) {
+      add2("invalid_value", "schema uses an unsupported non-fragment $ref");
+    } else {
+      const target = resolveRef2(ctx.root, ref);
+      if (target === void 0) add2("invalid_value", "schema $ref cannot be resolved locally");
+      else {
+        const key = `${ref}\0${JSON.stringify(path)}`;
+        if (!ctx.refs.has(key)) {
+          const next = { root: ctx.root, refs: /* @__PURE__ */ new Set([...ctx.refs, key]), steps: ctx.steps };
+          merge3(evaluateSchema(target, value, path, report, redacted, next));
+        }
+      }
+    }
+  }
+  if (Object.hasOwn(record4, "type")) {
+    const raw = record4["type"];
+    const types = Array.isArray(raw) ? raw : [raw];
+    if (!types.some((type) => matchesType(value, type))) add2("invalid_type", `must be ${types.map(String).join(" or ")}`);
+  }
+  if (Array.isArray(record4["enum"]) && !record4["enum"].some((entry) => jsonEqual(entry, value))) add2("invalid_value", "must be one of the allowed values");
+  if (Object.hasOwn(record4, "const") && !jsonEqual(record4["const"], value)) add2("invalid_value", "must equal the required value");
+  if (Object.hasOwn(record4, "multipleOf")) {
+    const divisor = record4["multipleOf"];
+    if (typeof divisor !== "number" || !Number.isFinite(divisor) || divisor <= 0) {
+      add2("invalid_value", "schema multipleOf must be a positive finite number");
+    } else if (typeof value === "number" && !isExactMultiple(value, divisor)) {
+      add2("not_multiple_of", `must be a multiple of ${divisor}`, report, redacted.size, divisor);
+    }
+  }
+  if (typeof value === "number") {
+    if (typeof record4["minimum"] === "number" && !(value >= record4["minimum"])) add2("too_small", `must be at least ${record4["minimum"]}`);
+    if (typeof record4["maximum"] === "number" && !(value <= record4["maximum"])) add2("too_big", `must be at most ${record4["maximum"]}`);
+    if (typeof record4["exclusiveMinimum"] === "number" && !(value > record4["exclusiveMinimum"])) add2("too_small", `must be greater than ${record4["exclusiveMinimum"]}`);
+    if (typeof record4["exclusiveMaximum"] === "number" && !(value < record4["exclusiveMaximum"])) add2("too_big", `must be less than ${record4["exclusiveMaximum"]}`);
+  }
+  if (typeof value === "string") {
+    const length = [...value].length;
+    if (typeof record4["minLength"] === "number" && length < record4["minLength"]) add2("too_small", `must be at least ${record4["minLength"]} characters`);
+    if (typeof record4["maxLength"] === "number" && length > record4["maxLength"]) add2("too_big", `must be at most ${record4["maxLength"]} characters`);
+    if (typeof record4["pattern"] === "string") {
+      try {
+        if (!new RegExp(record4["pattern"]).test(value)) add2("invalid_value", "must match the required pattern");
+      } catch {
+        add2("invalid_value", "schema pattern is not a valid regular expression");
+      }
+    }
+  }
+  if (Array.isArray(value)) {
+    const prefix = record4["prefixItems"];
+    const prefixLength = Array.isArray(prefix) ? prefix.length : 0;
+    if (Array.isArray(prefix)) {
+      for (let index = 0; index < Math.min(prefix.length, value.length); index++) {
+        const child = prefix[index];
+        if (child !== void 0) merge3(evaluateSchema(child, value[index], [...path, index], childReport(index), redacted, ctx));
+      }
+    }
+    if (Array.isArray(record4["items"])) {
+      const tuple3 = record4["items"];
+      for (let index = 0; index < Math.min(tuple3.length, value.length); index++) {
+        merge3(evaluateSchema(tuple3[index], value[index], [...path, index], childReport(index), redacted, ctx));
+      }
+      if (Object.hasOwn(record4, "additionalItems") && value.length > tuple3.length) {
+        for (let index = tuple3.length; index < value.length; index++) {
+          merge3(evaluateSchema(record4["additionalItems"], value[index], [...path, index], childReport(index), redacted, ctx));
+        }
+      }
+    } else if (Object.hasOwn(record4, "items")) {
+      for (let index = prefixLength; index < value.length; index++) {
+        merge3(evaluateSchema(record4["items"], value[index], [...path, index], childReport(index), redacted, ctx));
+      }
+    }
+    if (typeof record4["minItems"] === "number" && value.length < record4["minItems"]) add2("too_small", `must have at least ${record4["minItems"]} items`);
+    const overMax = typeof record4["maxItems"] === "number" && value.length > record4["maxItems"];
+    if (overMax) add2("too_big", `must have at most ${record4["maxItems"]} items`);
+    if (record4["uniqueItems"] === true && !overMax) {
+      const seen = /* @__PURE__ */ new Set();
+      for (const item2 of value) {
+        let key;
+        try {
+          key = canonicalJson(item2);
+        } catch {
+          add2("invalid_value", "items must be JSON values for uniqueItems");
+          break;
+        }
+        if (seen.has(key)) {
+          add2("invalid_value", "must not contain duplicate items");
+          break;
+        }
+        seen.add(key);
+      }
+    }
+    if (Object.hasOwn(record4, "contains")) {
+      let matches2 = 0;
+      for (const item2 of value) if (evaluateSchema(record4["contains"], item2, path, report, redacted, ctx).valid) matches2++;
+      const minimum = typeof record4["minContains"] === "number" ? record4["minContains"] : 1;
+      const maximum = typeof record4["maxContains"] === "number" ? record4["maxContains"] : void 0;
+      if (matches2 < minimum) add2("invalid_value", "must contain an item matching the required schema");
+      else if (maximum !== void 0 && matches2 > maximum) add2("invalid_value", "contains too many matching items");
+    }
+  }
+  if (isRecord(value)) {
+    const keys = Object.keys(value);
+    if (Array.isArray(record4["required"])) {
+      for (const key of record4["required"]) if (typeof key === "string" && !Object.hasOwn(value, key)) add2("invalid_value", "is required", childReport(key));
+    }
+    const properties = isRecord(record4["properties"]) ? record4["properties"] : void 0;
+    if (properties !== void 0) {
+      for (const [key, child] of Object.entries(properties)) {
+        if (Object.hasOwn(value, key)) merge3(evaluateSchema(child, value[key], [...path, key], childReport(key), redacted, ctx));
+        if (ctx.steps.count > ctx.steps.limit) break;
+      }
+    }
+    const untrusted = /* @__PURE__ */ new Set([...redacted, path.length]);
+    const patterns = [];
+    if (isRecord(record4["patternProperties"])) {
+      for (const [pattern, child] of Object.entries(record4["patternProperties"])) {
+        try {
+          const regex = new RegExp(pattern);
+          patterns.push({ regex, child });
+          for (const key of keys) {
+            if (regex.test(key)) merge3(evaluateSchema(child, value[key], [...path, key], report, untrusted, ctx));
+          }
+        } catch {
+          add2("invalid_value", "schema patternProperties pattern is not a valid regular expression");
+        }
+      }
+    }
+    if (Object.hasOwn(record4, "additionalProperties")) {
+      const declared = new Set(properties === void 0 ? [] : Object.keys(properties));
+      for (const key of keys) {
+        if (declared.has(key) || patterns.some(({ regex }) => regex.test(key))) continue;
+        merge3(evaluateSchema(record4["additionalProperties"], value[key], [...path, key], report, untrusted, ctx));
+      }
+    }
+    if (Object.hasOwn(record4, "propertyNames")) {
+      for (const key of keys) if (!evaluateSchema(record4["propertyNames"], key, path, report, redacted, ctx).valid) add2("invalid_value", "property name is not allowed");
+    }
+    if (typeof record4["minProperties"] === "number" && keys.length < record4["minProperties"]) add2("too_small", `must have at least ${record4["minProperties"]} properties`);
+    if (typeof record4["maxProperties"] === "number" && keys.length > record4["maxProperties"]) add2("too_big", `must have at most ${record4["maxProperties"]} properties`);
+    if (isRecord(record4["dependentRequired"])) {
+      for (const [key, required4] of Object.entries(record4["dependentRequired"])) {
+        if (Object.hasOwn(value, key) && Array.isArray(required4)) {
+          for (const dependency of required4) {
+            if (typeof dependency === "string" && !Object.hasOwn(value, dependency)) add2("invalid_value", "is required by a dependent property", childReport(dependency));
+          }
+        }
+      }
+    }
+    if (isRecord(record4["dependentSchemas"])) {
+      for (const [key, child] of Object.entries(record4["dependentSchemas"])) {
+        if (Object.hasOwn(value, key)) merge3(evaluateSchema(child, value, path, report, redacted, ctx));
+      }
+    }
+  }
+  if (Array.isArray(record4["allOf"])) {
+    for (const branch of record4["allOf"]) merge3(evaluateSchema(branch, value, path, report, redacted, ctx));
+  }
+  if (Array.isArray(record4["anyOf"])) {
+    let matched = false;
+    const branchIssues = [];
+    for (const branch of record4["anyOf"]) {
+      const result = evaluateSchema(branch, value, path, report, redacted, ctx);
+      if (result.valid) {
+        matched = true;
+        break;
+      }
+      for (const issue3 of result.issues) branchIssues.push(issue3);
+      if (ctx.steps.count > ctx.steps.limit) break;
+    }
+    if (!matched) {
+      valid = false;
+      if (branchIssues.length > 0) {
+        for (const issue3 of branchIssues) issues.push(issue3);
+      } else {
+        add2("invalid_union", "must match at least one schema in anyOf");
+      }
+    }
+  }
+  if (Array.isArray(record4["oneOf"])) {
+    const results = [];
+    for (const branch of record4["oneOf"]) {
+      results.push(evaluateSchema(branch, value, path, report, redacted, ctx));
+      if (ctx.steps.count > ctx.steps.limit) break;
+    }
+    const matched = ctx.steps.count > ctx.steps.limit ? 0 : results.filter((result) => result.valid).length;
+    if (matched !== 1) {
+      valid = false;
+      if (matched === 0) {
+        let carried2 = 0;
+        for (const result of results) {
+          for (const issue3 of result.issues) {
+            issues.push(issue3);
+            carried2++;
+          }
+        }
+        if (carried2 === 0) add2("invalid_union", "must match exactly one schema in oneOf");
+      } else {
+        add2("invalid_union", "must match exactly one schema in oneOf");
+      }
+    }
+  }
+  if (Object.hasOwn(record4, "not")) {
+    if (evaluateSchema(record4["not"], value, path, report, redacted, ctx).valid) add2("invalid_value", "must not match the forbidden schema");
+  }
+  if (Object.hasOwn(record4, "if")) {
+    const condition = evaluateSchema(record4["if"], value, path, report, redacted, ctx);
+    if (condition.valid) {
+      if (Object.hasOwn(record4, "then")) merge3(evaluateSchema(record4["then"], value, path, report, redacted, ctx));
+    } else if (Object.hasOwn(record4, "else")) {
+      merge3(evaluateSchema(record4["else"], value, path, report, redacted, ctx));
+    }
+  }
+  if (!valid && issues.length === 0) add2("invalid_value", "does not satisfy the schema");
+  return { valid, issues };
+}
+function jsonSchemaNumberEvaluation(schema, value, options = {}) {
+  const support = schemaSupportIssues(schema);
+  if (support.length > 0) return { checked: true, valid: false, issues: support };
+  if (!hasMultipleOf(schema)) return { checked: false, valid: false, issues: [] };
+  const limit = options.stepLimit ?? VALIDATOR_STEP_LIMIT;
+  const steps = options.steps ?? { count: 0 };
+  const result = evaluateSchema(schema, value, [], [], /* @__PURE__ */ new Set(), {
+    root: schema,
+    refs: /* @__PURE__ */ new Set(),
+    steps: Object.assign(steps, { limit })
+  });
+  if (steps.count > limit) {
+    const message2 = `schema evaluation exceeded the step limit of ${limit}`;
+    return {
+      checked: true,
+      valid: false,
+      issues: [{ code: "invalid_value", path: [], message: message2, problem: `the value: ${message2}` }]
+    };
+  }
+  const seen = /* @__PURE__ */ new Set();
+  const issues = [];
+  for (const issue3 of result.issues) {
+    const key = `${issue3.code}\0${JSON.stringify(issue3.path.map(String))}\0${issue3.divisor ?? ""}\0${issue3.message}\0${issue3.redactedKeys ?? 0}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    issues.push(issue3);
+  }
+  if (!result.valid && issues.length === 0) {
+    issues.push({ code: "invalid_value", path: [], message: "does not satisfy the schema", problem: `${pathText([])}: does not satisfy the schema` });
+  }
+  return { checked: true, valid: result.valid && issues.length === 0, issues };
+}
+function exactSchemaEvaluatorSupported(schema, seen = /* @__PURE__ */ new Set()) {
+  if (typeof schema === "boolean") return true;
+  if (!isRecord(schema)) return false;
+  if (seen.has(schema)) return true;
+  seen.add(schema);
+  for (const key of Object.keys(schema)) {
+    if (!EVALUATOR_KEYWORDS.has(key)) return false;
+  }
+  if (malformedContainerProblems(schema).length > 0) return false;
+  for (const child of schemaChildren(schema)) if (!exactSchemaEvaluatorSupported(child, seen)) return false;
+  return true;
 }
 function validator(name, schema) {
   let generated;
@@ -16841,7 +17425,7 @@ function validator(name, schema) {
   };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-LK5ZUGIF.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-PHDEYVKM.js
 var PRIVATE_KEY_BLOCK = /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?(?:-----END (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----|$)/g;
 var SHAPED = Object.freeze([
   // At a word start, with a key-like tail: 20 or more key characters, letters and digits.
@@ -16954,21 +17538,26 @@ function secretFindings(text4) {
   }
   return findings;
 }
+var SECRET_SCAN_LIMIT = 4096;
+function boundedSecretKinds(text4, limit = SECRET_SCAN_LIMIT, detect = secretKinds) {
+  if (typeof text4 !== "string") return detect(text4);
+  return detect(text4.length <= limit ? text4 : text4.slice(0, limit));
+}
 function secretKinds(text4) {
   return [...new Set(secretFindings(text4).map((finding) => finding.kind))];
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-TW3OPT3Q.js
-import { createHash } from "node:crypto";
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-Y7PNVUWT.js
+import { createHash as createHash2 } from "node:crypto";
 import { isIPv4, isIPv6 } from "node:net";
 import { randomUUID } from "node:crypto";
 import { randomUUID as randomUUID2 } from "node:crypto";
 import { closeSync, existsSync, fchmodSync, fstatSync, fsyncSync, ftruncateSync, mkdirSync, openSync, readFileSync, readSync, renameSync, rmSync, statSync, writeSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-function canonicalJson(value) {
-  return write(value, /* @__PURE__ */ new Set());
+function canonicalJson2(value) {
+  return write2(value, /* @__PURE__ */ new Set());
 }
-function write(value, seen) {
+function write2(value, seen) {
   if (value === null) return "null";
   switch (typeof value) {
     case "string":
@@ -16989,7 +17578,7 @@ function write(value, seen) {
     const items = [];
     for (let index = 0; index < value.length; index += 1) {
       if (!(index in value)) throw new TypeError("telemetry: canonical JSON refuses sparse arrays");
-      items.push(write(value[index], seen));
+      items.push(write2(value[index], seen));
     }
     seen.delete(value);
     return `[${items.join(",")}]`;
@@ -17002,7 +17591,7 @@ function write(value, seen) {
   seen.add(value);
   const record22 = value;
   const keys = Object.keys(record22).sort();
-  const entries2 = keys.map((key) => `${JSON.stringify(key)}:${write(record22[key], seen)}`);
+  const entries2 = keys.map((key) => `${JSON.stringify(key)}:${write2(record22[key], seen)}`);
   seen.delete(value);
   return `{${entries2.join(",")}}`;
 }
@@ -17103,10 +17692,10 @@ function auditHashInput(record22) {
     if (key === "hash" || value === void 0) continue;
     withoutHash[key] = value;
   }
-  return canonicalJson(withoutHash);
+  return canonicalJson2(withoutHash);
 }
 function computeAuditHash(record22) {
-  return createHash("sha256").update(auditHashInput(record22), "utf8").digest("hex");
+  return createHash2("sha256").update(auditHashInput(record22), "utf8").digest("hex");
 }
 function sealAuditRecord(record22) {
   const hash2 = computeAuditHash(record22);
@@ -18388,25 +18977,97 @@ function createEventLog(options) {
 }
 var SUBJECT_SET = new Set(SUBJECT_KINDS);
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-LHSSMKLR.js
-var MANIFEST_VERSION = 1;
-var OPENCODE_RANGE = ">=2.5.1 <2.7.0";
-var TESTED_OPENCODE = "2.6.4";
-function hostInRange(version3) {
-  const match = /^(\d+)\.(\d+)\.(\d+)/.exec(String(version3));
-  if (match === null) return false;
-  const [major, minor, patch] = [Number(match[1]), Number(match[2]), Number(match[3])];
-  return major === 2 && minor === 6 || major === 2 && minor === 5 && patch >= 1;
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-MX5ICS2U.js
+var plain = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+function paramSchemaOf(spec) {
+  if (!plain(spec)) return void 0;
+  const { binding: _binding, relative: _relative, me: _me, describe: _describe, ...schema } = spec;
+  if (typeof schema["required"] !== "boolean") return schema;
+  const { required: _required, ...rest } = schema;
+  return rest;
 }
+function paramSchemaProblems(spec, what) {
+  const schema = paramSchemaOf(spec);
+  if (schema === void 0) return [`${what} must be a JSON Schema object`];
+  try {
+    fromJSONSchema(schema);
+  } catch (error3) {
+    const reason = error3 instanceof Error ? error3.message.replace(/\s+/g, " ").slice(0, 200) : "it cannot be read";
+    return [`${what} must be a JSON Schema 2020-12 object: ${reason}`];
+  }
+  return [];
+}
+
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-LZWHDFBY.js
+var CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
+var ACCOUNT_ALIAS = /^[a-z][a-z0-9_]{0,31}$/;
+var KID = /^[A-Za-z0-9._:-]{1,64}$/;
+var JTI = /^[A-Za-z0-9._:-]{1,128}$/;
+var HASH = /^sha256:[0-9a-f]{64}$/;
+function isPlainObject2(value) {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+function surrogateProblem(text4) {
+  for (let index = 0; index < text4.length; index++) {
+    const unit = text4.charCodeAt(index);
+    if (unit >= 55296 && unit <= 56319) {
+      const next = text4.charCodeAt(index + 1);
+      if (!(next >= 56320 && next <= 57343)) return "holds a lone surrogate";
+      index++;
+    } else if (unit >= 56320 && unit <= 57343) {
+      return "holds a lone surrogate";
+    }
+  }
+  return void 0;
+}
+function textProblem(value, what, max = 200) {
+  if (typeof value !== "string") return `${what} is not a string`;
+  if (value.length === 0) return `${what} is empty`;
+  if (value.length > max) return `${what} is over ${max} characters`;
+  if (CONTROL.test(value)) return `${what} holds a control character`;
+  const surrogate = surrogateProblem(value);
+  if (surrogate !== void 0) return `${what} ${surrogate}`;
+  return void 0;
+}
+function accountProblem(value) {
+  const text4 = textProblem(value, "the account", 32);
+  if (text4 !== void 0) return text4;
+  return ACCOUNT_ALIAS.test(value) ? void 0 : "the account is not an alias: lowercase letters, digits and underscores, starting with a letter";
+}
+function kidProblem(value) {
+  const text4 = textProblem(value, "the key id", 64);
+  if (text4 !== void 0) return text4;
+  return KID.test(value) ? void 0 : "the key id holds a character other than letters, digits, dot, underscore, colon or hyphen";
+}
+function jtiProblem(value) {
+  const text4 = textProblem(value, "the grant id", 128);
+  if (text4 !== void 0) return text4;
+  return JTI.test(value) ? void 0 : "the grant id holds a character other than letters, digits, dot, underscore, colon or hyphen";
+}
+function hashProblem(value, what) {
+  return typeof value === "string" && HASH.test(value) ? void 0 : `${what} is not a sha256:<64 lowercase hex digits> hash`;
+}
+
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-SMQB65C4.js
+var MANIFEST_VERSION = 2;
+var OPENCODE_RANGE = "2.6.7";
+var TESTED_OPENCODE = OPENCODE_RANGE;
 var AUDIENCE_NAME = /^[a-z][a-z0-9._-]{0,63}$/;
 var AUDIENCES_LIMIT = 16;
 var SERVICE_PROTOCOL = 1;
 var SERVICE_CAPABILITIES = ["ticket", "renewal", "wake", "delivery", "narrow", "announcement"];
 var SERVICE_HOST_CAPABILITIES = ["service.ticket@1", "service.renewal@1", "service.wake@1", "service.delivery@1"];
 var PLUGIN_NAME = /^[a-z0-9]{1,31}$/;
+var EXTENSION_KEY = /^x-[a-z][a-z0-9-]*$/;
 var METHOD_CLASSES = ["read", "write", "send", "share", "delete", "export", "admin"];
 var METHOD_ACCOUNTS = ["optional", "none"];
 var METHOD_EFFECTS = ["ask", "deny"];
+function isSharePreview(method) {
+  const bare = method.startsWith("mcp:") ? method.slice("mcp:".length) : method;
+  return /^share_(?:[a-z0-9_]*_)?preview$/.test(bare);
+}
 var ACCOUNT_MECHANISMS = ["integration", "mcp", "local"];
 var SOURCE_CATEGORIES = [
   "email",
@@ -18422,7 +19083,6 @@ var SOURCE_CATEGORIES = [
   "social"
 ];
 var SOURCE_SIGNALS = ["bus", "mcp-events", "webhook"];
-var COST_CLASSES = ["free", "metered", "billed"];
 var ACTION_EFFECTS = ["local", "notify", "spend", "irreversible"];
 var ERROR_SURFACES = ["status"];
 var TOOL_LIST_EVENTS = ["sign_in", "sign_out", "account_change", "credential_refresh"];
@@ -18433,1181 +19093,14 @@ var SERVICE_LABEL_MAX = 64;
 var SERVICE_NAME_MAX = 64;
 var OWNER_ORGS_LIMIT = 5;
 var THUMBNAIL_URL_MAX = 2048;
+var SCOPE_KEY_KINDS = ["set", "scalar", "opaque"];
 var DETAIL_FIELDS = ["external_id", "kind", "occurred_at", "url", "thread", "actors", "labels", "hash"];
+var ACTION_EVENT_FIELDS = [...DETAIL_FIELDS, "source", "account", "reply_to", "audience", "domains"];
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-ZC6XAFWO.js
-import { readFileSync as readFileSync2 } from "node:fs";
-import { homedir } from "node:os";
-import { resolve as resolve2 } from "node:path";
-var DEFAULT_ALIAS = "default";
-var ALIAS_PATTERN = /^[a-z][a-z0-9]{0,31}$/;
-function isAlias(value) {
-  return typeof value === "string" && ALIAS_PATTERN.test(value);
-}
-function aliasProblem(value, where = "the account alias") {
-  if (typeof value !== "string") return `${where} must be a string`;
-  if (!ALIAS_PATTERN.test(value)) return `${where} must match ${ALIAS_PATTERN.source}: one lowercase letter, then up to 31 lowercase letters or digits`;
-  return void 0;
-}
-function accountName(plugin2, alias) {
-  if (!isAlias(alias)) throw new Error(`accounts: "${alias}" is not an account alias`);
-  return alias === DEFAULT_ALIAS ? plugin2 : `${plugin2}-${alias}`;
-}
-function accountLabel(title, alias) {
-  return alias === DEFAULT_ALIAS ? title : `${title} (${alias})`;
-}
-var DEFAULT_RESOURCE_TOKEN_SYMBOL = "opencode.plugin.resourceToken";
-var RESOURCE_TOKEN_URL_ENV = "OPENCODE_RESOURCE_TOKEN_URL";
-var RESOURCE_TOKEN_AUTH_ENV = "OPENCODE_RESOURCE_TOKEN_AUTH";
-var DEFAULT_CONNECTOR_TOKEN_SYMBOL = "opencode.plugin.connectorToken";
-var CONNECTOR_TOKEN_URL_ENV = "OPENCODE_CONNECTOR_TOKEN_URL";
-var CONNECTOR_TOKEN_AUTH_ENV = "OPENCODE_CONNECTOR_TOKEN_AUTH";
-var DEFAULT_TIMEOUT_MS = 1e4;
-var MAX_ERROR_TEXT = 200;
-var CONNECTOR_KIND = /^[a-z0-9][a-z0-9_-]{0,63}$/;
-var PROJECT_ID = /^prj_[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
-var plain = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
-function fail(code, what, next) {
-  const cleanWhat = what.replace(/[.\s]+$/u, "");
-  return {
-    ok: false,
-    code,
-    what: cleanWhat,
-    next,
-    message: `${code}: ${cleanWhat}. Next step: ${next}`
-  };
-}
-function safeDetail(raw) {
-  const text4 = typeof raw === "string" ? raw : raw instanceof Error ? raw.message : "";
-  const line = text4.replace(/[\u0000-\u001f\u007f]+/gu, " ").replace(/\s+/gu, " ").trim();
-  if (line === "") return "";
-  const secrets = secretKinds(line);
-  if (secrets.length > 0) return `(redacted ${secrets.join(", ")})`;
-  return line.length <= MAX_ERROR_TEXT ? line : `${line.slice(0, MAX_ERROR_TEXT - 1)}\u2026`;
-}
-function nonEmptyString(value) {
-  if (typeof value !== "string") return void 0;
-  const trimmed = value.trim();
-  return trimmed === "" ? void 0 : trimmed;
-}
-function optionValue(options, account, key) {
-  if (options === void 0) return void 0;
-  const accounts = options["accounts"];
-  if (plain(accounts) && plain(accounts[account])) {
-    const profileValue = nonEmptyString(accounts[account][key]);
-    if (profileValue !== void 0) return profileValue;
-  }
-  return nonEmptyString(options[key]);
-}
-function parseTokenPayload(payload, audience, source2, nowMs) {
-  if (typeof payload === "string") {
-    const token = payload.trim();
-    if (token === "") return void 0;
-    return {
-      ok: true,
-      value: {
-        accessToken: token,
-        tokenType: "Bearer",
-        audience,
-        source: source2
-      }
-    };
-  }
-  if (!plain(payload)) return void 0;
-  const rawToken = nonEmptyString(payload["accessToken"]) ?? nonEmptyString(payload["access_token"]) ?? nonEmptyString(payload["token"]);
-  if (rawToken === void 0) return void 0;
-  let expiresAt;
-  if (typeof payload["expiresAt"] === "number" && Number.isFinite(payload["expiresAt"])) {
-    expiresAt = payload["expiresAt"] > 1e12 ? Math.floor(payload["expiresAt"] / 1e3) : payload["expiresAt"];
-  } else if (typeof payload["expires_at"] === "number" && Number.isFinite(payload["expires_at"])) {
-    expiresAt = payload["expires_at"] > 1e12 ? Math.floor(payload["expires_at"] / 1e3) : payload["expires_at"];
-  } else if (typeof payload["expires_in"] === "number" && Number.isFinite(payload["expires_in"])) {
-    expiresAt = Math.floor(nowMs / 1e3) + Math.max(0, Math.floor(payload["expires_in"]));
-  }
-  const project = nonEmptyString(payload["project"]) ?? nonEmptyString(payload["project_id"]);
-  const rawRole = nonEmptyString(payload["projectRole"]) ?? nonEmptyString(payload["project_role"]);
-  const projectRole = rawRole !== void 0 && PROJECT_ROLES.includes(rawRole) ? rawRole : void 0;
-  return {
-    ok: true,
-    value: {
-      accessToken: rawToken,
-      tokenType: "Bearer",
-      audience,
-      source: source2,
-      ...expiresAt === void 0 ? {} : { expiresAt },
-      ...project === void 0 ? {} : { project },
-      ...projectRole === void 0 ? {} : { projectRole }
-    }
-  };
-}
-function projectScopedResult(parsed2, audience, project) {
-  if (project === void 0) return parsed2;
-  if (!parsed2.ok) return parsed2;
-  if (parsed2.value.project !== project) {
-    return fail(
-      "PERMISSION_DENIED",
-      `the host did not confirm a resource token scoped to project ${project} for ${audience}`,
-      "Request the project-scoped token through a host that verifies project membership, or omit project."
-    );
-  }
-  return parsed2;
-}
-function parseBrokerBody(text4, contentType) {
-  const trimmed = text4.trim();
-  if (trimmed === "") return void 0;
-  if (contentType !== null && contentType.toLowerCase().includes("text/event-stream")) {
-    let last;
-    for (const line of text4.split(/\r?\n/)) {
-      const match = /^data:\s?(.*)$/.exec(line);
-      if (match === null) continue;
-      const value = match[1].trim();
-      if (value !== "" && value !== "[DONE]") last = value;
-    }
-    if (last === void 0) return void 0;
-    try {
-      return JSON.parse(last);
-    } catch {
-      return last;
-    }
-  }
-  try {
-    return JSON.parse(trimmed);
-  } catch {
-    return trimmed;
-  }
-}
-function readSymbolBridge(name) {
-  try {
-    const found = globalThis[Symbol.for(name)];
-    if (!plain(found)) return void 0;
-    if (typeof found["resourceToken"] !== "function" && typeof found["token"] !== "function") return void 0;
-    return found;
-  } catch {
-    return void 0;
-  }
-}
-async function resolveFromEndpoint(endpoint, audience, account, options, isExplicitOverride = false) {
-  let url3;
-  try {
-    url3 = new URL(endpoint);
-  } catch {
-    return fail("UNAVAILABLE", `the host resource token endpoint is not a valid URL`, "Configure a valid http:// or https:// resource token URL.");
-  }
-  if (url3.protocol !== "http:" && url3.protocol !== "https:") {
-    return fail("UNAVAILABLE", `the host resource token endpoint uses unsupported scheme ${url3.protocol}`, "Use http:// or https:// for the resource token endpoint.");
-  }
-  const fetchImpl = options.fetch ?? globalThis.fetch;
-  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  const timeoutController = new AbortController();
-  const timer = setTimeout(() => timeoutController.abort(new Error("timeout")), timeoutMs);
-  const signal = options.signal === void 0 ? timeoutController.signal : AbortSignal.any([options.signal, timeoutController.signal]);
-  const env = options.env ?? process.env;
-  const envEndpoint = nonEmptyString(env[RESOURCE_TOKEN_URL_ENV]);
-  const sameEnvOrigin = (() => {
-    if (!isExplicitOverride) return true;
-    if (envEndpoint === void 0) return false;
-    try {
-      return new URL(envEndpoint).origin === url3.origin;
-    } catch {
-      return false;
-    }
-  })();
-  const brokerToken = nonEmptyString(options.brokerToken) ?? (sameEnvOrigin ? nonEmptyString(env[RESOURCE_TOKEN_AUTH_ENV]) : void 0);
-  const headers = {
-    "content-type": "application/json",
-    accept: "application/json",
-    ...traceHeaders(options)
-  };
-  if (brokerToken !== void 0) headers["authorization"] = `Bearer ${brokerToken}`;
-  if (options.project !== void 0) headers["x-opencode-project"] = options.project;
-  try {
-    const response = await fetchImpl(url3.toString(), {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        audience,
-        account,
-        ...options.sessionID === void 0 ? {} : { sessionID: options.sessionID },
-        ...options.project === void 0 ? {} : { project: options.project }
-      }),
-      redirect: "error",
-      signal
-    });
-    const text4 = await response.text().catch(() => "");
-    const body = parseBrokerBody(text4, response.headers.get("content-type"));
-    if (response.status === 401) {
-      return fail("NEEDS_SIGN_IN", `the host could not authenticate the request for ${audience}`, "Sign in, then try again.");
-    }
-    if (response.status === 403 || response.status === 404) {
-      const scope2 = options.project === void 0 ? "" : ` in project ${options.project}`;
-      return fail(
-        "PERMISSION_DENIED",
-        `the host denied a resource token for ${audience}${scope2}`,
-        options.project === void 0 ? "Ask the host owner or operator to allow this audience." : "Ask the host owner or operator to allow this audience and project membership."
-      );
-    }
-    if (response.status === 400 || response.status === 422) {
-      const detail2 = safeDetail(plain(body) ? body["message"] ?? body["error"] : body);
-      return fail(
-        "INPUT_INVALID",
-        detail2 === "" ? `the host rejected the resource token request for ${audience}` : `the host rejected the resource token request for ${audience}: ${detail2}`,
-        "Check the declared audience and project, then try again."
-      );
-    }
-    if (response.status < 200 || response.status >= 300) {
-      const detail2 = safeDetail(plain(body) ? body["message"] ?? body["error"] : body);
-      return fail(
-        "UNAVAILABLE",
-        detail2 === "" ? `the host resource token endpoint answered ${response.status}` : `the host resource token endpoint answered ${response.status}: ${detail2}`,
-        "Check the host resource token service and try again."
-      );
-    }
-    const parsed2 = parseTokenPayload(body, audience, "host", Date.now());
-    if (parsed2 === void 0) {
-      return fail("UNAVAILABLE", `the host resource token endpoint returned no access token for ${audience}`, "Check the host resource token response format and try again.");
-    }
-    return projectScopedResult(parsed2, audience, options.project);
-  } catch (error3) {
-    if (options.signal?.aborted) {
-      return fail("UNAVAILABLE", `the resource token request for ${audience} was cancelled`, "Try again.");
-    }
-    const detail2 = safeDetail(error3);
-    return fail(
-      "UNAVAILABLE",
-      detail2 === "" ? `the host resource token endpoint could not be reached` : `the host resource token endpoint could not be reached: ${detail2}`,
-      "Check that the host resource token service is running, then try again."
-    );
-  } finally {
-    clearTimeout(timer);
-  }
-}
-async function resolveFromBridge(bridge, audience, account, options, source2) {
-  try {
-    let raw;
-    if (typeof bridge.resourceToken === "function") {
-      raw = await bridge.resourceToken(audience, {
-        sessionID: options.sessionID,
-        account,
-        ...options.project === void 0 ? {} : { project: options.project },
-        traceparent: options.traceparent,
-        tracestate: options.tracestate
-      });
-    } else if (typeof bridge.token === "function") {
-      raw = await bridge.token(audience, {
-        session: options.sessionID,
-        sessionID: options.sessionID,
-        account,
-        ...options.project === void 0 ? {} : { project: options.project },
-        traceparent: options.traceparent,
-        tracestate: options.tracestate
-      });
-    }
-    if (plain(raw) && raw["ok"] === false) {
-      const code = raw["code"];
-      const detail2 = safeDetail(raw["what"] ?? raw["message"] ?? raw["error"]);
-      const next = safeDetail(raw["next"]) || (options.project === void 0 ? "Sign in, or ask the host to grant this session access." : "Ask the host owner or operator to allow this audience and project membership.");
-      if (code === "PERMISSION_DENIED" || code === "INPUT_INVALID" || code === "UNAVAILABLE" || code === "NEEDS_SIGN_IN") {
-        return fail(code, detail2 === "" ? `the host could not issue a resource token for ${audience}` : detail2, next);
-      }
-    }
-    const parsed2 = parseTokenPayload(raw, audience, source2, Date.now());
-    if (parsed2 !== void 0) return projectScopedResult(parsed2, audience, options.project);
-    return fail(
-      "NEEDS_SIGN_IN",
-      `the host could not issue a resource token for ${audience}`,
-      "Sign in, or ask the host to grant this session access."
-    );
-  } catch (error3) {
-    const status = plain(error3) && typeof error3["status"] === "number" ? error3["status"] : void 0;
-    const rawCode = plain(error3) && typeof error3["code"] === "string" ? error3["code"].trim() : "";
-    const upper = rawCode.toUpperCase();
-    if (status === 403 || status === 404 || upper === "PERMISSION_DENIED" || rawCode === "forbidden" || rawCode === "access_denied" || rawCode === "scope_not_allowed" || upper === "PROJECT_UNBOUND" || upper === "PROJECT_FORBIDDEN") {
-      return fail(
-        "PERMISSION_DENIED",
-        `the host denied a resource token for ${audience}${options.project === void 0 ? "" : ` in project ${options.project}`}`,
-        options.project === void 0 ? "Ask your workspace administrator to allow this resource." : "Ask your workspace administrator to allow this audience and project membership."
-      );
-    }
-    if (status === 400 || status === 422 || upper === "INPUT_INVALID" || rawCode === "invalid_request" || upper === "PROJECT_INVALID" || upper === "PROJECT_UNKNOWN") {
-      return fail("INPUT_INVALID", `the host rejected the resource token request for ${audience}`, "Check the declared audience and project, then try again.");
-    }
-    if (status !== void 0 && status >= 500 || upper === "UNAVAILABLE" || rawCode === "unavailable") {
-      return fail("UNAVAILABLE", `the host resource token service is unavailable for ${audience}`, "Check the host resource token service and try again.");
-    }
-    return fail(
-      "NEEDS_SIGN_IN",
-      `the host could not issue a resource token for ${audience}`,
-      "Sign in, or ask the host to grant this session access."
-    );
-  }
-}
-function readTokenFile(filePath) {
-  const expanded = filePath.startsWith("~/") ? resolve2(homedir(), filePath.slice(2)) : filePath;
-  try {
-    const raw = readFileSync2(expanded, "utf8").trim();
-    return raw === "" ? void 0 : raw;
-  } catch {
-    return void 0;
-  }
-}
-async function resolveFromIntegration(integration, pluginName, account, audience) {
-  const integrationID = accountName(pluginName, account);
-  let connection;
-  try {
-    connection = await integration.connection.active(integrationID);
-  } catch {
-    return void 0;
-  }
-  if (connection === void 0 || connection === null) return void 0;
-  let credential;
-  try {
-    credential = await integration.connection.resolve(connection);
-  } catch {
-    return void 0;
-  }
-  if (!plain(credential)) return void 0;
-  if (credential["type"] === "oauth") {
-    const access = nonEmptyString(credential["access"]);
-    if (access === void 0) return void 0;
-    const expires = typeof credential["expires"] === "number" && Number.isFinite(credential["expires"]) ? credential["expires"] : void 0;
-    return {
-      ok: true,
-      value: {
-        accessToken: access,
-        tokenType: "Bearer",
-        audience,
-        source: "opencode",
-        ...expires === void 0 ? {} : { expiresAt: expires }
-      }
-    };
-  }
-  if (credential["type"] === "key") {
-    const key = nonEmptyString(credential["key"]);
-    if (key === void 0) return void 0;
-    return {
-      ok: true,
-      value: {
-        accessToken: key,
-        tokenType: "Bearer",
-        audience,
-        source: "opencode"
-      }
-    };
-  }
-  return void 0;
-}
-async function resourceToken(audience, options = {}) {
-  if (typeof audience !== "string" || !AUDIENCE_NAME.test(audience)) {
-    return fail(
-      "INPUT_INVALID",
-      `audience ${JSON.stringify(audience)} is not a valid service audience`,
-      "Pass a lowercase service audience such as artifacts or models."
-    );
-  }
-  if (options.manifest !== void 0) {
-    const declared = options.manifest.audiences ?? [];
-    if (!declared.includes(audience)) {
-      return fail(
-        "PERMISSION_DENIED",
-        `${options.manifest.plugin.name} does not declare audience "${audience}" in capabilities.audiences`,
-        `Add "${audience}" to capabilities.audiences in package.json.`
-      );
-    }
-  }
-  const project = nonEmptyString(options.project);
-  if (options.project !== void 0 && (project === void 0 || !PROJECT_ID.test(project))) {
-    return fail(
-      "INPUT_INVALID",
-      `project ${JSON.stringify(options.project)} is not a valid project id`,
-      "Pass a project id such as prj_0123456789abcdef, or omit project."
-    );
-  }
-  if (project !== void 0 && project !== options.project) options = { ...options, project };
-  const account = nonEmptyString(options.account) ?? DEFAULT_ALIAS;
-  const env = options.env ?? process.env;
-  const configuredNeutralSymbol = nonEmptyString(options.accessorSymbol) ?? optionValue(options.options, account, "resourceTokenAccessor");
-  const hasConfiguredNeutralBridge = configuredNeutralSymbol !== void 0 && readSymbolBridge(configuredNeutralSymbol) !== void 0;
-  const hasDefaultNeutralBridge = readSymbolBridge(DEFAULT_RESOURCE_TOKEN_SYMBOL) !== void 0;
-  const hasNeutralBridge = configuredNeutralSymbol !== void 0 ? hasConfiguredNeutralBridge : hasDefaultNeutralBridge;
-  const explicitEndpoint = nonEmptyString(options.endpoint) ?? optionValue(options.options, account, "resourceTokenEndpoint");
-  const envEndpoint = nonEmptyString(env[RESOURCE_TOKEN_URL_ENV]);
-  const brokerToken = nonEmptyString(options.brokerToken) ?? nonEmptyString(env[RESOURCE_TOKEN_AUTH_ENV]);
-  const endpoint = explicitEndpoint ?? (envEndpoint !== void 0 && (brokerToken !== void 0 || !hasNeutralBridge) ? envEndpoint : void 0);
-  if (endpoint !== void 0) {
-    return resolveFromEndpoint(endpoint, audience, account, options, explicitEndpoint !== void 0);
-  }
-  if (configuredNeutralSymbol !== void 0) {
-    const bridge = readSymbolBridge(configuredNeutralSymbol);
-    if (bridge === void 0) {
-      return fail(
-        "NEEDS_SIGN_IN",
-        `the configured host resource token accessor is unavailable for ${audience}`,
-        "Check that the host registered its resource token bridge, or sign in again."
-      );
-    }
-    return resolveFromBridge(bridge, audience, account, options, "host");
-  }
-  const defaultNeutralBridge = readSymbolBridge(DEFAULT_RESOURCE_TOKEN_SYMBOL);
-  if (defaultNeutralBridge !== void 0) {
-    return resolveFromBridge(defaultNeutralBridge, audience, account, options, "host");
-  }
-  if (project !== void 0) {
-    return fail(
-      "PERMISSION_DENIED",
-      `project-scoped resource tokens for ${audience} need a host credential broker, and standalone OpenCode cannot verify ${project}`,
-      "Configure a host resource token broker, or omit project."
-    );
-  }
-  const pluginName = options.manifest?.plugin.name ?? nonEmptyString(options.plugin) ?? audience;
-  if (options.integration !== void 0) {
-    const fromIntegration = await resolveFromIntegration(options.integration, pluginName, account, audience);
-    if (fromIntegration !== void 0) return fromIntegration;
-  }
-  if (options.oidcToken !== void 0) {
-    try {
-      const resolved = await options.oidcToken(audience, { account, ...options.sessionID === void 0 ? {} : { sessionID: options.sessionID } });
-      const parsed2 = parseTokenPayload(resolved, audience, "opencode", Date.now());
-      if (parsed2 !== void 0) return parsed2;
-    } catch (error3) {
-      const detail2 = safeDetail(error3);
-      return fail(
-        "NEEDS_SIGN_IN",
-        detail2 === "" ? `sign-in for ${audience} failed` : `sign-in for ${audience} failed: ${detail2}`,
-        "Run /connect to sign in again."
-      );
-    }
-  }
-  const staticToken = nonEmptyString(options.staticToken) ?? optionValue(options.options, account, "token") ?? (() => {
-    const file2 = optionValue(options.options, account, "tokenFile");
-    return file2 === void 0 ? void 0 : readTokenFile(file2);
-  })();
-  if (staticToken !== void 0) {
-    return {
-      ok: true,
-      value: {
-        accessToken: staticToken,
-        tokenType: "Bearer",
-        audience,
-        source: "opencode"
-      }
-    };
-  }
-  return fail(
-    "NEEDS_SIGN_IN",
-    `${audience} is not signed in for account ${account}`,
-    "Run /connect to sign in, or configure a host resource token accessor."
-  );
-}
-function createResourceTokenAccessor(defaults = {}) {
-  return {
-    token(audience, callOptions = {}) {
-      return resourceToken(audience, { ...defaults, ...callOptions });
-    }
-  };
-}
-function connectorScopeString(options) {
-  const explicit = nonEmptyString(options.scope);
-  if (explicit !== void 0) return explicit;
-  if (Array.isArray(options.scopes) && options.scopes.length > 0) {
-    const joined = options.scopes.map((item2) => item2.trim()).filter(Boolean).join(" ");
-    return joined === "" ? void 0 : joined;
-  }
-  return void 0;
-}
-function connectorBrokerEndpoint(options, account) {
-  if (options === void 0) return void 0;
-  const accounts = options["accounts"];
-  if (plain(accounts) && plain(accounts[account])) {
-    const broker = accounts[account]["broker"];
-    if (plain(broker)) {
-      const endpoint = nonEmptyString(broker["endpoint"]);
-      if (endpoint !== void 0) return endpoint;
-    }
-  }
-  return nonEmptyString(options["connectorTokenEndpoint"]);
-}
-function parseConnectorPayload(payload, kind, source2, nowMs) {
-  if (typeof payload === "string") {
-    const token = payload.trim();
-    if (token === "") return void 0;
-    return { ok: true, value: { accessToken: token, tokenType: "Bearer", kind, source: source2 } };
-  }
-  if (!plain(payload)) return void 0;
-  const rawToken = nonEmptyString(payload["accessToken"]) ?? nonEmptyString(payload["access_token"]) ?? nonEmptyString(payload["token"]);
-  if (rawToken === void 0) return void 0;
-  const nowSec = Math.floor(nowMs / 1e3);
-  let expiresAt;
-  let expiresIn;
-  if (typeof payload["expiresAt"] === "number" && Number.isFinite(payload["expiresAt"])) {
-    expiresAt = payload["expiresAt"] > 1e12 ? Math.floor(payload["expiresAt"] / 1e3) : payload["expiresAt"];
-  } else if (typeof payload["expires_at"] === "number" && Number.isFinite(payload["expires_at"])) {
-    expiresAt = payload["expires_at"] > 1e12 ? Math.floor(payload["expires_at"] / 1e3) : payload["expires_at"];
-  }
-  if (typeof payload["expiresIn"] === "number" && Number.isFinite(payload["expiresIn"])) {
-    expiresIn = Math.max(0, Math.floor(payload["expiresIn"]));
-  } else if (typeof payload["expires_in"] === "number" && Number.isFinite(payload["expires_in"])) {
-    expiresIn = Math.max(0, Math.floor(payload["expires_in"]));
-  }
-  if (expiresAt === void 0 && expiresIn !== void 0) {
-    expiresAt = nowSec + expiresIn;
-  } else if (expiresAt !== void 0 && expiresIn === void 0) {
-    const expiresSec = expiresAt > 1e12 ? Math.floor(expiresAt / 1e3) : expiresAt;
-    expiresIn = Math.max(0, Math.floor(expiresSec - nowSec));
-  }
-  const orgId = nonEmptyString(payload["orgId"]) ?? nonEmptyString(payload["org_id"]);
-  const scope2 = nonEmptyString(payload["scope"]);
-  const rawScopes = Array.isArray(payload["grantedScopes"]) ? payload["grantedScopes"] : Array.isArray(payload["scopes"]) ? payload["scopes"] : void 0;
-  const grantedScopes = rawScopes !== void 0 ? rawScopes.filter((item2) => typeof item2 === "string" && item2.trim() !== "") : scope2 !== void 0 ? scope2.split(/[,\s]+/).map((item2) => item2.trim()).filter(Boolean) : void 0;
-  const email4 = nonEmptyString(payload["email"]);
-  const domain2 = nonEmptyString(payload["domain"]);
-  return {
-    ok: true,
-    value: {
-      accessToken: rawToken,
-      tokenType: "Bearer",
-      kind,
-      source: source2,
-      ...expiresAt === void 0 ? {} : { expiresAt },
-      ...expiresIn === void 0 ? {} : { expiresIn },
-      ...orgId === void 0 ? {} : { orgId },
-      ...scope2 === void 0 ? {} : { scope: scope2 },
-      ...grantedScopes === void 0 ? {} : { grantedScopes },
-      ...email4 === void 0 ? {} : { email: email4 },
-      ...domain2 === void 0 ? {} : { domain: domain2 }
-    }
-  };
-}
-function readConnectorBridge(name) {
-  try {
-    const found = globalThis[Symbol.for(name)];
-    if (typeof found === "function") return found;
-    if (!plain(found)) return void 0;
-    if (typeof found["connectorToken"] !== "function" && typeof found["token"] !== "function") return void 0;
-    return found;
-  } catch {
-    return void 0;
-  }
-}
-function classifyConnectorError(error3, kind) {
-  const codeField = plain(error3) && typeof error3["code"] === "string" ? error3["code"] : void 0;
-  const detail2 = safeDetail(error3);
-  const lower = detail2.toLowerCase();
-  const prefix = codeField === "PERMISSION_DENIED" || codeField === "INPUT_INVALID" || codeField === "UNAVAILABLE" || codeField === "NEEDS_SIGN_IN" ? codeField : detail2.startsWith("PERMISSION_DENIED:") || lower.includes("forbidden") || lower.includes("scope_not_allowed") || lower.includes("principal_disabled") || lower.includes("403") ? "PERMISSION_DENIED" : detail2.startsWith("INPUT_INVALID:") || lower.includes("invalid") || lower.includes("400") ? "INPUT_INVALID" : detail2.startsWith("UNAVAILABLE:") || lower.includes("unavailable") || lower.includes("timeout") || lower.includes("network") || lower.includes("econn") || lower.includes("502") || lower.includes("503") ? "UNAVAILABLE" : "NEEDS_SIGN_IN";
-  switch (prefix) {
-    case "PERMISSION_DENIED":
-      return fail("PERMISSION_DENIED", detail2 === "" ? `the host denied a connector token for ${kind}` : detail2, "Ask your workspace administrator to allow this connector.");
-    case "INPUT_INVALID":
-      return fail("INPUT_INVALID", detail2 === "" ? `the connector token request for ${kind} was invalid` : detail2, "Check the connector kind and requested scopes.");
-    case "UNAVAILABLE":
-      return fail("UNAVAILABLE", detail2 === "" ? `the host connector token service is unavailable for ${kind}` : detail2, "Try again; if it keeps failing, check the host connector broker.");
-    case "NEEDS_SIGN_IN":
-      return fail(
-        "NEEDS_SIGN_IN",
-        detail2 === "" ? `the host could not issue a connector token for ${kind}` : detail2,
-        `Authorize ${kind} in your workspace connector settings, then try again.`
-      );
-  }
-}
-async function resolveConnectorFromEndpoint(endpoint, kind, account, options) {
-  let url3;
-  try {
-    url3 = new URL(endpoint);
-  } catch {
-    return fail("UNAVAILABLE", `the host connector token endpoint is not a valid URL`, "Configure a valid http:// or https:// connector token URL.");
-  }
-  if (url3.protocol !== "http:" && url3.protocol !== "https:") {
-    return fail("UNAVAILABLE", `the host connector token endpoint uses unsupported scheme ${url3.protocol}`, "Use http:// or https:// for the connector token endpoint.");
-  }
-  const fetchImpl = options.fetch ?? globalThis.fetch;
-  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  const timeoutController = new AbortController();
-  const timer = setTimeout(() => timeoutController.abort(new Error("timeout")), timeoutMs);
-  const signal = options.signal === void 0 ? timeoutController.signal : AbortSignal.any([options.signal, timeoutController.signal]);
-  const env = options.env ?? process.env;
-  const brokerToken = options.brokerToken ?? nonEmptyString(env[CONNECTOR_TOKEN_AUTH_ENV]);
-  const headers = {
-    "content-type": "application/json",
-    accept: "application/json",
-    ...traceHeaders(options)
-  };
-  if (brokerToken !== void 0) headers["authorization"] = `Bearer ${brokerToken}`;
-  const scope2 = connectorScopeString(options);
-  try {
-    const response = await fetchImpl(url3.toString(), {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        kind,
-        ...options.orgId === void 0 ? {} : { orgId: options.orgId },
-        ...scope2 === void 0 ? {} : { scope: scope2 },
-        ...options.sessionID === void 0 ? {} : { sessionID: options.sessionID },
-        ...options.forceRefresh === true ? { forceRefresh: true } : {}
-      }),
-      redirect: "error",
-      signal
-    });
-    const text4 = await response.text().catch(() => "");
-    let body = void 0;
-    if (text4.trim() !== "") {
-      try {
-        body = JSON.parse(text4);
-      } catch {
-        body = text4;
-      }
-    }
-    if (response.status === 401) {
-      return fail("NEEDS_SIGN_IN", `the host could not authenticate the connector request for ${kind}`, `Authorize ${kind} in your workspace connector settings, then try again.`);
-    }
-    if (response.status === 403) {
-      const detail2 = safeDetail(plain(body) ? body["message"] ?? body["error"] : body);
-      return fail(
-        "PERMISSION_DENIED",
-        detail2 === "" ? `the host denied a connector token for ${kind}` : `the host denied a connector token for ${kind}: ${detail2}`,
-        "Ask your workspace administrator to allow this connector."
-      );
-    }
-    if (response.status === 400 || response.status === 422) {
-      const detail2 = safeDetail(plain(body) ? body["message"] ?? body["error"] : body);
-      return fail("INPUT_INVALID", detail2 === "" ? `the host rejected the connector token request for ${kind}` : detail2, "Check the connector kind and requested scopes.");
-    }
-    if (response.status < 200 || response.status >= 300) {
-      const detail2 = safeDetail(plain(body) ? body["message"] ?? body["error"] : body);
-      return fail(
-        "UNAVAILABLE",
-        detail2 === "" ? `the host connector token endpoint answered ${response.status}` : `the host connector token endpoint answered ${response.status}: ${detail2}`,
-        "Check the host connector token service and try again."
-      );
-    }
-    const parsed2 = parseConnectorPayload(body, kind, "host", Date.now());
-    if (parsed2 === void 0) {
-      return fail("UNAVAILABLE", `the host connector token endpoint returned no access token for ${kind}`, "Check the host connector token response format and try again.");
-    }
-    return parsed2;
-  } catch (error3) {
-    if (options.signal?.aborted) {
-      return fail("UNAVAILABLE", `the connector token request for ${kind} was cancelled`, "Try again.");
-    }
-    const detail2 = safeDetail(error3);
-    return fail(
-      "UNAVAILABLE",
-      detail2 === "" ? `the host connector token endpoint could not be reached` : `the host connector token endpoint could not be reached: ${detail2}`,
-      "Check that the host connector token service is running, then try again."
-    );
-  } finally {
-    clearTimeout(timer);
-  }
-}
-async function resolveConnectorFromBridge(bridge, kind, account, options) {
-  const scope2 = connectorScopeString(options);
-  const callInput = {
-    ...options.orgId === void 0 ? {} : { orgId: options.orgId },
-    ...scope2 === void 0 ? {} : { scope: scope2 },
-    ...options.scopes === void 0 ? {} : { scopes: options.scopes },
-    account,
-    ...options.sessionID === void 0 ? {} : { sessionID: options.sessionID },
-    ...options.forceRefresh === true ? { forceRefresh: true } : {},
-    traceparent: options.traceparent,
-    tracestate: options.tracestate
-  };
-  try {
-    let raw;
-    if (typeof bridge === "function") {
-      raw = await bridge(kind, callInput);
-    } else if (typeof bridge.connectorToken === "function") {
-      raw = await bridge.connectorToken(kind, callInput);
-    } else if (typeof bridge.token === "function") {
-      raw = await bridge.token(kind, { ...callInput, session: options.sessionID });
-    }
-    if (plain(raw) && raw["ok"] === false) {
-      const code = raw["code"];
-      const detail2 = safeDetail(raw["what"] ?? raw["message"] ?? raw["error"]);
-      const next = safeDetail(raw["next"]) || `Authorize ${kind} in your workspace connector settings, then try again.`;
-      if (code === "PERMISSION_DENIED" || code === "INPUT_INVALID" || code === "UNAVAILABLE" || code === "NEEDS_SIGN_IN") {
-        return fail(code, detail2 === "" ? `the host could not issue a connector token for ${kind}` : detail2, next);
-      }
-      return classifyConnectorError({ code, message: detail2 }, kind);
-    }
-    const parsed2 = parseConnectorPayload(raw, kind, "host", Date.now());
-    if (parsed2 !== void 0) return parsed2;
-    return fail(
-      "NEEDS_SIGN_IN",
-      `the host could not issue a connector token for ${kind}`,
-      `Authorize ${kind} in your workspace connector settings, then try again.`
-    );
-  } catch (error3) {
-    return classifyConnectorError(error3, kind);
-  }
-}
-async function connectorToken(kind, options = {}) {
-  if (typeof kind !== "string" || !CONNECTOR_KIND.test(kind)) {
-    return fail(
-      "INPUT_INVALID",
-      `connector kind ${JSON.stringify(kind)} is not valid`,
-      "Pass a lowercase connector kind such as slack or gws."
-    );
-  }
-  const account = nonEmptyString(options.account) ?? DEFAULT_ALIAS;
-  if (!isAlias(account)) {
-    return fail(
-      "INPUT_INVALID",
-      `account ${JSON.stringify(account)} is not valid`,
-      "Pass a lowercase account alias such as default or work."
-    );
-  }
-  const env = options.env ?? process.env;
-  const endpoint = nonEmptyString(options.endpoint) ?? connectorBrokerEndpoint(options.options, account) ?? nonEmptyString(env[CONNECTOR_TOKEN_URL_ENV]);
-  if (endpoint !== void 0) {
-    return resolveConnectorFromEndpoint(endpoint, kind, account, options);
-  }
-  const configuredSymbol = nonEmptyString(options.accessorSymbol) ?? optionValue(options.options, account, "connectorTokenAccessor");
-  if (configuredSymbol !== void 0) {
-    const bridge = readConnectorBridge(configuredSymbol);
-    if (bridge === void 0) {
-      return fail(
-        "NEEDS_SIGN_IN",
-        `the configured host connector token accessor is unavailable for ${kind}`,
-        `Check that the host registered its connector token bridge, or authorize ${kind} in your workspace settings.`
-      );
-    }
-    return resolveConnectorFromBridge(bridge, kind, account, options);
-  }
-  const defaultBridge = readConnectorBridge(DEFAULT_CONNECTOR_TOKEN_SYMBOL);
-  if (defaultBridge !== void 0) {
-    return resolveConnectorFromBridge(defaultBridge, kind, account, options);
-  }
-  const sharedBridge = readConnectorBridge(DEFAULT_RESOURCE_TOKEN_SYMBOL);
-  if (sharedBridge !== void 0 && !isFunctionOnly(sharedBridge) && typeof sharedBridge.connectorToken === "function") {
-    return resolveConnectorFromBridge(sharedBridge, kind, account, options);
-  }
-  const pluginName = options.manifest?.plugin.name ?? nonEmptyString(options.plugin) ?? kind;
-  if (options.integration !== void 0) {
-    const fromIntegration = await resolveFromIntegration(options.integration, pluginName, account, kind);
-    if (fromIntegration !== void 0 && fromIntegration.ok) {
-      return {
-        ok: true,
-        value: {
-          accessToken: fromIntegration.value.accessToken,
-          tokenType: "Bearer",
-          kind,
-          source: "opencode",
-          ...fromIntegration.value.expiresAt === void 0 ? {} : { expiresAt: fromIntegration.value.expiresAt }
-        }
-      };
-    }
-  }
-  return fail(
-    "NEEDS_SIGN_IN",
-    `${kind} connector is not authorized for account ${account}`,
-    `Authorize ${kind} in your workspace connector settings, or configure a host connector token bridge.`
-  );
-}
-function isFunctionOnly(value) {
-  return typeof value === "function";
-}
-var PROJECT_ROLES = ["owner", "manage", "edit", "view"];
-var ENV_NAME_RE = /^[A-Z_][A-Z0-9_]*$/;
-function resolveCredential(profile, env = process.env) {
-  const rawProfile = profile.profile;
-  if (!plain(rawProfile)) return { ok: true, value: void 0 };
-  const entry = rawProfile["credential"];
-  if (entry === void 0) return { ok: true, value: void 0 };
-  if (!plain(entry)) {
-    return { ok: false, problems: [`options.accounts.${profile.alias}.credential: must be a credential descriptor`] };
-  }
-  if (entry["kind"] === "env") {
-    const name = entry["name"];
-    if (typeof name !== "string" || !ENV_NAME_RE.test(name)) {
-      return { ok: false, problems: [`options.accounts.${profile.alias}.credential.name: must be an environment variable name such as ASHBY_API_KEY`] };
-    }
-    const secret = nonEmptyString(env[name]);
-    if (secret === void 0) {
-      return { ok: false, problems: [`NEEDS_SIGN_IN: ${profile.alias} requires environment variable ${name}. Next step: set ${name} and retry.`] };
-    }
-    return { ok: true, value: { alias: profile.alias, secret, source: { kind: "env", name } } };
-  }
-  if (entry["kind"] === "pasted") {
-    const secret = nonEmptyString(entry["value"]) ?? nonEmptyString(rawProfile["apiKey"]);
-    if (secret === void 0) {
-      return { ok: false, problems: [`NEEDS_SIGN_IN: ${profile.alias} has no pasted credential value. Next step: supply the credential and retry.`] };
-    }
-    return { ok: true, value: { alias: profile.alias, secret, source: { kind: "pasted" } } };
-  }
-  return { ok: false, problems: [`options.accounts.${profile.alias}.credential.kind: must be "env" or "pasted"`] };
-}
-
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-NLUAUE3G.js
-import { hostname as hostname3, userInfo } from "node:os";
-import { homedir as homedir2 } from "node:os";
-import { join } from "node:path";
-var plain2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
-function localIdentity(identity = {}) {
-  const user = identity.user ?? safeUser();
-  const host2 = identity.host ?? safeHost();
-  return `os-user:${user}@${host2}`;
-}
-function safeUser() {
-  try {
-    const user = userInfo().username;
-    if (user) return user;
-  } catch {
-  }
-  return process.env["USER"] ?? "unknown";
-}
-function safeHost() {
-  try {
-    const host2 = hostname3();
-    if (host2) return host2;
-  } catch {
-  }
-  return "unknown";
-}
-function profileSchema(manifest2) {
-  const properties = manifest2.options["properties"];
-  if (!plain2(properties)) return void 0;
-  const accounts = properties["accounts"];
-  if (!plain2(accounts)) return void 0;
-  const additional = accounts["additionalProperties"];
-  return plain2(additional) || typeof additional === "boolean" ? additional : void 0;
-}
-function profileProblems(schema, profile, alias) {
-  if (schema === void 0) return [`options.accounts.${alias}: the manifest declares no profile schema`];
-  let validator2;
-  try {
-    validator2 = fromJSONSchema(schema);
-  } catch {
-    return [`options.accounts.${alias}: the manifest's profile schema is not a JSON Schema this package can check`];
-  }
-  const result = validator2.safeParse(profile);
-  if (result.success) return [];
-  return result.error.issues.flatMap((issue3) => {
-    if (issue3.code === "unrecognized_keys") {
-      return issue3.keys.map((key) => `options.accounts.${alias}.${[...issue3.path, key].join(".")}: is not a profile field the plugin declares`);
-    }
-    return [`options.accounts.${alias}${issue3.path.length === 0 ? "" : `.${issue3.path.join(".")}`}: ${issue3.message}`];
-  });
-}
-function accountsOf(manifest2, options = {}) {
-  const declared = manifest2.accounts;
-  if (declared === void 0) return { ok: true, value: { plugin: manifest2.plugin.name, mechanism: void 0, accounts: [] } };
-  const problems = [];
-  const raw = options["accounts"];
-  if (raw !== void 0 && !plain2(raw)) return { ok: false, problems: ["options.accounts: must be a map of alias to profile"] };
-  const entries2 = raw === void 0 ? [] : Object.entries(raw);
-  if (declared.via === "local" && entries2.some(([alias]) => alias !== DEFAULT_ALIAS)) {
-    problems.push("options.accounts: a local plugin has one account, named default");
-  }
-  const profiles = [];
-  if (entries2.length === 0) {
-    profiles.push({ alias: DEFAULT_ALIAS, ...declared.via === "local" ? { identity: localIdentity() } : {} });
-  } else {
-    const schema = profileSchema(manifest2);
-    for (const [alias, value] of entries2) {
-      const bad = aliasProblem(alias, `options.accounts.${alias}`);
-      if (bad !== void 0) {
-        problems.push(bad);
-        continue;
-      }
-      if (!plain2(value)) {
-        problems.push(`options.accounts.${alias}: must be an object`);
-        continue;
-      }
-      problems.push(...profileProblems(schema, value, alias));
-      profiles.push({ alias, profile: value, ...declared.via === "local" ? { identity: localIdentity() } : {} });
-    }
-  }
-  return problems.length === 0 ? { ok: true, value: { plugin: manifest2.plugin.name, mechanism: declared.via, accounts: profiles } } : { ok: false, problems };
-}
-var message = (error3) => error3 instanceof Error ? error3.message : String(error3);
-async function registerAccounts(context, request3) {
-  const plan2 = accountsOf(request3.manifest, request3.options ?? {});
-  if (!plan2.ok) return { mechanism: request3.manifest.accounts?.via, accounts: [], problems: plan2.problems };
-  const { mechanism, accounts } = plan2.value;
-  if (mechanism === void 0) return { mechanism, accounts: [], problems: [] };
-  const registered = accounts.map((account) => ({ alias: account.alias, name: accountName(plan2.value.plugin, account.alias) }));
-  if (mechanism === "local") return { mechanism, accounts: registered, problems: [] };
-  const problems = [];
-  if (mechanism === "integration") {
-    if (request3.auth === void 0) {
-      return { mechanism, accounts: registered, problems: ["accounts: the integration mechanism needs auth methods for each alias"] };
-    }
-    try {
-      await context.integration.transform((raw) => {
-        const editor = raw;
-        for (const account of accounts) {
-          const id = accountName(plan2.value.plugin, account.alias);
-          try {
-            editor.update(id, (integration) => {
-              integration.name = accountLabel(request3.manifest.plugin.title, account.alias);
-            });
-            for (const method of request3.auth?.(account, id) ?? []) {
-              editor.method.update({ ...method, integrationID: id });
-            }
-          } catch (error3) {
-            problems.push(`accounts.${account.alias}: the integration ${id} could not be registered: ${message(error3)}`);
-          }
-        }
-      });
-    } catch (error3) {
-      problems.push(`accounts: the integration transform failed: ${message(error3)}`);
-    }
-    return { mechanism, accounts: registered, problems };
-  }
-  if (request3.server === void 0) {
-    return { mechanism, accounts: registered, problems: ["accounts: the mcp mechanism needs a server config for each alias"] };
-  }
-  try {
-    await context.mcp.transform((raw) => {
-      const editor = raw;
-      for (const account of accounts) {
-        const name = accountName(plan2.value.plugin, account.alias);
-        try {
-          editor.set(name, request3.server(account, name));
-        } catch (error3) {
-          problems.push(`accounts.${account.alias}: the MCP server ${name} could not be registered: ${message(error3)}`);
-        }
-      }
-    });
-  } catch (error3) {
-    problems.push(`accounts: the MCP transform failed: ${message(error3)}`);
-  }
-  return { mechanism, accounts: registered, problems };
-}
-function resolveAccount(accounts, input = {}) {
-  const aliases = accounts.map((account) => account.alias);
-  const named = input.account;
-  if (named !== void 0 && named !== null) {
-    if (typeof named !== "string" || !aliases.includes(named)) {
-      return {
-        ok: false,
-        code: "ACCOUNT_UNKNOWN",
-        what: typeof named === "string" ? `this plugin has no account "${named}"` : "account must be an alias, such as work",
-        next: aliases.length === 0 ? "Leave account out: this plugin signs in to no accounts." : `Pass account, one of: ${aliases.join(", ")}.`
-      };
-    }
-    return { ok: true, alias: named };
-  }
-  if (accounts.length === 0) return { ok: true, alias: DEFAULT_ALIAS };
-  if (accounts.length === 1) return { ok: true, alias: accounts[0].alias };
-  return {
-    ok: false,
-    code: "ACCOUNT_REQUIRED",
-    what: `this plugin has ${accounts.length} accounts and the call names none`,
-    next: `Pass account, one of: ${aliases.join(", ")}.`
-  };
-}
-var ACCOUNT_STATES = ["ready", "needs_sign_in", "error"];
-var SHORTFALL_FIXES = ["sign_in", "settings", "provider_admin", "none"];
-var IDENTITY_MAX = 320;
-var REASON_MAX = 160;
-function redactReason(reason) {
-  if (typeof reason !== "string" || reason.length === 0) return "No reason was given.";
-  let text4 = reason.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().replace(/([?&][^=\s&]+)=[^&\s]*/g, "$1=\u2026").replace(/\b(Bearer|Basic)\s+\S+/gi, "$1 \u2026").replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*/g, "\u2026").replace(/\b(?:sk|pk|rk|ghp|gho|ghs|xox[abp])[-_][A-Za-z0-9_-]{12,}\b/g, "\u2026").replace(/\b[A-Za-z0-9_-]{40,}\b/g, "\u2026");
-  if (text4.length === 0) text4 = "No reason was given.";
-  if (text4.length > REASON_MAX) {
-    let end = REASON_MAX - 1;
-    const code = text4.charCodeAt(end - 1);
-    if (end > 0 && code >= 55296 && code <= 56319) end--;
-    text4 = `${text4.slice(0, end)}\u2026`;
-  }
-  return text4;
-}
-function statusShortfall(shortfall) {
-  return {
-    what: redactReason(shortfall.what),
-    fix: shortfall.fix,
-    ...shortfall.signIn === void 0 ? {} : { signIn: { ...shortfall.signIn } }
-  };
-}
-function accountStatus(alias, signal) {
-  if (signal === void 0) return { alias, state: "needs_sign_in", reason: "Not signed in yet." };
-  return {
-    alias,
-    state: signal.state,
-    ...signal.integrationID === void 0 ? {} : { integrationID: signal.integrationID },
-    ...signal.server === void 0 ? {} : { server: signal.server },
-    ...signal.credentials === void 0 || signal.credentials.length === 0 ? {} : {
-      credentials: signal.credentials.map((credential) => ({
-        credentialID: credential.credentialID,
-        active: credential.active,
-        ...credential.email === void 0 ? {} : { email: credential.email },
-        ...credential.workspace === void 0 ? {} : { workspace: credential.workspace },
-        ...credential.user === void 0 ? {} : { user: credential.user }
-      }))
-    },
-    ...signal.owner === void 0 ? {} : { owner: signal.owner },
-    ...signal.state === "ready" || signal.reason === void 0 ? {} : { reason: redactReason(signal.reason) },
-    ...signal.shortfalls === void 0 || signal.shortfalls.length === 0 ? {} : { shortfalls: signal.shortfalls.map(statusShortfall) }
-  };
-}
-function accountStatuses(accounts, signals = {}) {
-  if (accounts.length === 0) return [];
-  return accounts.map((account) => accountStatus(account.alias, signals[account.alias]));
-}
-var NO_ACCOUNTS = [];
-var SIGN_IN_NEXT = "Sign in to the account that needs it, then read status again.";
-function statusAnswer(input) {
-  const problems = [...input.problems ?? []];
-  const unguarded = input.unguardedAgents;
-  if (!unguarded.ok) problems.push(unguarded.error);
-  const needsSignIn2 = input.accounts.some((account) => account.state === "needs_sign_in");
-  return {
-    name: input.manifest.plugin.name,
-    version: input.version,
-    host: { version: input.hostVersion, range: input.manifest.plugin.host.opencode, tested: [...input.manifest.plugin.host.tested] },
-    state: problems.length > 0 ? "error" : needsSignIn2 ? "needs_sign_in" : "ready",
-    accounts: [...input.accounts],
-    unguardedAgents: unguarded.ok ? [...unguarded.agents] : [],
-    nextStep: problems.length > 0 ? redactReason(problems[0]) : needsSignIn2 ? SIGN_IN_NEXT : null
-  };
-}
-var STATUS_SCHEMA = {
-  type: "object",
-  properties: {
-    name: { type: "string", minLength: 1 },
-    version: { type: "string", minLength: 1 },
-    host: {
-      type: "object",
-      properties: {
-        version: { type: "string", minLength: 1 },
-        range: { type: "string", minLength: 1 },
-        tested: { type: "array", minItems: 1, items: { type: "string" } }
-      },
-      required: ["version", "range", "tested"],
-      additionalProperties: false
-    },
-    state: { type: "string", enum: [...ACCOUNT_STATES] },
-    accounts: {
-      type: "array",
-      items: {
-        type: "object",
-        properties: {
-          alias: { type: "string", minLength: 1 },
-          state: { type: "string", enum: [...ACCOUNT_STATES] },
-          integrationID: { type: "string", minLength: 1, maxLength: IDENTITY_MAX },
-          server: { type: "string", minLength: 1, maxLength: IDENTITY_MAX },
-          credentials: {
-            type: "array",
-            minItems: 1,
-            items: {
-              type: "object",
-              properties: {
-                credentialID: { type: "string", minLength: 1, maxLength: IDENTITY_MAX },
-                active: { type: "boolean" },
-                email: { type: "string", minLength: 1, maxLength: IDENTITY_MAX },
-                workspace: { type: "string", minLength: 1, maxLength: IDENTITY_MAX },
-                user: { type: "string", minLength: 1, maxLength: IDENTITY_MAX }
-              },
-              required: ["credentialID", "active"],
-              additionalProperties: false
-            }
-          },
-          owner: { type: "object", additionalProperties: true },
-          reason: { type: "string", maxLength: REASON_MAX },
-          shortfalls: {
-            type: "array",
-            minItems: 1,
-            items: {
-              type: "object",
-              properties: {
-                what: { type: "string", minLength: 1, maxLength: REASON_MAX },
-                fix: { type: "string", enum: [...SHORTFALL_FIXES] },
-                signIn: { type: "object", additionalProperties: true }
-              },
-              required: ["what", "fix"],
-              additionalProperties: false
-            }
-          }
-        },
-        required: ["alias", "state"],
-        additionalProperties: false
-      }
-    },
-    unguardedAgents: { type: "array", items: { type: "string" } },
-    nextStep: {}
-  },
-  required: ["name", "version", "host", "state", "accounts", "unguardedAgents", "nextStep"],
-  additionalProperties: false
-};
-function defaultEventLogPath(name) {
-  const data = process.env["XDG_DATA_HOME"] || join(homedir2(), ".local", "share");
-  return join(data, "opencode", "plugin-data", name, "events.jsonl");
-}
-var SAFE_TEXT_MAX = 128;
-function safeText(value, fallback) {
-  const text4 = value.trim() === "" ? fallback : value;
-  if (secretKinds(text4).length > 0) return "redacted";
-  const plain23 = text4.replace(/[\u0000-\u001f\u007f]+/g, " ").trim();
-  if (plain23 === "") return fallback;
-  return plain23.length > SAFE_TEXT_MAX ? plain23.slice(0, SAFE_TEXT_MAX) : plain23;
-}
-function reasonOf(status) {
-  if (status.state === "ready") return void 0;
-  const reason = redactReason(status.reason);
-  if (reason === "No reason was given.") return void 0;
-  return secretKinds(reason).length > 0 ? "redacted" : reason;
-}
-function eventNameOf(previous, state) {
-  if (state === "ready") return previous === "ready" ? void 0 : "account.signed_in";
-  if (state === "needs_sign_in") {
-    if (previous === "needs_sign_in") return void 0;
-    return previous === "ready" ? "account.signed_out" : "account.needs_sign_in";
-  }
-  return void 0;
-}
-function createAccountTelemetry(manifest2, wiring) {
-  const deployment = wiring?.deployment !== void 0 && wiring.deployment.trim() !== "" ? safeText(wiring.deployment, "") : void 0;
-  const source2 = {
-    component: manifest2.plugin.name,
-    version: safeText(wiring?.version ?? "", "unknown"),
-    ...deployment === void 0 || deployment === "" ? {} : { deployment }
-  };
-  let log;
-  try {
-    log = createEventLog({ path: wiring?.path ?? defaultEventLogPath(manifest2.plugin.name) });
-  } catch {
-    log = void 0;
-  }
-  const seen = /* @__PURE__ */ new Map();
-  return {
-    record(statuses, trace) {
-      if (log === void 0) return;
-      const traceparent = trace?.traceparent !== void 0 && isTraceparent(trace.traceparent) ? trace.traceparent : startTraceparent();
-      const tracestate = trace?.traceparent !== void 0 && isTraceparent(trace.traceparent) && trace?.tracestate !== void 0 && isTracestate(trace.tracestate) ? trace.tracestate : void 0;
-      for (const status of statuses) {
-        if (!isAlias(status.alias)) continue;
-        const previous = seen.get(status.alias);
-        if (previous === status.state) continue;
-        seen.set(status.alias, status.state);
-        const type = eventNameOf(previous, status.state);
-        if (type === void 0) continue;
-        try {
-          const reason = reasonOf(status);
-          const owner = status.owner?.id;
-          const event = createEvent({
-            type,
-            version: 1,
-            source: source2,
-            ...typeof owner === "string" && owner.trim() !== "" ? { subjects: { acct: owner.trim() } } : {},
-            ...traceparent === void 0 ? {} : { traceparent },
-            ...tracestate === void 0 ? {} : { tracestate },
-            fields: {
-              account: status.alias,
-              state: status.state,
-              ...reason === void 0 ? {} : { reason }
-            }
-          });
-          log.append(event);
-        } catch {
-        }
-      }
-    }
-  };
-}
-
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-RCSIRPO7.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-FQVOPKL7.js
 var MAX_CURSOR_LENGTH = 1024;
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-VJVCF4DZ.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-O4IZCV2A.js
 var URL_SCHEME_PATTERN = /^[a-z][a-z0-9+.-]{0,31}$/;
 var URL_SCHEMES_MAX = 8;
 var FORBIDDEN_URL_SCHEMES = Object.freeze([
@@ -19683,9 +19176,62 @@ function urlSchemeProblem(scheme) {
   if (FORBIDDEN_URL_SCHEMES.includes(scheme)) return "is forbidden and can never be declared";
   return null;
 }
+var PRICE_PER = /^[a-z][a-z0-9-]{0,31}$/;
+var USD_MICRO_USD = 1e-6;
+var MAX_USD_MICROS = Number.MAX_SAFE_INTEGER;
+var MAX_USD = 900719925474099e-5;
+var USD_NUMBER_CONTRACT = "JSON numbers are IEEE-754 binary64 values checked through their canonical shortest roundtrip decimal string (String(value)), then exact decimal divisibility to a whole safe USD micro amount. At and above 2^33 binary64 ULP exceeds 1e-6, so multipleOf: 0.000001 is not portable across JSON Schema validators (standard Python jsonschema, zod floatSafeRemainder, exact-binary and exact-decimal token parsers disagree); usd_micros is the exact integer alternative for unambiguous values.";
+var positiveExactMicros = (value) => {
+  const micros = usdMicrosOf(value);
+  return micros !== void 0 && micros > 0;
+};
+var priceSchema = strictObject({
+  per: string2().regex(PRICE_PER, { error: "must be a lowercase word such as post or call" }),
+  usd: number2().finite().positive().max(MAX_USD, { error: `must be at most ${MAX_USD} USD, the largest exact safe USD micro price` }).refine(positiveExactMicros, { error: "must convert exactly to a whole positive USD micro amount" }).meta({ multipleOf: USD_MICRO_USD }).describe(`Positive USD price per unit. ${USD_NUMBER_CONTRACT}`)
+}).describe("One price unit: its name and exact positive USD price convertible to whole safe USD micros under the canonical IEEE-754 binary64 roundtrip decimal rule.");
+var costSchema = discriminatedUnion("class", [
+  strictObject({ class: literal("free") }).describe("A source with no provider charge. It states no price units."),
+  strictObject({ class: literal("billed"), units: array(priceSchema).min(1) }).describe("A source with a known provider charge. It states exact nonempty price units."),
+  strictObject({ class: literal("metered"), units: array(priceSchema).min(1).optional() }).describe("A metered source. Priced units are authoritative when present; omitted units mean the unit price is unknown, never free or zero.")
+]).describe("What one read costs. free states no units; billed states exact nonempty price units; metered without units means the unit price is unknown, never free.");
+function usdMicrosOf(value) {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return void 0;
+  if (value === 0) return 0;
+  const text22 = String(value);
+  const match = /^(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(text22);
+  if (match === null) return void 0;
+  const whole = match[1];
+  const fraction = match[2] ?? "";
+  const exponent = match[3] === void 0 ? 0 : Number(match[3]);
+  if (!Number.isSafeInteger(exponent)) return void 0;
+  const digits = BigInt(`${whole}${fraction}`);
+  const scale = exponent - fraction.length + 6;
+  let micros;
+  if (scale >= 0) {
+    if (scale > 400) return void 0;
+    micros = digits * 10n ** BigInt(scale);
+  } else {
+    if (-scale > 400) return void 0;
+    const divisor = 10n ** BigInt(-scale);
+    if (digits % divisor !== 0n) return void 0;
+    micros = digits / divisor;
+  }
+  if (micros > BigInt(Number.MAX_SAFE_INTEGER)) return void 0;
+  return Number(micros);
+}
 var EVENT_KINDS = ["message", "meeting", "session", "bookmark", "issue", "pr", "commit", "doc", "event", "task", "file", "signal"];
 var EXTENSION_SEGMENT_MAX = 32;
 var EXTENSION_NAME = new RegExp(`^x-[a-z][a-z0-9-]{0,${EXTENSION_SEGMENT_MAX - 1}}/[a-z][a-z0-9-]{0,${EXTENSION_SEGMENT_MAX - 1}}$`);
+var isExtensionName = (name) => typeof name === "string" && EXTENSION_NAME.test(name);
+var isEventKind = (kind) => typeof kind === "string" && (EVENT_KINDS.includes(kind) || isExtensionName(kind));
+function extensionNamespace(kind) {
+  return isEventKind(kind) && kind.startsWith("x-") ? kind.slice(2, kind.indexOf("/")) : void 0;
+}
+function isEventKindIn(kind, namespace) {
+  if (!isEventKind(kind)) return false;
+  const own3 = extensionNamespace(kind);
+  return own3 === void 0 || own3 === namespace;
+}
 var EVENT_LIMITS = {
   source: 64,
   account: 128,
@@ -19714,6 +19260,10 @@ var EVENT_LIMITS = {
   /** The identities one actor may carry, and the lengths of each part of one. */
   identities: 10,
   identityBasis: 64,
+  /** The identifier map one event may carry: at most 16 identifiers, keys up to 64 characters, string values up to 256. */
+  idKeys: 16,
+  idKey: 64,
+  idValue: 256,
   /** The metadata one event may carry. */
   replyTo: 512,
   domains: 20,
@@ -19755,6 +19305,14 @@ var IDENTITY_STRENGTHS = ["strong", "weak"];
 var AUDIENCES = ["dm", "group", "channel", "email", "public"];
 var FACT_TYPES = ["commitment", "person.attribute", "meeting.attended"];
 var SIGNAL_SEVERITIES = ["info", "watch", "act"];
+function ownerOf(owner) {
+  return {
+    id: owner.id,
+    label: owner.label,
+    ...owner.verified === false ? { verified: false } : {},
+    ...owner.orgs === void 0 ? {} : { orgs: owner.orgs.map((org) => ({ id: org.id, label: org.label })) }
+  };
+}
 var REFUSAL_REASONS = ["instruction", "secret", "owner"];
 var REMOVAL_REASONS = ["deleted", "withheld", "expired"];
 var GAP_REASONS = ["expired", "window-truncated"];
@@ -19944,6 +19502,17 @@ var EVENT_SCHEMA = {
       required: ["subject", "condition", "severity"],
       additionalProperties: true
     },
+    ids: {
+      type: "object",
+      maxProperties: EVENT_LIMITS.idKeys,
+      propertyNames: { pattern: "^[a-zA-Z][a-zA-Z0-9_]{0,63}$" },
+      additionalProperties: {
+        anyOf: [
+          { type: "string", minLength: 1, maxLength: EVENT_LIMITS.idValue },
+          { type: "integer", minimum: Number.MIN_SAFE_INTEGER, maximum: Number.MAX_SAFE_INTEGER }
+        ]
+      }
+    },
     thumbnail: { type: "string", minLength: 1, maxLength: THUMBNAIL_URL_MAX, pattern: "^https:\\/\\/\\S+$" }
   },
   required: ["source", "account", "external_id", "kind", "occurred_at", "thread", "actors", "title", "text", "url", "labels", "hash"],
@@ -19983,6 +19552,63 @@ var pageOwnerSchema = {
   additionalProperties: true
 };
 var scopeValueSchema = { type: "string", minLength: 1, maxLength: EVENT_LIMITS.scopeValue };
+var eventCostUnitsSchema = {
+  type: "array",
+  minItems: 1,
+  maxItems: EVENT_LIMITS.costUnits,
+  items: {
+    type: "object",
+    properties: {
+      per: { type: "string", minLength: 1, pattern: "^[a-z][a-z0-9_-]*$" },
+      count: { type: "integer", minimum: 0, maximum: MAX_USD_MICROS }
+    },
+    required: ["per", "count"],
+    additionalProperties: false
+  }
+};
+var eventCostUsdSchema = {
+  type: "number",
+  minimum: 0,
+  maximum: MAX_USD,
+  multipleOf: USD_MICRO_USD,
+  description: `Non-negative USD measured usage. ${USD_NUMBER_CONTRACT}`
+};
+var eventCostUsdMicrosSchema = {
+  type: "integer",
+  minimum: 0,
+  maximum: MAX_USD_MICROS,
+  description: "Exact non-negative safe integer USD micros (at most 9007199254740991), the unambiguous integer alternative to usd for measured usage."
+};
+var eventCostSchema = {
+  type: "object",
+  properties: {
+    units: eventCostUnitsSchema,
+    usd: eventCostUsdSchema,
+    usd_micros: eventCostUsdMicrosSchema
+  },
+  additionalProperties: false,
+  description: "Measured usage: non-empty units, canonical IEEE-754 binary64 exact non-negative USD (use usd_micros for unambiguous integer micros), or safe non-negative usd_micros; never both usd and usd_micros.",
+  oneOf: [
+    {
+      type: "object",
+      properties: { units: eventCostUnitsSchema, usd: eventCostUsdSchema },
+      required: ["usd"],
+      additionalProperties: false
+    },
+    {
+      type: "object",
+      properties: { units: eventCostUnitsSchema, usd_micros: eventCostUsdMicrosSchema },
+      required: ["usd_micros"],
+      additionalProperties: false
+    },
+    {
+      type: "object",
+      properties: { units: eventCostUnitsSchema },
+      required: ["units"],
+      additionalProperties: false
+    }
+  ]
+};
 var PAGE_SCHEMA = {
   type: "object",
   properties: {
@@ -20039,27 +19665,7 @@ var PAGE_SCHEMA = {
       required: ["reason", "since"],
       additionalProperties: true
     },
-    cost: {
-      type: "object",
-      properties: {
-        units: {
-          type: "array",
-          maxItems: EVENT_LIMITS.costUnits,
-          items: {
-            type: "object",
-            properties: {
-              per: { type: "string", minLength: 1, pattern: "^[a-z][a-z0-9_-]*$" },
-              count: { type: "integer", minimum: 0 }
-            },
-            required: ["per", "count"],
-            additionalProperties: true
-          }
-        },
-        usd: { type: "number", minimum: 0 }
-      },
-      required: ["units"],
-      additionalProperties: true
-    },
+    cost: eventCostSchema,
     plugin: { type: "string", minLength: 1, maxLength: 214 },
     asOf: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{3})?Z$" }
   },
@@ -20110,7 +19716,7 @@ var PROBE_SCHEMA = {
     account: { type: "string", minLength: 1 },
     owner: { type: "object", additionalProperties: true },
     scopes: { type: "array", items: { type: "string" } },
-    cost: { type: "object", additionalProperties: true },
+    cost: eventCostSchema,
     trust: { type: "string", enum: [TRUST] }
   },
   required: ["account", "owner", "trust"],
@@ -20120,19 +19726,14 @@ function probeResult(identity, extras = {}) {
   return {
     source: identity.source,
     account: identity.account,
-    owner: {
-      id: identity.owner.id,
-      label: identity.owner.label,
-      ...identity.owner.verified === void 0 ? {} : { verified: identity.owner.verified },
-      ...identity.owner.orgs === void 0 ? {} : { orgs: identity.owner.orgs }
-    },
+    owner: ownerOf(identity.owner),
     ...extras.scopes === void 0 ? {} : { scopes: [...new Set(extras.scopes)] },
     ...extras.cost === void 0 ? {} : { cost: extras.cost },
     trust: TRUST
   };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-AS3IUVQX.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-GQAGAMHA.js
 var text2 = (max) => string2().max(max);
 var httpsUrl = string2().max(2048).refine((value) => {
   try {
@@ -20323,76 +19924,39 @@ function inlineOutputSchema(schema) {
   };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-RZ4ULITW.js
-import { createHash as createHash2 } from "node:crypto";
-function canonicalJson2(value) {
-  return write2(value, /* @__PURE__ */ new Set());
-}
-function write2(value, seen) {
-  if (value === null) return "null";
-  switch (typeof value) {
-    case "string":
-      return JSON.stringify(value);
-    case "boolean":
-      return value ? "true" : "false";
-    case "number":
-      if (!Number.isFinite(value)) throw new Error("canonical JSON cannot represent a number that is not finite");
-      return Object.is(value, -0) ? "0" : JSON.stringify(value);
-    case "undefined":
-      return "null";
-    case "object":
-      break;
-    default:
-      throw new Error(`canonical JSON cannot represent a ${typeof value}`);
-  }
-  const object2 = value;
-  if (seen.has(object2)) throw new Error("canonical JSON cannot represent a cycle");
-  seen.add(object2);
-  try {
-    if (Array.isArray(value)) return `[${value.map((item2) => write2(item2, seen)).join(",")}]`;
-    const record22 = value;
-    const entries2 = [];
-    for (const key of Object.keys(record22).sort()) {
-      const item2 = record22[key];
-      if (item2 === void 0) continue;
-      entries2.push(`${JSON.stringify(key)}:${write2(item2, seen)}`);
-    }
-    return `{${entries2.join(",")}}`;
-  } finally {
-    seen.delete(object2);
-  }
-}
-function manifestHash(value) {
-  return `sha256:${createHash2("sha256").update(canonicalJson2(value)).digest("hex")}`;
-}
-var SOURCE_CATEGORY_TOKENS = {
-  email: ["email", "emails", "mail", "mails", "mailbox", "mailboxes", "imap", "smtp"],
-  chat: ["chat", "chats", "channel", "channels", "dm", "dms", "messaging"],
-  meeting: ["meeting", "meetings", "interview", "interviews", "recording", "recordings", "call", "calls", "transcript", "transcripts"],
-  calendar: ["calendar", "calendars", "agenda", "agendas", "schedule", "schedules"],
-  session: ["session", "sessions"],
-  document: ["doc", "docs", "document", "documents", "page", "pages", "note", "notes", "wiki", "wikis", "envelope", "envelopes"],
-  file: ["file", "files", "drive", "drives", "folder", "folders", "attachment", "attachments"],
-  web: ["url", "urls", "web", "webpage", "webpages", "site", "sites", "link", "links", "bookmark", "bookmarks"],
-  work: ["issue", "issues", "ticket", "tickets", "task", "tasks", "todo", "todos", "crm", "deal", "deals", "pipeline", "pipelines"],
-  code: ["code", "repo", "repos", "repository", "repositories", "commit", "commits", "pr", "prs"],
-  social: ["social", "post", "posts", "timeline", "timelines"]
-};
-var TOKEN_TO_CATEGORY = (() => {
-  const map2 = /* @__PURE__ */ new Map();
-  for (const category of SOURCE_CATEGORIES) {
-    for (const token of SOURCE_CATEGORY_TOKENS[category]) {
-      map2.set(token, category);
-    }
-  }
-  return map2;
-})();
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-RUDZEFQM.js
+var plain2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var METHOD_NAME = /^[a-z][a-z0-9_]*$/;
 var MCP_METHOD_NAME = /^mcp:(?:[A-Za-z0-9][A-Za-z0-9_.-]{0,99}|\*)$/;
 var SOURCE_ID = /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/;
 var SOURCE_PREFIX = /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)*$/;
 var SCOPE_KEY = /^[a-z][a-z0-9_]{0,31}$/;
 var OPERATION = /^[A-Za-z][A-Za-z0-9._-]{0,199}$/;
+var CONTROL_TEXT = /[\u0000-\u001f\u007f-\u009f]/;
+var contractText = (max, what) => string2().min(1).max(max).refine((value) => !CONTROL_TEXT.test(value) && surrogateProblem(value) === void 0, {
+  error: `${what} must be well-formed text without control characters`
+});
+var jsonScalar = (value) => value === null || typeof value === "string" || typeof value === "boolean" || typeof value === "number";
+function emptyJsonValueProblem(value, where) {
+  if (typeof value === "string") return value.length === 0 ? `${where} must not be empty` : void 0;
+  if (Array.isArray(value)) {
+    if (value.length === 0) return `${where} must not be empty`;
+    for (let index = 0; index < value.length; index++) {
+      const problem = emptyJsonValueProblem(value[index], `${where}[${index}]`);
+      if (problem !== void 0) return problem;
+    }
+    return void 0;
+  }
+  if (plain2(value)) {
+    const keys = Object.keys(value);
+    if (keys.length === 0) return `${where} must not be empty`;
+    for (const key of keys) {
+      const problem = emptyJsonValueProblem(value[key], `${where}.${key}`);
+      if (problem !== void 0) return problem;
+    }
+  }
+  return void 0;
+}
 var HOST = /^(?:\*\.)?[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
 var SCHEME = /^[a-z][a-z0-9+.-]{0,31}$/;
 var SERVICE_NAME = /^(?!(?:mailto|tel|domain|http|https|urn|email)$)[a-z](?:[a-z0-9-]*[a-z0-9])?$/;
@@ -20402,10 +19966,9 @@ var ICON_TYPE = /^image\/[a-z0-9][a-z0-9.+-]*$/;
 var FILE_PATH = /^[a-z0-9][a-z0-9._-]*(?:\/[a-z0-9][a-z0-9._-]*)*\.md$/;
 var CATALOGUE_PATH = /^[a-z0-9][a-z0-9._-]*(?:\/[a-z0-9][a-z0-9._-]*)*\.json$/;
 var SHA256_HEX = /^[0-9a-f]{64}$/;
-var PRICE_PER = /^[a-z][a-z0-9-]{0,31}$/;
 var ERROR_CODE = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/;
 var PROFILE_REF = "#/options/properties/accounts/additionalProperties";
-var nonEmpty = (max) => string2().min(1).max(max);
+var nonEmpty = (max) => string2().min(1).max(max).regex(/\S/);
 var vendor = strictObject({
   id: string2().regex(VENDOR_ID, { error: "must be a lowercase vendor id such as google" }),
   name: nonEmpty(80),
@@ -20416,55 +19979,18 @@ var icon = strictObject({
   type: string2().regex(ICON_TYPE, { error: "must be an image MIME type such as image/svg+xml" })
 }).describe("One icon the package ships.");
 var host = strictObject({
-  opencode: literal(OPENCODE_RANGE, { error: `must be exactly "${OPENCODE_RANGE}" in version 1 of the contract` }),
-  tested: array(string2().min(1).max(40)).min(1).describe(`The OpenCode releases CI ran. It includes ${TESTED_OPENCODE}.`)
-}).superRefine((value, context) => {
-  if (!value.tested.includes(TESTED_OPENCODE)) context.addIssue({ code: "custom", path: ["tested"], message: `must include ${TESTED_OPENCODE}, the release this contract is tested on` });
-  for (const release of value.tested) {
-    if (!RELEASE.test(release) || !hostInRange(release)) {
-      context.addIssue({ code: "custom", path: ["tested"], message: `must list released OpenCode versions inside ${OPENCODE_RANGE}` });
-    }
-  }
-  if (new Set(value.tested).size !== value.tested.length) context.addIssue({ code: "custom", path: ["tested"], message: "must not repeat a release" });
-}).describe("The OpenCode range, and the releases the plugin was tested on.");
-var RELEASE = /^\d+\.\d+\.\d+$/;
-var HISTORICAL_OPENCODE_RANGES = [">=2.4.5 <2.6.0", ">=2.5.1 <2.6.0", ">=2.4.1 <2.5.0"];
-function hostInDeclaredRange(range, version3) {
-  const match = /^(\d+)\.(\d+)\.(\d+)/.exec(String(version3));
-  if (match === null) return false;
-  const [major, minor, patch] = [Number(match[1]), Number(match[2]), Number(match[3])];
-  if (range === OPENCODE_RANGE) return hostInRange(version3);
-  if (range === ">=2.4.5 <2.6.0") return major === 2 && minor === 5 && patch >= 1 || major === 2 && minor === 4 && patch >= 5;
-  if (range === ">=2.5.1 <2.6.0") return major === 2 && minor === 5 && patch >= 1;
-  if (range === ">=2.4.1 <2.5.0") return major === 2 && minor === 4 && patch >= 1;
-  return false;
-}
-var hostHistorical = strictObject({
-  opencode: union([
-    literal(OPENCODE_RANGE),
-    literal(HISTORICAL_OPENCODE_RANGES[0]),
-    literal(HISTORICAL_OPENCODE_RANGES[1]),
-    literal(HISTORICAL_OPENCODE_RANGES[2])
-  ], { error: `must be "${OPENCODE_RANGE}" or a prior contract range` }),
-  tested: array(string2().min(1).max(40)).min(1).describe("The OpenCode releases CI ran, each inside the declared range.")
-}).superRefine((value, context) => {
-  for (const release of value.tested) {
-    if (!RELEASE.test(release) || !hostInDeclaredRange(value.opencode, release)) {
-      context.addIssue({ code: "custom", path: ["tested"], message: `must list released OpenCode versions inside ${value.opencode}` });
-    }
-  }
-  if (new Set(value.tested).size !== value.tested.length) context.addIssue({ code: "custom", path: ["tested"], message: "must not repeat a release" });
-}).describe("The OpenCode range, and the releases the plugin was tested on.");
-var pluginOn = (hostSchema) => strictObject({
+  opencode: literal(OPENCODE_RANGE),
+  tested: array(literal(TESTED_OPENCODE)).max(1).describe("Verified stock releases only. Empty pending verification.")
+});
+var plugin = strictObject({
   name: string2().regex(PLUGIN_NAME, { error: "must be 1 to 31 lowercase letters or digits, with no hyphen" }),
   title: nonEmpty(80),
   summary: nonEmpty(300),
   vendor,
   icons: array(icon).min(1).describe("At least one icon; a consumer picks the size it needs."),
-  host: hostSchema
+  host,
+  localMachine: literal(true).optional().describe("Explicit local-machine opt-in: ordinary local tools follow the person's rules, and only send, share and spending tools force a fresh question.")
 }).describe("The plugin's identity, title, summary, vendor, icons and OpenCode range.");
-var plugin = pluginOn(host);
-var pluginHistorical = pluginOn(hostHistorical);
 var ATTRIBUTION_HEADER = /^[A-Za-z][A-Za-z0-9-]{0,63}$/;
 var accountsAttribution = strictObject({
   kind: _enum(["none", "on_behalf_of"]),
@@ -20519,28 +20045,92 @@ var methodItem = strictObject({
   }
 }).describe("One callable: a contract method, a plugin tool or a pass-through MCP tool.");
 var serviceProduct = strictObject({
-  id: string2().min(1).max(SERVICE_ID_MAX),
-  label: string2().min(1).max(SERVICE_LABEL_MAX)
+  id: nonEmpty(SERVICE_ID_MAX),
+  label: nonEmpty(SERVICE_LABEL_MAX)
 }).describe("A product a person turns on or off, such as Gmail. Sources with the same id are one service with one label.");
 var serviceName = string2().min(1).max(SERVICE_NAME_MAX, { error: `must be at most ${SERVICE_NAME_MAX} characters` }).regex(SERVICE_NAME, { error: "must be an identity service such as slack or google: lowercase letters, digits and hyphens, starting and ending with a letter or digit, and never an address scheme such as mailto" }).describe("An identity service a source's actor ids belong to, such as slack or google.");
-var service = union([serviceName, serviceProduct]).describe("The outside system a source belongs to: a bare identity service name, or the product a person turns on or off.");
-var price = strictObject({
-  per: string2().regex(PRICE_PER, { error: "must be a lowercase word such as post or call" }),
-  usd: number2().finite().nonnegative()
-});
-var cost = strictObject({
-  class: _enum(COST_CLASSES),
-  units: array(price).min(1).optional()
+var cost = costSchema;
+var scopeKeyName = string2().regex(SCOPE_KEY, { error: "must be a lowercase scope key such as channels" });
+var scopeCardinality = strictObject({
+  min: number2().int().min(1).optional().describe("The fewest values a restriction may hold."),
+  max: number2().int().min(1).optional().describe("The most values a restriction may hold.")
 }).superRefine((value, context) => {
-  if (value.class === "free" && value.units !== void 0) context.addIssue({ code: "custom", path: ["units"], message: "a free source states no price units" });
-  if (value.class !== "free" && value.units === void 0) context.addIssue({ code: "custom", path: ["units"], message: `a ${value.class} source must state its price units` });
-}).describe("What one read costs. A billed or metered source states its price units.");
+  if (value.min !== void 0 && value.max !== void 0 && value.min > value.max) {
+    context.addIssue({ code: "custom", path: ["min"], message: "min is greater than max" });
+  }
+}).describe("Published cardinality bounds for a set or array restriction.");
+var scopeKeyDescriptor = strictObject({
+  key: scopeKeyName,
+  kind: _enum(SCOPE_KEY_KINDS).describe("set: a list of exact strings; scalar: one JSON scalar; opaque: an exact JSON value."),
+  independent: boolean2().optional().describe("Only on a set: true allows a request subset within the granted set. Default false."),
+  dynamic: boolean2().optional().describe("True when membership can change over time; dynamic dimensions require exact equality. Default false."),
+  cardinality: scopeCardinality.optional(),
+  default: unknown().optional().describe("Published default value. Omission still inherits the grant."),
+  describe: contractText(200, "describe")
+}).superRefine((value, context) => {
+  if (value.kind !== "set" && value.independent === true) {
+    context.addIssue({ code: "custom", path: ["independent"], message: "independent is only declared on a set key" });
+  }
+  if (value.cardinality !== void 0 && value.kind === "scalar") {
+    context.addIssue({ code: "custom", path: ["cardinality"], message: "cardinality is not supported on a scalar key" });
+  }
+  if (value.default !== void 0) {
+    const fallback = value.default;
+    const min2 = value.cardinality?.min;
+    const max = value.cardinality?.max;
+    if (value.kind === "set") {
+      if (!Array.isArray(fallback) || fallback.length === 0) {
+        context.addIssue({ code: "custom", path: ["default"], message: "default must be a non-empty list of strings for a set key" });
+      } else {
+        const items = [];
+        let valid = true;
+        for (const [index, item2] of fallback.entries()) {
+          if (typeof item2 !== "string" || item2.length === 0 || item2.length > 200 || CONTROL_TEXT.test(item2) || surrogateProblem(item2) !== void 0) {
+            context.addIssue({ code: "custom", path: ["default", index], message: "default items must be non-empty well-formed strings of at most 200 characters" });
+            valid = false;
+          } else {
+            items.push(item2);
+          }
+        }
+        if (valid) {
+          const count2 = new Set(items).size;
+          if (min2 !== void 0 && count2 < min2) context.addIssue({ code: "custom", path: ["default"], message: `default has ${count2} values, under the declared minimum ${min2}` });
+          if (max !== void 0 && count2 > max) context.addIssue({ code: "custom", path: ["default"], message: `default has ${count2} values, over the declared maximum ${max}` });
+        }
+      }
+    } else if (value.kind === "scalar") {
+      if (!jsonScalar(fallback)) context.addIssue({ code: "custom", path: ["default"], message: "default must be a JSON scalar for a scalar key" });
+      else if (typeof fallback === "string") {
+        if (fallback.length === 0) context.addIssue({ code: "custom", path: ["default"], message: "default must not be empty for a scalar key" });
+        else if (fallback.length > 200 || CONTROL_TEXT.test(fallback) || surrogateProblem(fallback) !== void 0) {
+          context.addIssue({ code: "custom", path: ["default"], message: "default must be well-formed text of at most 200 characters for a scalar key" });
+        }
+      }
+    } else if (value.kind === "opaque") {
+      const empty = emptyJsonValueProblem(fallback, "default");
+      if (empty !== void 0) context.addIssue({ code: "custom", path: ["default"], message: empty });
+      if (value.cardinality !== void 0 && !Array.isArray(fallback)) {
+        context.addIssue({ code: "custom", path: ["default"], message: "default must be an array when an opaque key declares cardinality" });
+      }
+      if (Array.isArray(fallback)) {
+        if (min2 !== void 0 && fallback.length < min2) context.addIssue({ code: "custom", path: ["default"], message: `default has ${fallback.length} values, under the declared minimum ${min2}` });
+        if (max !== void 0 && fallback.length > max) context.addIssue({ code: "custom", path: ["default"], message: `default has ${fallback.length} values, over the declared maximum ${max}` });
+      }
+    }
+  }
+}).describe("One declared scope key: its normalisation, cardinality, default and meaning.");
+var scopeKey = union([scopeKeyName, scopeKeyDescriptor]).describe("A bare scope key name (exact non-independent set) or a strict descriptor.");
 var scope = strictObject({
-  keys: array(string2().regex(SCOPE_KEY, { error: "must be a lowercase scope key such as channels" })).min(1).describe("The keys a person confirms: labels, channels, repositories."),
-  describe: string2().min(1).max(200),
+  keys: array(scopeKey).min(1).describe("The keys a person confirms: labels, channels, repositories. A bare name is an exact non-independent set."),
+  describe: contractText(200, "scope describe"),
   suggest: strictObject({ method: methodName, operations: array(string2().regex(OPERATION)).min(1).optional() }).describe("The read-only method that lists the values a person may pick.").optional()
 }).superRefine((value, context) => {
-  if (new Set(value.keys).size !== value.keys.length) context.addIssue({ code: "custom", path: ["keys"], message: "must not repeat a key" });
+  const seen = /* @__PURE__ */ new Set();
+  for (const [index, entry] of value.keys.entries()) {
+    const key = typeof entry === "string" ? entry : entry.key;
+    if (seen.has(key)) context.addIssue({ code: "custom", path: ["keys", index], message: `"${key}" is declared twice` });
+    seen.add(key);
+  }
 }).describe("What a person confirms at consent.");
 var cadence = strictObject({
   providerMinMinutes: number2().int().positive().optional(),
@@ -20553,15 +20143,16 @@ var detail = strictObject({
 }).describe("One follow-up read of an event's detail.");
 var sourceBase = {
   id: string2().regex(SOURCE_ID, { error: "must be a dotted, lowercase source id such as gws.gmail" }),
-  category: _enum(SOURCE_CATEGORIES).optional().describe("The semantic category of what the source reads, such as email, chat or document."),
+  category: _enum(SOURCE_CATEGORIES).describe("The semantic category of what the source reads, such as email, chat or document."),
   method: methodName.describe("The declared method that reads this source."),
   input: record(string2(), unknown()).optional().describe("The fixed input that selects this source."),
-  service: service.optional(),
-  operations: array(string2().regex(OPERATION, { error: "must be a provider operation" })).min(1).optional(),
+  service: serviceProduct.optional(),
+  identityService: serviceName.optional(),
+  operations: array(string2().regex(OPERATION, { error: "must be a provider operation" })).min(1).refine((ops) => new Set(ops).size === ops.length, "must not repeat an operation").meta({ uniqueItems: true }),
   scope: scope.optional(),
   cadence: cadence.optional(),
   signals: array(_enum(SOURCE_SIGNALS)).min(1).optional(),
-  private: boolean2().optional(),
+  private: boolean2(),
   cost,
   maxBytes: number2().int().positive().max(MAX_BYTES_LIMIT, { error: `must be at most ${MAX_BYTES_LIMIT} (1 MB)` }).optional(),
   details: array(detail).min(1).optional(),
@@ -20587,12 +20178,21 @@ var eventsSource = strictObject({
     if (new Set(value.urlSchemes).size !== value.urlSchemes.length) context.addIssue({ code: "custom", path: ["urlSchemes"], message: "must not repeat a scheme" });
   }
 }).describe("An events source: append-only items read with a cursor.");
+var paramBinding = discriminatedUnion("kind", [
+  strictObject({ kind: literal("scope"), key: scopeKeyName.describe("A scope key the source declares.") }),
+  strictObject({ kind: literal("trusted") }),
+  strictObject({
+    kind: literal("authority"),
+    capability: contractText(100, "capability").describe("The host-verified capability this param requires.")
+  })
+]).describe("How a read-time param is authorised: a granted scope key, trusted host resolution, or a host-verified capability.");
 var paramSpec = looseObject({
+  binding: paramBinding.optional().describe("Published binding for this param. Absent only when relative: true or me: true implies trusted."),
   relative: boolean2().optional().describe("The param resolves a relative time or a window at read time."),
   me: boolean2().optional().describe("The param may be $me, the signed-in account."),
   required: union([boolean2(), array(string2())]).optional().describe("True when every read must supply it; a JSON Schema required list is part of the schema."),
-  describe: string2().min(1).max(200).optional().describe("The sentence a person reads for this param.")
-}).describe("One param: a JSON Schema 2020-12 with optional annotations beside it.");
+  describe: contractText(200, "param describe").optional().describe("The sentence a person reads for this param.")
+}).describe("One param: a JSON Schema 2020-12 with optional annotations and a binding beside it.");
 var snapshotSource = strictObject({
   ...sourceBase,
   kind: literal("snapshot"),
@@ -20610,14 +20210,59 @@ var snapshotSource = strictObject({
   }
   if (value.signals !== void 0 && new Set(value.signals).size !== value.signals.length) context.addIssue({ code: "custom", path: ["signals"], message: "must not repeat a signal" });
   if (value.details !== void 0) context.addIssue({ code: "custom", path: ["details"], message: "only an events source has detail reads" });
+  const scopeKeys = new Set((value.scope?.keys ?? []).map((entry) => typeof entry === "string" ? entry : entry.key));
+  for (const [name, spec] of Object.entries(value.params ?? {})) {
+    const relative3 = spec.relative === true;
+    const me = spec.me === true;
+    const binding = spec.binding;
+    const rawDefault = spec["default"];
+    if (me && Object.hasOwn(spec, "default") && rawDefault !== "$me") {
+      context.addIssue({ code: "custom", path: ["params", name, "default"], message: 'a me: true param default must be "$me" so it maps to the trusted signed-in owner' });
+    }
+    if (binding === void 0) {
+      if (!relative3 && !me) {
+        context.addIssue({ code: "custom", path: ["params", name, "binding"], message: "a param needs a binding; only relative: true or me: true implies trusted" });
+      }
+      continue;
+    }
+    if (binding.kind === "scope") {
+      if (!scopeKeys.has(binding.key)) {
+        context.addIssue({ code: "custom", path: ["params", name, "binding", "key"], message: "must name a scope key this source declares" });
+      }
+    } else if (binding.kind === "trusted") {
+      if (!relative3 && !me) {
+        context.addIssue({ code: "custom", path: ["params", name, "binding"], message: "a trusted binding requires relative: true or me: true" });
+      }
+    }
+    if ((relative3 || me) && binding.kind !== "trusted") {
+      context.addIssue({ code: "custom", path: ["params", name, "binding"], message: "conflicts with relative/me; a relative or $me param uses the trusted binding" });
+    }
+  }
 }).describe("A snapshot source: the latest state, read on demand.");
 var source = discriminatedUnion("kind", [eventsSource, snapshotSource]).describe("A source: an events feed or a snapshot.");
+var eventKind = string2().refine((value) => EVENT_KINDS.includes(value) || /^x-[a-z][a-z0-9-]{0,31}\/[a-z][a-z0-9-]{0,31}$/.test(value), {
+  error: `must be one of ${EVENT_KINDS.join(", ")}, or x-<plugin>/<kind>`
+});
+var actionEventField = union([
+  _enum(ACTION_EVENT_FIELDS),
+  string2().regex(/^ids\.[a-zA-Z][a-zA-Z0-9_]{0,63}$/, { error: "must be one of the event fields, or ids.<key> with a lowercase or camelCase key of at most 64 characters" })
+]);
 var actionEventBinding = strictObject({
-  kind: string2().refine((value) => EVENT_KINDS.includes(value) || /^x-[a-z][a-z0-9-]{0,31}\/[a-z][a-z0-9-]{0,31}$/.test(value), {
-    error: `must be one of ${EVENT_KINDS.join(", ")}, or x-<plugin>/<kind>`
-  }).describe("The event kind that fills the action's input."),
-  input: record(string2().min(1).max(128), _enum(DETAIL_FIELDS)).refine((value) => Object.keys(value).length > 0, { error: "must name at least one input field" }).describe("The action input's fields, each mapped to the event field it comes from.")
-}).describe("An event kind and the action input fields it fills.");
+  kind: union([eventKind, array(eventKind).min(1).max(32)]).optional().describe("The event kind, or a list of specific event kinds, that fills the action's input."),
+  kinds: array(eventKind).min(1).max(32).optional().describe("One or more specific event kinds that fill the action's input."),
+  input: record(string2().min(1).max(128), actionEventField).refine((value) => Object.keys(value).length > 0, { error: "must name at least one input field" }).describe("The action input's fields, each mapped to the event field it comes from."),
+  promptField: string2().min(1).max(128).optional().describe("The action input property for the person's own words; it is not filled from the event.")
+}).superRefine((value, context) => {
+  if (value.kind === void 0 && value.kinds === void 0) {
+    context.addIssue({ code: "custom", path: ["kind"], message: "must declare kind or kinds" });
+  }
+  if (Array.isArray(value.kind) && new Set(value.kind).size !== value.kind.length) {
+    context.addIssue({ code: "custom", path: ["kind"], message: "must not repeat an event kind" });
+  }
+  if (value.kinds !== void 0 && new Set(value.kinds).size !== value.kinds.length) {
+    context.addIssue({ code: "custom", path: ["kinds"], message: "must not repeat an event kind" });
+  }
+}).describe("An event kind or kinds and the action input fields they fill.");
 var actionAppliesTo = strictObject({
   sources: array(
     string2().max(128).regex(SOURCE_PREFIX, { error: "must be a dotted, lowercase source prefix such as gws.gmail" })
@@ -20628,11 +20273,15 @@ var actionAppliesTo = strictObject({
 }).describe("What an action acts on: source prefixes, and optionally how an event fills its input.");
 var action = strictObject({
   id: string2().regex(SOURCE_ID, { error: "must be a dotted, lowercase action id such as gws.gmail.send" }),
-  title: nonEmpty(80).optional().describe("The name a person reads, such as Send reply."),
-  description: nonEmpty(500).optional().describe("What the action does, in one sentence."),
-  reversible: boolean2().optional().describe("True when the action can be undone. Independent of effect."),
+  title: nonEmpty(80).describe("The name a person reads, such as Send reply."),
+  description: nonEmpty(500).describe("What the action does, in one sentence."),
+  reversible: boolean2(),
+  undo: string2().regex(SOURCE_ID).optional().describe("The id of a separate undo action."),
   appliesTo: actionAppliesTo.optional(),
-  effect: _enum(ACTION_EFFECTS),
+  effects: union([
+    array(literal("local")).length(1),
+    array(_enum(ACTION_EFFECTS).exclude(["local"])).min(1).max(3).refine((items) => new Set(items).size === items.length, "effects must be unique").meta({ uniqueItems: true })
+  ]),
   preview: methodName.describe("The declared method that previews the action. It writes nothing."),
   commit: methodName.describe("The declared method that commits the action. A different method from preview."),
   input: record(string2(), unknown()).describe("JSON Schema 2020-12 for the caller's input."),
@@ -20659,9 +20308,34 @@ var errorsField = record(string2(), errorItem).superRefine((codes, context) => {
     else if (ERROR_CODES.includes(name)) context.addIssue({ code: "custom", path: [name], message: "is in the contract's error table already, so the plugin does not declare it" });
   }
 }).describe("The plugin's own error codes, beyond the contract's table (\xA712). Absent: the plugin uses only the contract's.");
+function jsonSchemaProblems(schema, what) {
+  const inline2 = inlineOutputSchema(schema);
+  return inline2.check === void 0 ? [`${what} ${inline2.problem}`] : [];
+}
 function inlineProblems(schema) {
   const inline2 = inlineOutputSchema(schema);
   return inline2.check === void 0 ? [inline2.problem ?? "must be a JSON Schema object"] : [];
+}
+function optionProblems(schema) {
+  if (!plain2(schema)) return [{ path: [], message: "options must be a JSON Schema object" }];
+  if (schema["type"] !== "object") return [{ path: ["type"], message: 'options must be a JSON Schema object, with "type": "object"' }];
+  const properties = schema["properties"];
+  if (!plain2(properties)) return [{ path: ["properties"], message: "must be a JSON Schema object with properties, including access" }];
+  const problems = [];
+  if (!Object.hasOwn(properties, "access")) problems.push({ path: ["properties", "access"], message: "the options schema must include access" });
+  else if (!plain2(properties["access"]) && typeof properties["access"] !== "boolean") problems.push({ path: ["properties", "access"], message: "must be a JSON Schema object" });
+  for (const key of ["access", "accounts", "allowUntestedHost"]) {
+    const property = properties[key];
+    if (property !== void 0 && !plain2(property) && typeof property !== "boolean") problems.push({ path: ["properties", key], message: "must be a JSON Schema object" });
+  }
+  if (problems.length > 0) return problems;
+  try {
+    fromJSONSchema(schema);
+  } catch (error3) {
+    const reason = error3 instanceof Error ? error3.message.replace(/\s+/g, " ").slice(0, 200) : "it cannot be read";
+    problems.push({ path: [], message: `options must be a JSON Schema 2020-12 object: ${reason}` });
+  }
+  return problems;
 }
 var versionField = literal(MANIFEST_VERSION);
 var optionsField = record(string2(), unknown()).describe("JSON Schema 2020-12 of the plugin's options. It must include access.");
@@ -20671,7 +20345,7 @@ var audiencesField = array(
   if (new Set(values).size !== values.length) context.addIssue({ code: "custom", path: [], message: "must not repeat an audience" });
 }).describe("Service audiences this plugin requests short-lived resource tokens for via resourceToken(audience). Absent: it requests none.");
 var serviceInfoField = strictObject({
-  protocol: literal(SERVICE_PROTOCOL, { error: `must be ${SERVICE_PROTOCOL} in version 1 of the contract` }),
+  protocol: literal(SERVICE_PROTOCOL, { error: `must be ${SERVICE_PROTOCOL} in version 2 of the contract` }),
   capabilities: array(_enum(SERVICE_CAPABILITIES)).min(1).superRefine((values, context) => {
     if (new Set(values).size !== values.length) context.addIssue({ code: "custom", path: [], message: "must not repeat a capability" });
   }).describe("Host-embedding capabilities this service plugin offers."),
@@ -20728,9 +20402,9 @@ var toolListField = strictObject({
     context.addIssue({ code: "custom", path: ["changesOn"], message: "must not repeat an event" });
   }
 }).describe("Whether the plugin's tool list is stable, or the closed list of events that change it. Absent: a host may list again on any event.");
-var fieldsOf = (pluginSchema) => ({
+var FIELDS = {
   version: { schema: versionField, required: true },
-  plugin: { schema: pluginSchema, required: true },
+  plugin: { schema: plugin, required: true },
   accounts: { schema: accountsInfo, required: false },
   audiences: { schema: audiencesField, required: false },
   service: { schema: serviceInfoField, required: false },
@@ -20744,8 +20418,7 @@ var fieldsOf = (pluginSchema) => ({
   telemetry: { schema: telemetryField, required: false },
   events: { schema: eventsField, required: true },
   errors: { schema: errorsField, required: false }
-});
-var FIELDS = fieldsOf(plugin);
+};
 var top = looseObject({
   version: versionField,
   plugin,
@@ -20763,8 +20436,1669 @@ var top = looseObject({
   events: eventsField,
   errors: errorsField.optional()
 });
+var asObject = (value) => plain2(value) ? value : void 0;
+var objectRecord = (value) => asObject(value) ?? {};
+var objectList = (value) => Array.isArray(value) ? value.filter(plain2) : [];
+var declaredMethod = (methods, name) => METHOD_NAME.test(name) && Object.hasOwn(methods, name) ? asObject(methods[name]) : void 0;
+function crossProblems(value, parsed2) {
+  const problems = [];
+  const issue3 = (path, message2) => problems.push(`capabilities${pathText2(path)}: ${message2}`);
+  const plugin2 = asObject(parsed2["plugin"]) ?? asObject(value["plugin"]);
+  const name = typeof plugin2?.["name"] === "string" ? plugin2["name"] : void 0;
+  const accounts = asObject(parsed2["accounts"]) ?? asObject(value["accounts"]);
+  const methods = objectRecord(parsed2["methods"] ?? value["methods"]);
+  const callable = (name2) => {
+    if (name2.startsWith("mcp:")) {
+      const kind = name2 === "mcp:*" ? "the MCP wildcard" : "a pass-through MCP declaration";
+      return { problem: `"${name2}" is ${kind}, not a callable method` };
+    }
+    const method = declaredMethod(methods, name2);
+    return method === void 0 ? { problem: `"${name2}" is not a declared method` } : { method };
+  };
+  if (!Object.hasOwn(methods, "status")) issue3(["methods", "status"], "every plugin declares status");
+  if (accounts !== void 0 && !Object.hasOwn(methods, "probe")) issue3(["methods", "probe"], "a plugin with accounts declares probe");
+  if (value["options"] !== void 0) for (const problem of optionProblems(value["options"])) issue3(["options", ...problem.path], problem.message);
+  if (accounts !== void 0) {
+    const options = asObject(value["options"]);
+    const properties = options === void 0 ? void 0 : asObject(options["properties"]);
+    if (properties === void 0) issue3(["options", "properties", "accounts"], "an account-taking plugin declares accounts in its options schema");
+    else if (!Object.hasOwn(properties, "accounts")) issue3(["options", "properties", "accounts"], "an account-taking plugin declares accounts in its options schema");
+    else {
+      const accountSchema = asObject(properties["accounts"]);
+      if (accountSchema === void 0 || !plain2(accountSchema["additionalProperties"])) {
+        issue3(["options", "properties", "accounts", "additionalProperties"], "must define the profile schema every alias is checked against");
+      }
+    }
+    const profile = asObject(accounts["profile"]);
+    if (profile !== void 0 && profile["$ref"] !== PROFILE_REF) issue3(["accounts", "profile", "$ref"], `must be "${PROFILE_REF}"`);
+  }
+  let pinned = 0;
+  const commitEdges = /* @__PURE__ */ new Map();
+  for (const [methodNameValue, item2] of Object.entries(methods)) {
+    const record22 = objectRecord(item2);
+    if (methodNameValue.startsWith("mcp:")) {
+      if (record22["plans"] === true) issue3(["methods", methodNameValue, "plans"], "a pass-through MCP declaration cannot be a plugin plan");
+      if (record22["commits"] !== void 0) issue3(["methods", methodNameValue, "commits"], "a pass-through MCP declaration cannot commit a plugin plan");
+    }
+    if (record22["pinned"] === true) pinned++;
+    if (record22["input"] !== void 0) for (const problem of jsonSchemaProblems(record22["input"], "input")) issue3(["methods", methodNameValue, "input"], problem.replace(/^input: /, ""));
+    if (record22["plans"] === true && record22["class"] !== "read") issue3(["methods", methodNameValue, "class"], "a planning method must be class read");
+    const commits = record22["commits"];
+    if (typeof commits === "string") {
+      const target = callable(commits);
+      if (target.problem !== void 0) issue3(["methods", methodNameValue, "commits"], target.problem);
+      else {
+        if (target.method["plans"] !== true) issue3(["methods", methodNameValue, "commits"], `"${commits}" does not declare plans: true`);
+        if (target.method["class"] !== "read") issue3(["methods", methodNameValue, "commits"], `"${commits}" must be class read`);
+      }
+      if (commits === methodNameValue) issue3(["methods", methodNameValue, "commits"], "a method cannot commit itself");
+      else if (!methodNameValue.startsWith("mcp:") && target.problem === void 0 && target.method["plans"] === true) {
+        const edges = commitEdges.get(commits) ?? [];
+        edges.push(methodNameValue);
+        commitEdges.set(commits, edges);
+      }
+    }
+    const named = methodNameValue.startsWith("mcp:") ? methodNameValue.slice(4) : methodNameValue;
+    if (named !== "*") {
+      if (/^(?:delete|remove)_/.test(named) && record22["class"] !== "delete") issue3(["methods", methodNameValue, "class"], "a delete_* or remove_* method must be class delete");
+      if (/^(?:send|post)_/.test(named) && record22["class"] !== "send") issue3(["methods", methodNameValue, "class"], "a send_* or post_* method must be class send");
+      if (/^share_/.test(named)) {
+        const allowed = isSharePreview(methodNameValue) ? record22["class"] === "read" || record22["class"] === "share" : record22["class"] === "share";
+        if (!allowed) {
+          issue3(["methods", methodNameValue, "class"], isSharePreview(methodNameValue) ? "a share_* preview method must be class read or class share" : "a share_* method must be class share");
+        }
+      }
+    }
+  }
+  if (pinned > 1) issue3(["methods"], "at most one method may be pinned");
+  for (const [plan2, committers] of commitEdges) {
+    if (committers.length > 1) issue3(["methods", plan2], `is committed by more than one method (${committers.join(", ")}): a plan has one commit method`);
+  }
+  const guestTools = Array.isArray(parsed2["guestTools"]) ? parsed2["guestTools"] : [];
+  const seenGuestTools = /* @__PURE__ */ new Set();
+  for (const [index, tool] of guestTools.entries()) {
+    if (typeof tool !== "string") continue;
+    if (seenGuestTools.has(tool)) issue3(["guestTools", index], `"${tool}" is declared twice`);
+    seenGuestTools.add(tool);
+    if (Object.hasOwn(methods, tool)) issue3(["guestTools", index], `"${tool}" is also a declared method; a guest tool is not a host method`);
+  }
+  const sourceIds = /* @__PURE__ */ new Set();
+  const serviceLabels = /* @__PURE__ */ new Map();
+  for (const [index, item2] of objectList(value["sources"]).entries()) {
+    const id = item2["id"];
+    if (typeof id === "string") {
+      if (name !== void 0 && id.split(".")[0] !== name) issue3(["sources", index, "id"], `must begin with the plugin's name "${name}"`);
+      if (sourceIds.has(id)) issue3(["sources", index, "id"], `"${id}" is declared twice`);
+      sourceIds.add(id);
+    }
+    const method = item2["method"];
+    if (typeof method === "string") {
+      const declared = callable(method);
+      if (declared.problem !== void 0) issue3(["sources", index, "method"], declared.problem);
+      else if (declared.method["class"] !== "read") issue3(["sources", index, "method"], `"${method}" must be class read`);
+    }
+    const kind = item2["kind"];
+    if (kind === "events") {
+      const reads = item2["reads"];
+      if (typeof reads === "string" && name !== void 0 && !isEventKindIn(reads, name)) issue3(["sources", index, "reads"], `must be one of ${EVENT_KINDS.join(", ")}, or x-${name}/<kind>`);
+    } else if (kind === "snapshot") {
+      const output = item2["output"];
+      if (typeof output === "string") {
+        if (!isOutputName(output) && !isExtensionOutput(output)) issue3(["sources", index, "output"], `"${output}" is not a registered output and not an x-<namespace>/<name>`);
+        else if (isExtensionOutput(output) && name !== void 0 && !output.startsWith(`x-${name}/`)) issue3(["sources", index, "output"], `an extension output must be in the plugin's namespace, x-${name}/<name>`);
+      }
+      for (const [param, spec] of Object.entries(objectRecord(item2["params"]))) {
+        for (const problem of paramSchemaProblems(spec, "param")) issue3(["sources", index, "params", param], problem.replace(/^param: /, ""));
+      }
+    }
+    const service = asObject(item2["service"]);
+    if (service !== void 0 && typeof service["id"] === "string" && typeof service["label"] === "string") {
+      const seen = serviceLabels.get(service["id"]);
+      if (seen !== void 0 && seen !== service["label"]) issue3(["sources", index, "service", "label"], `is "${service["label"]}", and ${service["id"]} says "${seen}" everywhere else`);
+      else serviceLabels.set(service["id"], service["label"]);
+    }
+    const scope2 = asObject(item2["scope"]);
+    const suggest = scope2 === void 0 ? void 0 : asObject(scope2["suggest"]);
+    const suggested = suggest?.["method"];
+    if (typeof suggested === "string") {
+      const declared = callable(suggested);
+      if (declared.problem !== void 0) issue3(["sources", index, "scope", "suggest", "method"], declared.problem);
+      else if (declared.method["class"] !== "read") issue3(["sources", index, "scope", "suggest", "method"], `"${suggested}" must be class read`);
+    }
+    for (const [detailIndex, entry] of objectList(item2["details"]).entries()) {
+      const detailMethod = entry["method"];
+      if (typeof detailMethod === "string") {
+        const declared = callable(detailMethod);
+        if (declared.problem !== void 0) issue3(["sources", index, "details", detailIndex, "method"], declared.problem);
+        else if (declared.method["class"] !== "read") issue3(["sources", index, "details", detailIndex, "method"], `"${detailMethod}" must be class read`);
+      }
+    }
+  }
+  const actionIds = /* @__PURE__ */ new Set();
+  const actionPreviews = /* @__PURE__ */ new Map();
+  const actionCommits = /* @__PURE__ */ new Map();
+  const actions = objectList(value["actions"]);
+  function form(schema, path, seen = /* @__PURE__ */ new Set()) {
+    if (!plain2(schema) || seen.has(schema)) return;
+    seen.add(schema);
+    for (const [key, field] of Object.entries(objectRecord(schema["properties"]))) {
+      const child = [...path, "properties", key];
+      const title = objectRecord(field)["title"];
+      if (typeof title !== "string" || !title.trim()) issue3([...child, "title"], "a rendered field needs a title");
+      form(field, child, seen);
+    }
+    for (const key of ["items", "additionalProperties", "if", "then", "else"]) form(schema[key], [...path, key], seen);
+    for (const key of ["allOf", "anyOf", "oneOf", "prefixItems"]) {
+      const branches = schema[key];
+      if (Array.isArray(branches)) branches.forEach((branch, i) => form(branch, [...path, key, i], seen));
+    }
+    for (const key of ["$defs", "definitions", "dependentSchemas", "patternProperties"]) {
+      for (const [id, branch] of Object.entries(objectRecord(schema[key]))) form(branch, [...path, key, id], seen);
+    }
+  }
+  for (const [index, item2] of actions.entries()) {
+    const id = item2["id"];
+    if (typeof id === "string") {
+      if (name !== void 0 && id.split(".")[0] !== name) issue3(["actions", index, "id"], `must begin with the plugin's name "${name}"`);
+      if (actionIds.has(id)) issue3(["actions", index, "id"], `"${id}" is declared twice`);
+      actionIds.add(id);
+    }
+    const preview = item2["preview"];
+    const commit2 = item2["commit"];
+    const owner = typeof id === "string" ? id : `actions[${index}]`;
+    if (typeof preview === "string" && preview === commit2) issue3(["actions", index, "commit"], "the commit must be a different method from the preview");
+    if (typeof preview === "string") {
+      const method = callable(preview);
+      if (method.problem !== void 0) issue3(["actions", index, "preview"], method.problem);
+      else if (method.method["class"] !== "read" || method.method["plans"] !== true) issue3(["actions", index, "preview"], "must name a read method with plans: true");
+      const owners = actionPreviews.get(preview) ?? [];
+      owners.push(owner);
+      actionPreviews.set(preview, owners);
+      if (owners.length > 1) issue3(["actions", index, "preview"], `"${preview}" is already the preview method of ${owners.slice(0, -1).join(", ")}, and each preview belongs to one action`);
+    }
+    if (typeof commit2 === "string") {
+      const method = callable(commit2);
+      if (method.problem !== void 0) issue3(["actions", index, "commit"], method.problem);
+      else {
+        if (method.method["commits"] !== preview) issue3(["actions", index, "commit"], "must name the declared commit for this preview");
+        if (method.method["class"] === "read") issue3(["actions", index, "commit"], "a commit for an action must not be class read");
+      }
+      const owners = actionCommits.get(commit2) ?? [];
+      owners.push(owner);
+      actionCommits.set(commit2, owners);
+      if (owners.length > 1) issue3(["actions", index, "commit"], `"${commit2}" is already the commit method of ${owners.slice(0, -1).join(", ")}, and each commit belongs to one action`);
+    }
+    if (typeof preview === "string" && typeof commit2 === "string") {
+      const committers = commitEdges.get(preview) ?? [];
+      if (committers.length > 0 && (committers.length !== 1 || committers[0] !== commit2)) {
+        issue3(["actions", index, "commit"], `must be the only method that commits ${preview}`);
+      }
+    }
+    if (item2["input"] !== void 0) for (const problem of jsonSchemaProblems(item2["input"], "input")) issue3(["actions", index, "input"], problem.replace(/^input: /, ""));
+    if (item2["output"] !== void 0) for (const problem of jsonSchemaProblems(item2["output"], "output")) issue3(["actions", index, "output"], problem.replace(/^output: /, ""));
+    form(item2["input"], ["actions", index, "input"]);
+    const undo = item2["undo"];
+    if (item2["reversible"] === true) {
+      if (typeof undo !== "string" || undo === id || !actions.some((other) => other["id"] === undo)) {
+        issue3(["actions", index, "undo"], "must reference another declared action");
+      }
+      if (Array.isArray(item2["effects"]) && item2["effects"].includes("irreversible")) {
+        issue3(["actions", index, "effects"], "a reversible action cannot be irreversible");
+      }
+    } else if (undo !== void 0) issue3(["actions", index, "undo"], "requires reversible: true");
+    const appliesTo = asObject(item2["appliesTo"]);
+    if (appliesTo !== void 0) {
+      const declared = objectList(value["sources"]).flatMap((source2) => typeof source2["id"] === "string" ? [source2["id"]] : []);
+      const prefixes = appliesTo["sources"];
+      if (Array.isArray(prefixes)) {
+        for (const [sourceIndex, prefix] of prefixes.entries()) {
+          if (typeof prefix !== "string") continue;
+          if (!declared.some((source2) => source2 === prefix || source2.startsWith(`${prefix}.`))) {
+            issue3(["actions", index, "appliesTo", "sources", sourceIndex], `"${prefix}" is not a declared source or a prefix of one`);
+          }
+        }
+      }
+      const actionInput = asObject(item2["input"]);
+      const inputProperties = actionInput === void 0 ? void 0 : asObject(actionInput["properties"]);
+      for (const [eventIndex, binding] of objectList(appliesTo["events"]).entries()) {
+        const kinds = [];
+        const kind = binding["kind"];
+        if (typeof kind === "string") kinds.push(kind);
+        else if (Array.isArray(kind)) {
+          for (const value2 of kind) if (typeof value2 === "string") kinds.push(value2);
+        }
+        if (Array.isArray(binding["kinds"])) {
+          for (const value2 of binding["kinds"]) if (typeof value2 === "string") kinds.push(value2);
+        }
+        for (const kindValue of kinds) {
+          if (kindValue.startsWith("x-") && name !== void 0 && !kindValue.startsWith(`x-${name}/`)) {
+            issue3(["actions", index, "appliesTo", "events", eventIndex, "kind"], `an extension kind must begin with x-${name}/`);
+          }
+        }
+        const mapped = asObject(binding["input"]) ?? {};
+        const genericInput = inputProperties === void 0 && actionInput?.["additionalProperties"] !== false;
+        for (const field of Object.keys(mapped)) {
+          if (inputProperties !== void 0 ? !Object.hasOwn(inputProperties, field) : !genericInput) {
+            issue3(["actions", index, "appliesTo", "events", eventIndex, "input", field], `"${field}" is not a declared property of the action's input schema`);
+          }
+        }
+        const promptField = binding["promptField"];
+        if (typeof promptField === "string") {
+          const property = inputProperties === void 0 ? void 0 : asObject(inputProperties[promptField]);
+          if (property === void 0) {
+            issue3(["actions", index, "appliesTo", "events", eventIndex, "promptField"], `"${promptField}" is not a property of the action's input schema`);
+          } else {
+            const type = property["type"];
+            const isString = type === "string" || Array.isArray(type) && type.includes("string");
+            if (!isString) issue3(["actions", index, "appliesTo", "events", eventIndex, "promptField"], `"${promptField}" must be a string input field for the person's own words`);
+          }
+          if (Object.hasOwn(mapped, promptField)) {
+            issue3(["actions", index, "appliesTo", "events", eventIndex, "promptField"], `"${promptField}" cannot also be filled from the event`);
+          }
+        }
+      }
+    }
+  }
+  return problems;
+}
+function pathText2(path) {
+  return path.map((part) => typeof part === "number" ? `[${part}]` : `.${String(part)}`).join("");
+}
+function rawValueProblems(value, path = [], active = /* @__PURE__ */ new Set()) {
+  if (value === void 0) return [`capabilities${pathText2(path)}: must be a JSON value`];
+  if (value === null) return [];
+  const kind = typeof value;
+  if (kind === "string" || kind === "boolean") return [];
+  if (kind === "number") {
+    return Number.isFinite(value) ? [] : [`capabilities${pathText2(path)}: must be a finite number`];
+  }
+  if (kind !== "object") return [`capabilities${pathText2(path)}: must be a JSON value`];
+  if (active.has(value)) return [`capabilities${pathText2(path)}: must not contain a cycle`];
+  const at = `capabilities${pathText2(path)}`;
+  active.add(value);
+  const problems = [];
+  try {
+    if (Array.isArray(value)) {
+      if (Object.getPrototypeOf(value) !== Array.prototype) return [`${at}: must be a plain JSON array`];
+      for (const key in value) {
+        if (!Object.hasOwn(value, key)) return [`${at}: must not inherit members from a prototype`];
+      }
+      for (const key of Reflect.ownKeys(value)) {
+        if (key === "length") continue;
+        if (typeof key !== "string" || !/^(?:0|[1-9][0-9]*)$/.test(key) || Number(key) >= value.length) {
+          return [`${at}: must be a plain JSON array`];
+        }
+      }
+      for (let index = 0; index < value.length; index++) {
+        const item2 = Object.getOwnPropertyDescriptor(value, String(index));
+        if (item2 === void 0 || !("value" in item2) || !item2.enumerable) {
+          problems.push(`${at}[${index}]: must be an own enumerable data member`);
+          continue;
+        }
+        problems.push(...rawValueProblems(item2.value, [...path, index], active));
+      }
+      return problems;
+    }
+    const proto = Object.getPrototypeOf(value);
+    if (proto !== Object.prototype && proto !== null) return [`${at}: must be a plain JSON object`];
+    for (const key in value) {
+      if (!Object.hasOwn(value, key)) {
+        problems.push(`${at}: must not inherit members from a prototype`);
+        break;
+      }
+    }
+    for (const key of Reflect.ownKeys(value)) {
+      if (typeof key !== "string") {
+        problems.push(`${at}: must not have symbol keys`);
+        continue;
+      }
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (descriptor === void 0 || !("value" in descriptor) || !descriptor.enumerable) {
+        problems.push(`${at}${pathText2([key])}: must be an own enumerable data member`);
+        continue;
+      }
+      if (key === "__proto__") {
+        problems.push(`${at}${pathText2([key])}: must not use the reserved key "__proto__"`);
+        continue;
+      }
+      problems.push(...rawValueProblems(descriptor.value, [...path, key], active));
+    }
+    return problems;
+  } finally {
+    active.delete(value);
+  }
+}
+function problemsOf2(error3) {
+  const problems = [];
+  const collect = (issues, base) => {
+    for (const issue3 of issues) {
+      if (issue3.code === "unrecognized_keys") {
+        for (const key of issue3.keys) problems.push(`capabilities${pathText2([...base, ...issue3.path, key])}: is not a key the manifest defines; app-only hints use x-<app>`);
+        continue;
+      }
+      if (issue3.code === "invalid_union" && Array.isArray(issue3.errors)) {
+        const branches = issue3.errors.map((branch) => {
+          const list2 = branch;
+          const deepest = list2.reduce((max, nested) => Math.max(max, nested.path.length + (nested.code === "unrecognized_keys" ? 1 : 0)), 0);
+          const specific = list2.some((nested) => nested.code !== "invalid_type" && nested.code !== "invalid_union");
+          return { list: list2, score: deepest * 2 + (specific ? 1 : 0) };
+        });
+        const best = branches.reduce((found, branch) => branch.score > found.score ? branch : found, { list: [], score: -1 });
+        if (best.list.length > 0 && best.score > 0) {
+          collect(best.list, [...base, ...issue3.path]);
+          continue;
+        }
+      }
+      problems.push(`capabilities${pathText2([...base, ...issue3.path])}: ${issue3.message}`);
+    }
+  };
+  collect(error3.issues, []);
+  return problems;
+}
+function checkManifest(value) {
+  if (!plain2(value)) return { ok: false, problems: ["capabilities: must be an object"] };
+  let rawProblems;
+  try {
+    rawProblems = rawValueProblems(value);
+  } catch (error3) {
+    const reason = error3 instanceof Error ? error3.message : "it is not a plain JSON value";
+    return { ok: false, problems: [`capabilities: must be a plain JSON value: ${reason}`] };
+  }
+  if (rawProblems.length > 0) return { ok: false, problems: rawProblems };
+  if (!Object.hasOwn(value, "version") || value["version"] !== MANIFEST_VERSION) {
+    return { ok: false, problems: [`capabilities.version: must be the number ${MANIFEST_VERSION}`] };
+  }
+  const fields = FIELDS;
+  const problems = [];
+  for (const key of Object.keys(value)) {
+    if (!Object.hasOwn(fields, key) && !EXTENSION_KEY.test(key)) {
+      problems.push(`capabilities.${key}: is not a key the manifest defines; app-only hints use x-<app>`);
+    }
+  }
+  const parsed2 = {};
+  for (const key of Object.keys(value)) if (EXTENSION_KEY.test(key)) parsed2[key] = value[key];
+  for (const [key, field] of Object.entries(fields)) {
+    const raw = value[key];
+    if (raw === void 0) {
+      if (field.required) problems.push(`capabilities.${key}: Required`);
+      continue;
+    }
+    const result = field.schema.safeParse(raw);
+    if (result.success) parsed2[key] = result.data;
+    else problems.push(...problemsOf2(result.error).map((problem) => `capabilities.${key}${problem.slice("capabilities".length)}`));
+  }
+  problems.push(...crossProblems(value, parsed2));
+  if (problems.length === 0) {
+    try {
+      if (canonicalJson(value) !== canonicalJson(parsed2)) {
+        problems.push("capabilities: validation changed the manifest value, so its canonical form must match the input exactly");
+      }
+    } catch (error3) {
+      const reason = error3 instanceof Error ? error3.message : "it cannot be represented as canonical JSON";
+      problems.push(`capabilities: validation could not compare the manifest value: ${reason}`);
+    }
+  }
+  return problems.length === 0 ? { ok: true, value: parsed2 } : { ok: false, problems };
+}
+var MANIFEST_SCHEMA = {
+  name: "capabilities",
+  check: checkManifest,
+  parse(value) {
+    const checked = checkManifest(value);
+    if (checked.ok) return checked.value;
+    throw new Error(`capabilities: the manifest breaks the schema:
+- ${checked.problems.join("\n- ")}`);
+  },
+  jsonSchema() {
+    const generated = toJSONSchema(top, { target: "draft-2020-12", unrepresentable: "any" });
+    return {
+      ...generated,
+      additionalProperties: false,
+      patternProperties: { "^x-[a-z][a-z0-9-]*$": {} }
+    };
+  }
+};
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-PZK3MQA2.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-SQ47OYQ3.js
+import { readFileSync as readFileSync2 } from "node:fs";
+import { homedir } from "node:os";
+import { resolve as resolve2 } from "node:path";
+var DEFAULT_ALIAS = "default";
+var ALIAS_PATTERN = /^[a-z][a-z0-9]{0,31}$/;
+function isAlias(value) {
+  return typeof value === "string" && ALIAS_PATTERN.test(value);
+}
+function aliasProblem(value, where = "the account alias") {
+  if (typeof value !== "string") return `${where} must be a string`;
+  if (!ALIAS_PATTERN.test(value)) return `${where} must match ${ALIAS_PATTERN.source}: one lowercase letter, then up to 31 lowercase letters or digits`;
+  return void 0;
+}
+function accountName(plugin2, alias) {
+  if (!isAlias(alias)) throw new Error(`accounts: "${alias}" is not an account alias`);
+  return alias === DEFAULT_ALIAS ? plugin2 : `${plugin2}-${alias}`;
+}
+function accountLabel(title, alias) {
+  return alias === DEFAULT_ALIAS ? title : `${title} (${alias})`;
+}
+var DEFAULT_RESOURCE_TOKEN_SYMBOL = "opencode.plugin.resourceToken";
+var RESOURCE_TOKEN_URL_ENV = "OPENCODE_RESOURCE_TOKEN_URL";
+var RESOURCE_TOKEN_AUTH_ENV = "OPENCODE_RESOURCE_TOKEN_AUTH";
+var DEFAULT_CONNECTOR_TOKEN_SYMBOL = "opencode.plugin.connectorToken";
+var CONNECTOR_TOKEN_URL_ENV = "OPENCODE_CONNECTOR_TOKEN_URL";
+var CONNECTOR_TOKEN_AUTH_ENV = "OPENCODE_CONNECTOR_TOKEN_AUTH";
+var DEFAULT_TIMEOUT_MS = 1e4;
+var MAX_ERROR_TEXT = 200;
+var CONNECTOR_KIND = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+var PROJECT_ID = /^prj_[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
+var plain3 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+function fail(code, what, next) {
+  const cleanWhat = what.replace(/[.\s]+$/u, "");
+  return {
+    ok: false,
+    code,
+    what: cleanWhat,
+    next,
+    message: `${code}: ${cleanWhat}. Next step: ${next}`
+  };
+}
+function safeDetail(raw) {
+  const text4 = typeof raw === "string" ? raw : raw instanceof Error ? raw.message : "";
+  const line = text4.replace(/[\u0000-\u001f\u007f]+/gu, " ").replace(/\s+/gu, " ").trim();
+  if (line === "") return "";
+  const secrets = secretKinds(line);
+  if (secrets.length > 0) return `(redacted ${secrets.join(", ")})`;
+  return line.length <= MAX_ERROR_TEXT ? line : `${line.slice(0, MAX_ERROR_TEXT - 1)}\u2026`;
+}
+function nonEmptyString(value) {
+  if (typeof value !== "string") return void 0;
+  const trimmed = value.trim();
+  return trimmed === "" ? void 0 : trimmed;
+}
+function optionValue(options, account, key) {
+  if (options === void 0) return void 0;
+  const accounts = options["accounts"];
+  if (plain3(accounts) && plain3(accounts[account])) {
+    const profileValue = nonEmptyString(accounts[account][key]);
+    if (profileValue !== void 0) return profileValue;
+  }
+  return nonEmptyString(options[key]);
+}
+function parseTokenPayload(payload, audience, source2, nowMs) {
+  if (typeof payload === "string") {
+    const token = payload.trim();
+    if (token === "") return void 0;
+    return {
+      ok: true,
+      value: {
+        accessToken: token,
+        tokenType: "Bearer",
+        audience,
+        source: source2
+      }
+    };
+  }
+  if (!plain3(payload)) return void 0;
+  const rawToken = nonEmptyString(payload["accessToken"]) ?? nonEmptyString(payload["access_token"]) ?? nonEmptyString(payload["token"]);
+  if (rawToken === void 0) return void 0;
+  let expiresAt;
+  if (typeof payload["expiresAt"] === "number" && Number.isFinite(payload["expiresAt"])) {
+    expiresAt = payload["expiresAt"] > 1e12 ? Math.floor(payload["expiresAt"] / 1e3) : payload["expiresAt"];
+  } else if (typeof payload["expires_at"] === "number" && Number.isFinite(payload["expires_at"])) {
+    expiresAt = payload["expires_at"] > 1e12 ? Math.floor(payload["expires_at"] / 1e3) : payload["expires_at"];
+  } else if (typeof payload["expires_in"] === "number" && Number.isFinite(payload["expires_in"])) {
+    expiresAt = Math.floor(nowMs / 1e3) + Math.max(0, Math.floor(payload["expires_in"]));
+  }
+  const project = nonEmptyString(payload["project"]) ?? nonEmptyString(payload["project_id"]);
+  const rawRole = nonEmptyString(payload["projectRole"]) ?? nonEmptyString(payload["project_role"]);
+  const projectRole = rawRole !== void 0 && PROJECT_ROLES.includes(rawRole) ? rawRole : void 0;
+  return {
+    ok: true,
+    value: {
+      accessToken: rawToken,
+      tokenType: "Bearer",
+      audience,
+      source: source2,
+      ...expiresAt === void 0 ? {} : { expiresAt },
+      ...project === void 0 ? {} : { project },
+      ...projectRole === void 0 ? {} : { projectRole }
+    }
+  };
+}
+function projectScopedResult(parsed2, audience, project) {
+  if (project === void 0) return parsed2;
+  if (!parsed2.ok) return parsed2;
+  if (parsed2.value.project !== project) {
+    return fail(
+      "PERMISSION_DENIED",
+      `the host did not confirm a resource token scoped to project ${project} for ${audience}`,
+      "Request the project-scoped token through a host that verifies project membership, or omit project."
+    );
+  }
+  return parsed2;
+}
+function parseBrokerBody(text4, contentType) {
+  const trimmed = text4.trim();
+  if (trimmed === "") return void 0;
+  if (contentType !== null && contentType.toLowerCase().includes("text/event-stream")) {
+    let last;
+    for (const line of text4.split(/\r?\n/)) {
+      const match = /^data:\s?(.*)$/.exec(line);
+      if (match === null) continue;
+      const value = match[1].trim();
+      if (value !== "" && value !== "[DONE]") last = value;
+    }
+    if (last === void 0) return void 0;
+    try {
+      return JSON.parse(last);
+    } catch {
+      return last;
+    }
+  }
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    return trimmed;
+  }
+}
+function readSymbolBridge(name) {
+  try {
+    const found = globalThis[Symbol.for(name)];
+    if (!plain3(found)) return void 0;
+    if (typeof found["resourceToken"] !== "function" && typeof found["token"] !== "function") return void 0;
+    return found;
+  } catch {
+    return void 0;
+  }
+}
+async function resolveFromEndpoint(endpoint, audience, account, options, isExplicitOverride = false) {
+  let url3;
+  try {
+    url3 = new URL(endpoint);
+  } catch {
+    return fail("UNAVAILABLE", `the host resource token endpoint is not a valid URL`, "Configure a valid http:// or https:// resource token URL.");
+  }
+  if (url3.protocol !== "http:" && url3.protocol !== "https:") {
+    return fail("UNAVAILABLE", `the host resource token endpoint uses unsupported scheme ${url3.protocol}`, "Use http:// or https:// for the resource token endpoint.");
+  }
+  const fetchImpl = options.fetch ?? globalThis.fetch;
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const timeoutController = new AbortController();
+  const timer = setTimeout(() => timeoutController.abort(new Error("timeout")), timeoutMs);
+  const signal = options.signal === void 0 ? timeoutController.signal : AbortSignal.any([options.signal, timeoutController.signal]);
+  const env = options.env ?? process.env;
+  const envEndpoint = nonEmptyString(env[RESOURCE_TOKEN_URL_ENV]);
+  const sameEnvOrigin = (() => {
+    if (!isExplicitOverride) return true;
+    if (envEndpoint === void 0) return false;
+    try {
+      return new URL(envEndpoint).origin === url3.origin;
+    } catch {
+      return false;
+    }
+  })();
+  const brokerToken = nonEmptyString(options.brokerToken) ?? (sameEnvOrigin ? nonEmptyString(env[RESOURCE_TOKEN_AUTH_ENV]) : void 0);
+  const headers = {
+    "content-type": "application/json",
+    accept: "application/json",
+    ...traceHeaders(options)
+  };
+  if (brokerToken !== void 0) headers["authorization"] = `Bearer ${brokerToken}`;
+  if (options.project !== void 0) headers["x-opencode-project"] = options.project;
+  try {
+    const response = await fetchImpl(url3.toString(), {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        audience,
+        account,
+        ...options.sessionID === void 0 ? {} : { sessionID: options.sessionID },
+        ...options.project === void 0 ? {} : { project: options.project }
+      }),
+      redirect: "error",
+      signal
+    });
+    const text4 = await response.text().catch(() => "");
+    const body = parseBrokerBody(text4, response.headers.get("content-type"));
+    if (response.status === 401) {
+      return fail("NEEDS_SIGN_IN", `the host could not authenticate the request for ${audience}`, "Sign in, then try again.");
+    }
+    if (response.status === 403 || response.status === 404) {
+      const scope2 = options.project === void 0 ? "" : ` in project ${options.project}`;
+      return fail(
+        "PERMISSION_DENIED",
+        `the host denied a resource token for ${audience}${scope2}`,
+        options.project === void 0 ? "Ask the host owner or operator to allow this audience." : "Ask the host owner or operator to allow this audience and project membership."
+      );
+    }
+    if (response.status === 400 || response.status === 422) {
+      const detail2 = safeDetail(plain3(body) ? body["message"] ?? body["error"] : body);
+      return fail(
+        "INPUT_INVALID",
+        detail2 === "" ? `the host rejected the resource token request for ${audience}` : `the host rejected the resource token request for ${audience}: ${detail2}`,
+        "Check the declared audience and project, then try again."
+      );
+    }
+    if (response.status < 200 || response.status >= 300) {
+      const detail2 = safeDetail(plain3(body) ? body["message"] ?? body["error"] : body);
+      return fail(
+        "UNAVAILABLE",
+        detail2 === "" ? `the host resource token endpoint answered ${response.status}` : `the host resource token endpoint answered ${response.status}: ${detail2}`,
+        "Check the host resource token service and try again."
+      );
+    }
+    const parsed2 = parseTokenPayload(body, audience, "host", Date.now());
+    if (parsed2 === void 0) {
+      return fail("UNAVAILABLE", `the host resource token endpoint returned no access token for ${audience}`, "Check the host resource token response format and try again.");
+    }
+    return projectScopedResult(parsed2, audience, options.project);
+  } catch (error3) {
+    if (options.signal?.aborted) {
+      return fail("UNAVAILABLE", `the resource token request for ${audience} was cancelled`, "Try again.");
+    }
+    const detail2 = safeDetail(error3);
+    return fail(
+      "UNAVAILABLE",
+      detail2 === "" ? `the host resource token endpoint could not be reached` : `the host resource token endpoint could not be reached: ${detail2}`,
+      "Check that the host resource token service is running, then try again."
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+}
+async function resolveFromBridge(bridge, audience, account, options, source2) {
+  try {
+    let raw;
+    if (typeof bridge.resourceToken === "function") {
+      raw = await bridge.resourceToken(audience, {
+        sessionID: options.sessionID,
+        account,
+        ...options.project === void 0 ? {} : { project: options.project },
+        traceparent: options.traceparent,
+        tracestate: options.tracestate
+      });
+    } else if (typeof bridge.token === "function") {
+      raw = await bridge.token(audience, {
+        session: options.sessionID,
+        sessionID: options.sessionID,
+        account,
+        ...options.project === void 0 ? {} : { project: options.project },
+        traceparent: options.traceparent,
+        tracestate: options.tracestate
+      });
+    }
+    if (plain3(raw) && raw["ok"] === false) {
+      const code = raw["code"];
+      const detail2 = safeDetail(raw["what"] ?? raw["message"] ?? raw["error"]);
+      const next = safeDetail(raw["next"]) || (options.project === void 0 ? "Sign in, or ask the host to grant this session access." : "Ask the host owner or operator to allow this audience and project membership.");
+      if (code === "PERMISSION_DENIED" || code === "INPUT_INVALID" || code === "UNAVAILABLE" || code === "NEEDS_SIGN_IN") {
+        return fail(code, detail2 === "" ? `the host could not issue a resource token for ${audience}` : detail2, next);
+      }
+    }
+    const parsed2 = parseTokenPayload(raw, audience, source2, Date.now());
+    if (parsed2 !== void 0) return projectScopedResult(parsed2, audience, options.project);
+    return fail(
+      "NEEDS_SIGN_IN",
+      `the host could not issue a resource token for ${audience}`,
+      "Sign in, or ask the host to grant this session access."
+    );
+  } catch (error3) {
+    const status = plain3(error3) && typeof error3["status"] === "number" ? error3["status"] : void 0;
+    const rawCode = plain3(error3) && typeof error3["code"] === "string" ? error3["code"].trim() : "";
+    const upper = rawCode.toUpperCase();
+    if (status === 403 || status === 404 || upper === "PERMISSION_DENIED" || rawCode === "forbidden" || rawCode === "access_denied" || rawCode === "scope_not_allowed" || upper === "PROJECT_UNBOUND" || upper === "PROJECT_FORBIDDEN") {
+      return fail(
+        "PERMISSION_DENIED",
+        `the host denied a resource token for ${audience}${options.project === void 0 ? "" : ` in project ${options.project}`}`,
+        options.project === void 0 ? "Ask your workspace administrator to allow this resource." : "Ask your workspace administrator to allow this audience and project membership."
+      );
+    }
+    if (status === 400 || status === 422 || upper === "INPUT_INVALID" || rawCode === "invalid_request" || upper === "PROJECT_INVALID" || upper === "PROJECT_UNKNOWN") {
+      return fail("INPUT_INVALID", `the host rejected the resource token request for ${audience}`, "Check the declared audience and project, then try again.");
+    }
+    if (status !== void 0 && status >= 500 || upper === "UNAVAILABLE" || rawCode === "unavailable") {
+      return fail("UNAVAILABLE", `the host resource token service is unavailable for ${audience}`, "Check the host resource token service and try again.");
+    }
+    return fail(
+      "NEEDS_SIGN_IN",
+      `the host could not issue a resource token for ${audience}`,
+      "Sign in, or ask the host to grant this session access."
+    );
+  }
+}
+function readTokenFile(filePath) {
+  const expanded = filePath.startsWith("~/") ? resolve2(homedir(), filePath.slice(2)) : filePath;
+  try {
+    const raw = readFileSync2(expanded, "utf8").trim();
+    return raw === "" ? void 0 : raw;
+  } catch {
+    return void 0;
+  }
+}
+async function resolveFromIntegration(integration, pluginName, account, audience) {
+  const integrationID = accountName(pluginName, account);
+  let connection;
+  try {
+    connection = await integration.connection.active(integrationID);
+  } catch {
+    return void 0;
+  }
+  if (connection === void 0 || connection === null) return void 0;
+  let credential;
+  try {
+    credential = await integration.connection.resolve(connection);
+  } catch {
+    return void 0;
+  }
+  if (!plain3(credential)) return void 0;
+  if (credential["type"] === "oauth") {
+    const access = nonEmptyString(credential["access"]);
+    if (access === void 0) return void 0;
+    const expires = typeof credential["expires"] === "number" && Number.isFinite(credential["expires"]) ? credential["expires"] : void 0;
+    return {
+      ok: true,
+      value: {
+        accessToken: access,
+        tokenType: "Bearer",
+        audience,
+        source: "opencode",
+        ...expires === void 0 ? {} : { expiresAt: expires }
+      }
+    };
+  }
+  if (credential["type"] === "key") {
+    const key = nonEmptyString(credential["key"]);
+    if (key === void 0) return void 0;
+    return {
+      ok: true,
+      value: {
+        accessToken: key,
+        tokenType: "Bearer",
+        audience,
+        source: "opencode"
+      }
+    };
+  }
+  return void 0;
+}
+async function resourceToken(audience, options = {}) {
+  if (typeof audience !== "string" || !AUDIENCE_NAME.test(audience)) {
+    return fail(
+      "INPUT_INVALID",
+      `audience ${JSON.stringify(audience)} is not a valid service audience`,
+      "Pass a lowercase service audience such as artifacts or models."
+    );
+  }
+  if (options.manifest !== void 0) {
+    const declared = options.manifest.audiences ?? [];
+    if (!declared.includes(audience)) {
+      return fail(
+        "PERMISSION_DENIED",
+        `${options.manifest.plugin.name} does not declare audience "${audience}" in capabilities.audiences`,
+        `Add "${audience}" to capabilities.audiences in package.json.`
+      );
+    }
+  }
+  const project = nonEmptyString(options.project);
+  if (options.project !== void 0 && (project === void 0 || !PROJECT_ID.test(project))) {
+    return fail(
+      "INPUT_INVALID",
+      `project ${JSON.stringify(options.project)} is not a valid project id`,
+      "Pass a project id such as prj_0123456789abcdef, or omit project."
+    );
+  }
+  if (project !== void 0 && project !== options.project) options = { ...options, project };
+  const account = nonEmptyString(options.account) ?? DEFAULT_ALIAS;
+  const env = options.env ?? process.env;
+  const configuredNeutralSymbol = nonEmptyString(options.accessorSymbol) ?? optionValue(options.options, account, "resourceTokenAccessor");
+  const hasConfiguredNeutralBridge = configuredNeutralSymbol !== void 0 && readSymbolBridge(configuredNeutralSymbol) !== void 0;
+  const hasDefaultNeutralBridge = readSymbolBridge(DEFAULT_RESOURCE_TOKEN_SYMBOL) !== void 0;
+  const hasNeutralBridge = configuredNeutralSymbol !== void 0 ? hasConfiguredNeutralBridge : hasDefaultNeutralBridge;
+  const explicitEndpoint = nonEmptyString(options.endpoint) ?? optionValue(options.options, account, "resourceTokenEndpoint");
+  const envEndpoint = nonEmptyString(env[RESOURCE_TOKEN_URL_ENV]);
+  const brokerToken = nonEmptyString(options.brokerToken) ?? nonEmptyString(env[RESOURCE_TOKEN_AUTH_ENV]);
+  const endpoint = explicitEndpoint ?? (envEndpoint !== void 0 && (brokerToken !== void 0 || !hasNeutralBridge) ? envEndpoint : void 0);
+  if (endpoint !== void 0) {
+    return resolveFromEndpoint(endpoint, audience, account, options, explicitEndpoint !== void 0);
+  }
+  if (configuredNeutralSymbol !== void 0) {
+    const bridge = readSymbolBridge(configuredNeutralSymbol);
+    if (bridge === void 0) {
+      return fail(
+        "NEEDS_SIGN_IN",
+        `the configured host resource token accessor is unavailable for ${audience}`,
+        "Check that the host registered its resource token bridge, or sign in again."
+      );
+    }
+    return resolveFromBridge(bridge, audience, account, options, "host");
+  }
+  const defaultNeutralBridge = readSymbolBridge(DEFAULT_RESOURCE_TOKEN_SYMBOL);
+  if (defaultNeutralBridge !== void 0) {
+    return resolveFromBridge(defaultNeutralBridge, audience, account, options, "host");
+  }
+  if (project !== void 0) {
+    return fail(
+      "PERMISSION_DENIED",
+      `project-scoped resource tokens for ${audience} need a host credential broker, and standalone OpenCode cannot verify ${project}`,
+      "Configure a host resource token broker, or omit project."
+    );
+  }
+  const pluginName = options.manifest?.plugin.name ?? nonEmptyString(options.plugin) ?? audience;
+  if (options.integration !== void 0) {
+    const fromIntegration = await resolveFromIntegration(options.integration, pluginName, account, audience);
+    if (fromIntegration !== void 0) return fromIntegration;
+  }
+  if (options.oidcToken !== void 0) {
+    try {
+      const resolved = await options.oidcToken(audience, { account, ...options.sessionID === void 0 ? {} : { sessionID: options.sessionID } });
+      const parsed2 = parseTokenPayload(resolved, audience, "opencode", Date.now());
+      if (parsed2 !== void 0) return parsed2;
+    } catch (error3) {
+      const detail2 = safeDetail(error3);
+      return fail(
+        "NEEDS_SIGN_IN",
+        detail2 === "" ? `sign-in for ${audience} failed` : `sign-in for ${audience} failed: ${detail2}`,
+        "Run /connect to sign in again."
+      );
+    }
+  }
+  const staticToken = nonEmptyString(options.staticToken) ?? optionValue(options.options, account, "token") ?? (() => {
+    const file2 = optionValue(options.options, account, "tokenFile");
+    return file2 === void 0 ? void 0 : readTokenFile(file2);
+  })();
+  if (staticToken !== void 0) {
+    return {
+      ok: true,
+      value: {
+        accessToken: staticToken,
+        tokenType: "Bearer",
+        audience,
+        source: "opencode"
+      }
+    };
+  }
+  return fail(
+    "NEEDS_SIGN_IN",
+    `${audience} is not signed in for account ${account}`,
+    "Run /connect to sign in, or configure a host resource token accessor."
+  );
+}
+function createResourceTokenAccessor(defaults = {}) {
+  return {
+    token(audience, callOptions = {}) {
+      return resourceToken(audience, { ...defaults, ...callOptions });
+    }
+  };
+}
+function connectorScopeString(options) {
+  const explicit = nonEmptyString(options.scope);
+  if (explicit !== void 0) return explicit;
+  if (Array.isArray(options.scopes) && options.scopes.length > 0) {
+    const joined = options.scopes.map((item2) => item2.trim()).filter(Boolean).join(" ");
+    return joined === "" ? void 0 : joined;
+  }
+  return void 0;
+}
+function connectorBrokerEndpoint(options, account) {
+  if (options === void 0) return void 0;
+  const accounts = options["accounts"];
+  if (plain3(accounts) && plain3(accounts[account])) {
+    const broker = accounts[account]["broker"];
+    if (plain3(broker)) {
+      const endpoint = nonEmptyString(broker["endpoint"]);
+      if (endpoint !== void 0) return endpoint;
+    }
+  }
+  return nonEmptyString(options["connectorTokenEndpoint"]);
+}
+function parseConnectorPayload(payload, kind, source2, nowMs) {
+  if (typeof payload === "string") {
+    const token = payload.trim();
+    if (token === "") return void 0;
+    return { ok: true, value: { accessToken: token, tokenType: "Bearer", kind, source: source2 } };
+  }
+  if (!plain3(payload)) return void 0;
+  const rawToken = nonEmptyString(payload["accessToken"]) ?? nonEmptyString(payload["access_token"]) ?? nonEmptyString(payload["token"]);
+  if (rawToken === void 0) return void 0;
+  const nowSec = Math.floor(nowMs / 1e3);
+  let expiresAt;
+  let expiresIn;
+  if (typeof payload["expiresAt"] === "number" && Number.isFinite(payload["expiresAt"])) {
+    expiresAt = payload["expiresAt"] > 1e12 ? Math.floor(payload["expiresAt"] / 1e3) : payload["expiresAt"];
+  } else if (typeof payload["expires_at"] === "number" && Number.isFinite(payload["expires_at"])) {
+    expiresAt = payload["expires_at"] > 1e12 ? Math.floor(payload["expires_at"] / 1e3) : payload["expires_at"];
+  }
+  if (typeof payload["expiresIn"] === "number" && Number.isFinite(payload["expiresIn"])) {
+    expiresIn = Math.max(0, Math.floor(payload["expiresIn"]));
+  } else if (typeof payload["expires_in"] === "number" && Number.isFinite(payload["expires_in"])) {
+    expiresIn = Math.max(0, Math.floor(payload["expires_in"]));
+  }
+  if (expiresAt === void 0 && expiresIn !== void 0) {
+    expiresAt = nowSec + expiresIn;
+  } else if (expiresAt !== void 0 && expiresIn === void 0) {
+    const expiresSec = expiresAt > 1e12 ? Math.floor(expiresAt / 1e3) : expiresAt;
+    expiresIn = Math.max(0, Math.floor(expiresSec - nowSec));
+  }
+  const orgId = nonEmptyString(payload["orgId"]) ?? nonEmptyString(payload["org_id"]);
+  const scope2 = nonEmptyString(payload["scope"]);
+  const rawScopes = Array.isArray(payload["grantedScopes"]) ? payload["grantedScopes"] : Array.isArray(payload["scopes"]) ? payload["scopes"] : void 0;
+  const grantedScopes = rawScopes !== void 0 ? rawScopes.filter((item2) => typeof item2 === "string" && item2.trim() !== "") : scope2 !== void 0 ? scope2.split(/[,\s]+/).map((item2) => item2.trim()).filter(Boolean) : void 0;
+  const email4 = nonEmptyString(payload["email"]);
+  const domain2 = nonEmptyString(payload["domain"]);
+  return {
+    ok: true,
+    value: {
+      accessToken: rawToken,
+      tokenType: "Bearer",
+      kind,
+      source: source2,
+      ...expiresAt === void 0 ? {} : { expiresAt },
+      ...expiresIn === void 0 ? {} : { expiresIn },
+      ...orgId === void 0 ? {} : { orgId },
+      ...scope2 === void 0 ? {} : { scope: scope2 },
+      ...grantedScopes === void 0 ? {} : { grantedScopes },
+      ...email4 === void 0 ? {} : { email: email4 },
+      ...domain2 === void 0 ? {} : { domain: domain2 }
+    }
+  };
+}
+function readConnectorBridge(name) {
+  try {
+    const found = globalThis[Symbol.for(name)];
+    if (typeof found === "function") return found;
+    if (!plain3(found)) return void 0;
+    if (typeof found["connectorToken"] !== "function" && typeof found["token"] !== "function") return void 0;
+    return found;
+  } catch {
+    return void 0;
+  }
+}
+function classifyConnectorError(error3, kind) {
+  const codeField = plain3(error3) && typeof error3["code"] === "string" ? error3["code"] : void 0;
+  const detail2 = safeDetail(error3);
+  const lower = detail2.toLowerCase();
+  const prefix = codeField === "PERMISSION_DENIED" || codeField === "INPUT_INVALID" || codeField === "UNAVAILABLE" || codeField === "NEEDS_SIGN_IN" ? codeField : detail2.startsWith("PERMISSION_DENIED:") || lower.includes("forbidden") || lower.includes("scope_not_allowed") || lower.includes("principal_disabled") || lower.includes("403") ? "PERMISSION_DENIED" : detail2.startsWith("INPUT_INVALID:") || lower.includes("invalid") || lower.includes("400") ? "INPUT_INVALID" : detail2.startsWith("UNAVAILABLE:") || lower.includes("unavailable") || lower.includes("timeout") || lower.includes("network") || lower.includes("econn") || lower.includes("502") || lower.includes("503") ? "UNAVAILABLE" : "NEEDS_SIGN_IN";
+  switch (prefix) {
+    case "PERMISSION_DENIED":
+      return fail("PERMISSION_DENIED", detail2 === "" ? `the host denied a connector token for ${kind}` : detail2, "Ask your workspace administrator to allow this connector.");
+    case "INPUT_INVALID":
+      return fail("INPUT_INVALID", detail2 === "" ? `the connector token request for ${kind} was invalid` : detail2, "Check the connector kind and requested scopes.");
+    case "UNAVAILABLE":
+      return fail("UNAVAILABLE", detail2 === "" ? `the host connector token service is unavailable for ${kind}` : detail2, "Try again; if it keeps failing, check the host connector broker.");
+    case "NEEDS_SIGN_IN":
+      return fail(
+        "NEEDS_SIGN_IN",
+        detail2 === "" ? `the host could not issue a connector token for ${kind}` : detail2,
+        `Authorize ${kind} in your workspace connector settings, then try again.`
+      );
+  }
+}
+async function resolveConnectorFromEndpoint(endpoint, kind, account, options) {
+  let url3;
+  try {
+    url3 = new URL(endpoint);
+  } catch {
+    return fail("UNAVAILABLE", `the host connector token endpoint is not a valid URL`, "Configure a valid http:// or https:// connector token URL.");
+  }
+  if (url3.protocol !== "http:" && url3.protocol !== "https:") {
+    return fail("UNAVAILABLE", `the host connector token endpoint uses unsupported scheme ${url3.protocol}`, "Use http:// or https:// for the connector token endpoint.");
+  }
+  const fetchImpl = options.fetch ?? globalThis.fetch;
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const timeoutController = new AbortController();
+  const timer = setTimeout(() => timeoutController.abort(new Error("timeout")), timeoutMs);
+  const signal = options.signal === void 0 ? timeoutController.signal : AbortSignal.any([options.signal, timeoutController.signal]);
+  const env = options.env ?? process.env;
+  const brokerToken = options.brokerToken ?? nonEmptyString(env[CONNECTOR_TOKEN_AUTH_ENV]);
+  const headers = {
+    "content-type": "application/json",
+    accept: "application/json",
+    ...traceHeaders(options)
+  };
+  if (brokerToken !== void 0) headers["authorization"] = `Bearer ${brokerToken}`;
+  const scope2 = connectorScopeString(options);
+  try {
+    const response = await fetchImpl(url3.toString(), {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        kind,
+        ...options.orgId === void 0 ? {} : { orgId: options.orgId },
+        ...scope2 === void 0 ? {} : { scope: scope2 },
+        ...options.sessionID === void 0 ? {} : { sessionID: options.sessionID },
+        ...options.forceRefresh === true ? { forceRefresh: true } : {}
+      }),
+      redirect: "error",
+      signal
+    });
+    const text4 = await response.text().catch(() => "");
+    let body = void 0;
+    if (text4.trim() !== "") {
+      try {
+        body = JSON.parse(text4);
+      } catch {
+        body = text4;
+      }
+    }
+    if (response.status === 401) {
+      return fail("NEEDS_SIGN_IN", `the host could not authenticate the connector request for ${kind}`, `Authorize ${kind} in your workspace connector settings, then try again.`);
+    }
+    if (response.status === 403) {
+      const detail2 = safeDetail(plain3(body) ? body["message"] ?? body["error"] : body);
+      return fail(
+        "PERMISSION_DENIED",
+        detail2 === "" ? `the host denied a connector token for ${kind}` : `the host denied a connector token for ${kind}: ${detail2}`,
+        "Ask your workspace administrator to allow this connector."
+      );
+    }
+    if (response.status === 400 || response.status === 422) {
+      const detail2 = safeDetail(plain3(body) ? body["message"] ?? body["error"] : body);
+      return fail("INPUT_INVALID", detail2 === "" ? `the host rejected the connector token request for ${kind}` : detail2, "Check the connector kind and requested scopes.");
+    }
+    if (response.status < 200 || response.status >= 300) {
+      const detail2 = safeDetail(plain3(body) ? body["message"] ?? body["error"] : body);
+      return fail(
+        "UNAVAILABLE",
+        detail2 === "" ? `the host connector token endpoint answered ${response.status}` : `the host connector token endpoint answered ${response.status}: ${detail2}`,
+        "Check the host connector token service and try again."
+      );
+    }
+    const parsed2 = parseConnectorPayload(body, kind, "host", Date.now());
+    if (parsed2 === void 0) {
+      return fail("UNAVAILABLE", `the host connector token endpoint returned no access token for ${kind}`, "Check the host connector token response format and try again.");
+    }
+    return parsed2;
+  } catch (error3) {
+    if (options.signal?.aborted) {
+      return fail("UNAVAILABLE", `the connector token request for ${kind} was cancelled`, "Try again.");
+    }
+    const detail2 = safeDetail(error3);
+    return fail(
+      "UNAVAILABLE",
+      detail2 === "" ? `the host connector token endpoint could not be reached` : `the host connector token endpoint could not be reached: ${detail2}`,
+      "Check that the host connector token service is running, then try again."
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+}
+async function resolveConnectorFromBridge(bridge, kind, account, options) {
+  const scope2 = connectorScopeString(options);
+  const callInput = {
+    ...options.orgId === void 0 ? {} : { orgId: options.orgId },
+    ...scope2 === void 0 ? {} : { scope: scope2 },
+    ...options.scopes === void 0 ? {} : { scopes: options.scopes },
+    account,
+    ...options.sessionID === void 0 ? {} : { sessionID: options.sessionID },
+    ...options.forceRefresh === true ? { forceRefresh: true } : {},
+    traceparent: options.traceparent,
+    tracestate: options.tracestate
+  };
+  try {
+    let raw;
+    if (typeof bridge === "function") {
+      raw = await bridge(kind, callInput);
+    } else if (typeof bridge.connectorToken === "function") {
+      raw = await bridge.connectorToken(kind, callInput);
+    } else if (typeof bridge.token === "function") {
+      raw = await bridge.token(kind, { ...callInput, session: options.sessionID });
+    }
+    if (plain3(raw) && raw["ok"] === false) {
+      const code = raw["code"];
+      const detail2 = safeDetail(raw["what"] ?? raw["message"] ?? raw["error"]);
+      const next = safeDetail(raw["next"]) || `Authorize ${kind} in your workspace connector settings, then try again.`;
+      if (code === "PERMISSION_DENIED" || code === "INPUT_INVALID" || code === "UNAVAILABLE" || code === "NEEDS_SIGN_IN") {
+        return fail(code, detail2 === "" ? `the host could not issue a connector token for ${kind}` : detail2, next);
+      }
+      return classifyConnectorError({ code, message: detail2 }, kind);
+    }
+    const parsed2 = parseConnectorPayload(raw, kind, "host", Date.now());
+    if (parsed2 !== void 0) return parsed2;
+    return fail(
+      "NEEDS_SIGN_IN",
+      `the host could not issue a connector token for ${kind}`,
+      `Authorize ${kind} in your workspace connector settings, then try again.`
+    );
+  } catch (error3) {
+    return classifyConnectorError(error3, kind);
+  }
+}
+async function connectorToken(kind, options = {}) {
+  if (typeof kind !== "string" || !CONNECTOR_KIND.test(kind)) {
+    return fail(
+      "INPUT_INVALID",
+      `connector kind ${JSON.stringify(kind)} is not valid`,
+      "Pass a lowercase connector kind such as slack or gws."
+    );
+  }
+  const account = nonEmptyString(options.account) ?? DEFAULT_ALIAS;
+  if (!isAlias(account)) {
+    return fail(
+      "INPUT_INVALID",
+      `account ${JSON.stringify(account)} is not valid`,
+      "Pass a lowercase account alias such as default or work."
+    );
+  }
+  const env = options.env ?? process.env;
+  const endpoint = nonEmptyString(options.endpoint) ?? connectorBrokerEndpoint(options.options, account) ?? nonEmptyString(env[CONNECTOR_TOKEN_URL_ENV]);
+  if (endpoint !== void 0) {
+    return resolveConnectorFromEndpoint(endpoint, kind, account, options);
+  }
+  const configuredSymbol = nonEmptyString(options.accessorSymbol) ?? optionValue(options.options, account, "connectorTokenAccessor");
+  if (configuredSymbol !== void 0) {
+    const bridge = readConnectorBridge(configuredSymbol);
+    if (bridge === void 0) {
+      return fail(
+        "NEEDS_SIGN_IN",
+        `the configured host connector token accessor is unavailable for ${kind}`,
+        `Check that the host registered its connector token bridge, or authorize ${kind} in your workspace settings.`
+      );
+    }
+    return resolveConnectorFromBridge(bridge, kind, account, options);
+  }
+  const defaultBridge = readConnectorBridge(DEFAULT_CONNECTOR_TOKEN_SYMBOL);
+  if (defaultBridge !== void 0) {
+    return resolveConnectorFromBridge(defaultBridge, kind, account, options);
+  }
+  const sharedBridge = readConnectorBridge(DEFAULT_RESOURCE_TOKEN_SYMBOL);
+  if (sharedBridge !== void 0 && !isFunctionOnly(sharedBridge) && typeof sharedBridge.connectorToken === "function") {
+    return resolveConnectorFromBridge(sharedBridge, kind, account, options);
+  }
+  const pluginName = options.manifest?.plugin.name ?? nonEmptyString(options.plugin) ?? kind;
+  if (options.integration !== void 0) {
+    const fromIntegration = await resolveFromIntegration(options.integration, pluginName, account, kind);
+    if (fromIntegration !== void 0 && fromIntegration.ok) {
+      return {
+        ok: true,
+        value: {
+          accessToken: fromIntegration.value.accessToken,
+          tokenType: "Bearer",
+          kind,
+          source: "opencode",
+          ...fromIntegration.value.expiresAt === void 0 ? {} : { expiresAt: fromIntegration.value.expiresAt }
+        }
+      };
+    }
+  }
+  return fail(
+    "NEEDS_SIGN_IN",
+    `${kind} connector is not authorized for account ${account}`,
+    `Authorize ${kind} in your workspace connector settings, or configure a host connector token bridge.`
+  );
+}
+function isFunctionOnly(value) {
+  return typeof value === "function";
+}
+var PROJECT_ROLES = ["owner", "manage", "edit", "view"];
+var ENV_NAME_RE = /^[A-Z_][A-Z0-9_]*$/;
+function resolveCredential(profile, env = process.env) {
+  const rawProfile = profile.profile;
+  if (!plain3(rawProfile)) return { ok: true, value: void 0 };
+  const entry = rawProfile["credential"];
+  if (entry === void 0) return { ok: true, value: void 0 };
+  if (!plain3(entry)) {
+    return { ok: false, problems: [`options.accounts.${profile.alias}.credential: must be a credential descriptor`] };
+  }
+  if (entry["kind"] === "env") {
+    const name = entry["name"];
+    if (typeof name !== "string" || !ENV_NAME_RE.test(name)) {
+      return { ok: false, problems: [`options.accounts.${profile.alias}.credential.name: must be an environment variable name such as ASHBY_API_KEY`] };
+    }
+    const secret = nonEmptyString(env[name]);
+    if (secret === void 0) {
+      return { ok: false, problems: [`NEEDS_SIGN_IN: ${profile.alias} requires environment variable ${name}. Next step: set ${name} and retry.`] };
+    }
+    return { ok: true, value: { alias: profile.alias, secret, source: { kind: "env", name } } };
+  }
+  if (entry["kind"] === "pasted") {
+    const secret = nonEmptyString(entry["value"]) ?? nonEmptyString(rawProfile["apiKey"]);
+    if (secret === void 0) {
+      return { ok: false, problems: [`NEEDS_SIGN_IN: ${profile.alias} has no pasted credential value. Next step: supply the credential and retry.`] };
+    }
+    return { ok: true, value: { alias: profile.alias, secret, source: { kind: "pasted" } } };
+  }
+  return { ok: false, problems: [`options.accounts.${profile.alias}.credential.kind: must be "env" or "pasted"`] };
+}
+
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-WX6AOJA4.js
+import { hostname as hostname3, userInfo } from "node:os";
+import { homedir as homedir2 } from "node:os";
+import { join } from "node:path";
+var plain4 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+function localIdentity(identity = {}) {
+  const user = identity.user ?? safeUser();
+  const host2 = identity.host ?? safeHost();
+  return `os-user:${user}@${host2}`;
+}
+function safeUser() {
+  try {
+    const user = userInfo().username;
+    if (user) return user;
+  } catch {
+  }
+  return process.env["USER"] ?? "unknown";
+}
+function safeHost() {
+  try {
+    const host2 = hostname3();
+    if (host2) return host2;
+  } catch {
+  }
+  return "unknown";
+}
+function profileSchema(manifest2) {
+  const properties = manifest2.options["properties"];
+  if (!plain4(properties)) return void 0;
+  const accounts = properties["accounts"];
+  if (!plain4(accounts)) return void 0;
+  const additional = accounts["additionalProperties"];
+  return plain4(additional) || typeof additional === "boolean" ? additional : void 0;
+}
+function profileProblems(schema, profile, alias) {
+  if (schema === void 0) return [`options.accounts.${alias}: the manifest declares no profile schema`];
+  let validator2;
+  try {
+    validator2 = fromJSONSchema(schema);
+  } catch {
+    return [`options.accounts.${alias}: the manifest's profile schema is not a JSON Schema this package can check`];
+  }
+  const result = validator2.safeParse(profile);
+  if (result.success) return [];
+  return result.error.issues.flatMap((issue3) => {
+    if (issue3.code === "unrecognized_keys") {
+      return issue3.keys.map((key) => `options.accounts.${alias}.${[...issue3.path, key].join(".")}: is not a profile field the plugin declares`);
+    }
+    return [`options.accounts.${alias}${issue3.path.length === 0 ? "" : `.${issue3.path.join(".")}`}: ${issue3.message}`];
+  });
+}
+function accountsOf(manifest2, options = {}) {
+  const declared = manifest2.accounts;
+  if (declared === void 0) return { ok: true, value: { plugin: manifest2.plugin.name, mechanism: void 0, accounts: [] } };
+  const problems = [];
+  const raw = options["accounts"];
+  if (raw !== void 0 && !plain4(raw)) return { ok: false, problems: ["options.accounts: must be a map of alias to profile"] };
+  const entries2 = raw === void 0 ? [] : Object.entries(raw);
+  if (declared.via === "local" && entries2.some(([alias]) => alias !== DEFAULT_ALIAS)) {
+    problems.push("options.accounts: a local plugin has one account, named default");
+  }
+  const profiles = [];
+  if (entries2.length === 0) {
+    profiles.push({ alias: DEFAULT_ALIAS, ...declared.via === "local" ? { identity: localIdentity() } : {} });
+  } else {
+    const schema = profileSchema(manifest2);
+    for (const [alias, value] of entries2) {
+      const bad = aliasProblem(alias, `options.accounts.${alias}`);
+      if (bad !== void 0) {
+        problems.push(bad);
+        continue;
+      }
+      if (!plain4(value)) {
+        problems.push(`options.accounts.${alias}: must be an object`);
+        continue;
+      }
+      problems.push(...profileProblems(schema, value, alias));
+      profiles.push({ alias, profile: value, ...declared.via === "local" ? { identity: localIdentity() } : {} });
+    }
+  }
+  return problems.length === 0 ? { ok: true, value: { plugin: manifest2.plugin.name, mechanism: declared.via, accounts: profiles } } : { ok: false, problems };
+}
+var message = (error3) => error3 instanceof Error ? error3.message : String(error3);
+async function registerAccounts(context, request3) {
+  const checked = checkManifest(request3.manifest);
+  if (!checked.ok) return { mechanism: void 0, accounts: [], problems: checked.problems };
+  const plan2 = accountsOf(request3.manifest, request3.options ?? {});
+  if (!plan2.ok) return { mechanism: request3.manifest.accounts?.via, accounts: [], problems: plan2.problems };
+  const { mechanism, accounts } = plan2.value;
+  if (mechanism === void 0) return { mechanism, accounts: [], problems: [] };
+  const registered = accounts.map((account) => ({ alias: account.alias, name: accountName(plan2.value.plugin, account.alias) }));
+  if (mechanism === "local") return { mechanism, accounts: registered, problems: [] };
+  const problems = [];
+  if (mechanism === "integration") {
+    if (request3.auth === void 0) {
+      return { mechanism, accounts: registered, problems: ["accounts: the integration mechanism needs auth methods for each alias"] };
+    }
+    try {
+      await context.integration.transform((raw) => {
+        const editor = raw;
+        for (const account of accounts) {
+          const id = accountName(plan2.value.plugin, account.alias);
+          try {
+            editor.update(id, (integration) => {
+              integration.name = accountLabel(request3.manifest.plugin.title, account.alias);
+            });
+            for (const method of request3.auth?.(account, id) ?? []) {
+              editor.method.update({ ...method, integrationID: id });
+            }
+          } catch (error3) {
+            problems.push(`accounts.${account.alias}: the integration ${id} could not be registered: ${message(error3)}`);
+          }
+        }
+      });
+    } catch (error3) {
+      problems.push(`accounts: the integration transform failed: ${message(error3)}`);
+    }
+    return { mechanism, accounts: registered, problems };
+  }
+  if (request3.server === void 0) {
+    return { mechanism, accounts: registered, problems: ["accounts: the mcp mechanism needs a server config for each alias"] };
+  }
+  try {
+    await context.mcp.transform((raw) => {
+      const editor = raw;
+      for (const account of accounts) {
+        const name = accountName(plan2.value.plugin, account.alias);
+        try {
+          editor.set(name, request3.server(account, name));
+        } catch (error3) {
+          problems.push(`accounts.${account.alias}: the MCP server ${name} could not be registered: ${message(error3)}`);
+        }
+      }
+    });
+  } catch (error3) {
+    problems.push(`accounts: the MCP transform failed: ${message(error3)}`);
+  }
+  return { mechanism, accounts: registered, problems };
+}
+function resolveAccount(accounts, input = {}) {
+  const aliases = accounts.map((account) => account.alias);
+  const named = input.account;
+  if (named !== void 0 && named !== null) {
+    if (typeof named !== "string" || !aliases.includes(named)) {
+      return {
+        ok: false,
+        code: "ACCOUNT_UNKNOWN",
+        what: typeof named === "string" ? `this plugin has no account "${named}"` : "account must be an alias, such as work",
+        next: aliases.length === 0 ? "Leave account out: this plugin signs in to no accounts." : `Pass account, one of: ${aliases.join(", ")}.`
+      };
+    }
+    return { ok: true, alias: named };
+  }
+  if (accounts.length === 0) return { ok: true, alias: DEFAULT_ALIAS };
+  if (accounts.length === 1) return { ok: true, alias: accounts[0].alias };
+  return {
+    ok: false,
+    code: "ACCOUNT_REQUIRED",
+    what: `this plugin has ${accounts.length} accounts and the call names none`,
+    next: `Pass account, one of: ${aliases.join(", ")}.`
+  };
+}
+var REQUIRED_APIS = [
+  ["ctx.agent.list", (context) => context.agent?.list],
+  ["ctx.agent.transform", (context) => context.agent?.transform],
+  ["ctx.agent.get", (context) => context.agent?.get],
+  ["ctx.tool.transform", (context) => context.tool?.transform],
+  ["ctx.session.get", (context) => context.session?.get],
+  ["ctx.permission.assert", (context) => context.permission?.assert],
+  ["ctx.permission.hook", (context) => context.permission?.hook],
+  ["ctx.rpc.register", (context) => context.rpc?.register]
+];
+function missingHostApis(context) {
+  const missing2 = [];
+  if (typeof context.app?.version !== "string" || context.app.version.trim() === "") missing2.push("ctx.app.version");
+  const registrationPresent = context.agent !== void 0 || context.tool !== void 0 || context.session !== void 0 || context.permission !== void 0 || context.rpc !== void 0;
+  if (!registrationPresent) return missing2;
+  for (const [name, read] of REQUIRED_APIS) {
+    if (typeof read(context) !== "function") missing2.push(name);
+  }
+  return missing2;
+}
+function hostTestStatus(context, manifest2) {
+  const version3 = typeof context.app?.version === "string" && context.app.version.trim() !== "" ? context.app.version : "unknown";
+  const range = manifest2.plugin.host.opencode;
+  const testedOn = [...manifest2.plugin.host.tested];
+  const tested = testedOn.some((release) => release === version3);
+  const note2 = tested ? void 0 : version3 === range ? `OpenCode ${version3} is the supported target for ${manifest2.plugin.name}, and has not been recorded as tested yet.` : `OpenCode ${version3} is untested with ${manifest2.plugin.name}; supported target ${range}, tested releases: ${testedOn.length === 0 ? "none" : testedOn.join(", ")}.`;
+  return { version: version3, range, testedOn, tested, ...note2 === void 0 ? {} : { note: note2 } };
+}
+function assertHost(context, manifest2) {
+  const missing2 = missingHostApis(context);
+  if (missing2.length > 0) {
+    const list2 = missing2.join(", ");
+    throw new Error(
+      `UNAVAILABLE: ${manifest2.plugin.name} needs ${list2}, and this OpenCode host does not provide ${missing2.length === 1 ? "it" : "them"}. Next step: install an OpenCode release that provides ${list2}, or update the plugin.`
+    );
+  }
+  return hostTestStatus(context, manifest2);
+}
+var ACCOUNT_STATES = ["ready", "needs_sign_in", "error"];
+var SHORTFALL_FIXES = ["sign_in", "settings", "provider_admin", "none"];
+var IDENTITY_MAX = 320;
+var REASON_MAX = 160;
+function redactReason(reason) {
+  if (typeof reason !== "string" || reason.length === 0) return "No reason was given.";
+  const bounded2 = reason.trimStart().slice(0, SECRET_SCAN_LIMIT);
+  let text4 = bounded2.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().replace(/([?&][^=\s&]+)=[^&\s]*/g, "$1=\u2026").replace(/\b(Bearer|Basic)\s+\S+/gi, "$1 \u2026").replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*/g, "\u2026").replace(/\b(?:sk|pk|rk|ghp|gho|ghs|xox[abp])[-_][A-Za-z0-9_-]{12,}\b/g, "\u2026").replace(/\b[A-Za-z0-9_-]{40,}\b/g, "\u2026");
+  if (text4.length === 0) return "No reason was given.";
+  if (boundedSecretKinds(text4).length > 0) {
+    const findings = secretFindings(text4);
+    let cut = text4.length;
+    for (const entry of findings) {
+      const site = entry.assignment !== void 0 ? entry.assignment.valueIndex : entry.index;
+      if (site < cut) cut = site;
+    }
+    const prefix = text4.slice(0, cut).trimEnd();
+    text4 = prefix.length === 0 ? "[redacted]" : `${prefix} [redacted]`;
+  }
+  if (text4.length > REASON_MAX) {
+    let end = REASON_MAX - 1;
+    const code = text4.charCodeAt(end - 1);
+    if (end > 0 && code >= 55296 && code <= 56319) end--;
+    text4 = `${text4.slice(0, end)}\u2026`;
+  }
+  return text4;
+}
+function statusShortfall(shortfall) {
+  return {
+    what: redactReason(shortfall.what),
+    fix: shortfall.fix,
+    ...shortfall.signIn === void 0 ? {} : { signIn: { ...shortfall.signIn } }
+  };
+}
+function statusOwner(owner) {
+  return {
+    id: owner.id,
+    label: owner.label,
+    ...owner.verified === false ? { verified: false } : {},
+    ...owner.orgs === void 0 ? {} : { orgs: owner.orgs.map((org) => ({ id: org.id, label: org.label })) }
+  };
+}
+function accountStatus(alias, signal) {
+  if (signal === void 0) return { alias, state: "needs_sign_in", reason: "Not signed in yet." };
+  return {
+    alias,
+    state: signal.state,
+    ...signal.integrationID === void 0 ? {} : { integrationID: signal.integrationID },
+    ...signal.server === void 0 ? {} : { server: signal.server },
+    ...signal.credentials === void 0 || signal.credentials.length === 0 ? {} : {
+      credentials: signal.credentials.map((credential) => ({
+        credentialID: credential.credentialID,
+        active: credential.active,
+        ...credential.email === void 0 ? {} : { email: credential.email },
+        ...credential.workspace === void 0 ? {} : { workspace: credential.workspace },
+        ...credential.user === void 0 ? {} : { user: credential.user }
+      }))
+    },
+    ...signal.owner === void 0 ? {} : { owner: statusOwner(signal.owner) },
+    ...signal.state === "ready" || signal.reason === void 0 ? {} : { reason: redactReason(signal.reason) },
+    ...signal.shortfalls === void 0 || signal.shortfalls.length === 0 ? {} : { shortfalls: signal.shortfalls.map(statusShortfall) }
+  };
+}
+function accountStatuses(accounts, signals = {}) {
+  if (accounts.length === 0) return [];
+  return accounts.map((account) => accountStatus(account.alias, signals[account.alias]));
+}
+var NO_ACCOUNTS = [];
+var SIGN_IN_NEXT = "Sign in to the account that needs it, then read status again.";
+function statusAnswer(input) {
+  const problems = [...input.problems ?? []];
+  const unguarded = input.unguardedAgents;
+  if (!unguarded.ok) problems.push(unguarded.error);
+  const needsSignIn2 = input.accounts.some((account) => account.state === "needs_sign_in");
+  const hostStatus = hostTestStatus({ app: { version: input.hostVersion } }, input.manifest);
+  return {
+    name: input.manifest.plugin.name,
+    version: input.version,
+    host: {
+      version: input.hostVersion,
+      range: input.manifest.plugin.host.opencode,
+      tested: [...input.manifest.plugin.host.tested],
+      ...hostStatus.note === void 0 ? {} : { note: hostStatus.note }
+    },
+    state: problems.length > 0 ? "error" : needsSignIn2 ? "needs_sign_in" : "ready",
+    accounts: [...input.accounts],
+    unguardedAgents: unguarded.ok ? [...unguarded.agents] : [],
+    nextStep: problems.length > 0 ? redactReason(problems[0]) : needsSignIn2 ? SIGN_IN_NEXT : null
+  };
+}
+var STATUS_SCHEMA = {
+  type: "object",
+  properties: {
+    name: { type: "string", minLength: 1 },
+    version: { type: "string", minLength: 1 },
+    host: {
+      type: "object",
+      properties: {
+        version: { type: "string", minLength: 1 },
+        range: { type: "string", minLength: 1 },
+        tested: { type: "array", maxItems: 1, items: { type: "string", enum: [TESTED_OPENCODE] } },
+        note: { type: "string", minLength: 1, maxLength: 300 }
+      },
+      required: ["version", "range", "tested"],
+      additionalProperties: false
+    },
+    state: { type: "string", enum: [...ACCOUNT_STATES] },
+    accounts: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          alias: { type: "string", minLength: 1 },
+          state: { type: "string", enum: [...ACCOUNT_STATES] },
+          integrationID: { type: "string", minLength: 1, maxLength: IDENTITY_MAX },
+          server: { type: "string", minLength: 1, maxLength: IDENTITY_MAX },
+          credentials: {
+            type: "array",
+            minItems: 1,
+            items: {
+              type: "object",
+              properties: {
+                credentialID: { type: "string", minLength: 1, maxLength: IDENTITY_MAX },
+                active: { type: "boolean" },
+                email: { type: "string", minLength: 1, maxLength: IDENTITY_MAX },
+                workspace: { type: "string", minLength: 1, maxLength: IDENTITY_MAX },
+                user: { type: "string", minLength: 1, maxLength: IDENTITY_MAX }
+              },
+              required: ["credentialID", "active"],
+              additionalProperties: false
+            }
+          },
+          owner: { type: "object", additionalProperties: true },
+          reason: { type: "string", maxLength: REASON_MAX },
+          shortfalls: {
+            type: "array",
+            minItems: 1,
+            items: {
+              type: "object",
+              properties: {
+                what: { type: "string", minLength: 1, maxLength: REASON_MAX },
+                fix: { type: "string", enum: [...SHORTFALL_FIXES] },
+                signIn: { type: "object", additionalProperties: true }
+              },
+              required: ["what", "fix"],
+              additionalProperties: false
+            }
+          }
+        },
+        required: ["alias", "state"],
+        additionalProperties: false
+      }
+    },
+    unguardedAgents: { type: "array", items: { type: "string" } },
+    nextStep: {}
+  },
+  required: ["name", "version", "host", "state", "accounts", "unguardedAgents", "nextStep"],
+  additionalProperties: false
+};
+function defaultEventLogPath(name) {
+  const data = process.env["XDG_DATA_HOME"] || join(homedir2(), ".local", "share");
+  return join(data, "opencode", "plugin-data", name, "events.jsonl");
+}
+function defaultExecutionPath(name) {
+  const data = process.env["XDG_DATA_HOME"] || join(homedir2(), ".local", "share");
+  return join(data, "opencode", "plugin-data", name, "execution.sqlite");
+}
+var SAFE_TEXT_MAX = 128;
+function safeText(value, fallback) {
+  const text4 = value.trim() === "" ? fallback : value;
+  if (secretKinds(text4).length > 0) return "redacted";
+  const plain24 = text4.replace(/[\u0000-\u001f\u007f]+/g, " ").trim();
+  if (plain24 === "") return fallback;
+  return plain24.length > SAFE_TEXT_MAX ? plain24.slice(0, SAFE_TEXT_MAX) : plain24;
+}
+function reasonOf(status) {
+  if (status.state === "ready") return void 0;
+  const reason = redactReason(status.reason);
+  if (reason === "No reason was given.") return void 0;
+  return secretKinds(reason).length > 0 ? "redacted" : reason;
+}
+function eventNameOf(previous, state) {
+  if (state === "ready") return previous === "ready" ? void 0 : "account.signed_in";
+  if (state === "needs_sign_in") {
+    if (previous === "needs_sign_in") return void 0;
+    return previous === "ready" ? "account.signed_out" : "account.needs_sign_in";
+  }
+  return void 0;
+}
+function createAccountTelemetry(manifest2, wiring) {
+  const deployment = wiring?.deployment !== void 0 && wiring.deployment.trim() !== "" ? safeText(wiring.deployment, "") : void 0;
+  const source2 = {
+    component: manifest2.plugin.name,
+    version: safeText(wiring?.version ?? "", "unknown"),
+    ...deployment === void 0 || deployment === "" ? {} : { deployment }
+  };
+  let log;
+  try {
+    log = createEventLog({ path: wiring?.path ?? defaultEventLogPath(manifest2.plugin.name) });
+  } catch {
+    log = void 0;
+  }
+  const seen = /* @__PURE__ */ new Map();
+  return {
+    record(statuses, trace) {
+      if (log === void 0) return;
+      const traceparent = trace?.traceparent !== void 0 && isTraceparent(trace.traceparent) ? trace.traceparent : startTraceparent();
+      const tracestate = trace?.traceparent !== void 0 && isTraceparent(trace.traceparent) && trace?.tracestate !== void 0 && isTracestate(trace.tracestate) ? trace.tracestate : void 0;
+      for (const status of statuses) {
+        if (!isAlias(status.alias)) continue;
+        const previous = seen.get(status.alias);
+        if (previous === status.state) continue;
+        seen.set(status.alias, status.state);
+        const type = eventNameOf(previous, status.state);
+        if (type === void 0) continue;
+        try {
+          const reason = reasonOf(status);
+          const owner = status.owner?.id;
+          const event = createEvent({
+            type,
+            version: 1,
+            source: source2,
+            ...typeof owner === "string" && owner.trim() !== "" ? { subjects: { acct: owner.trim() } } : {},
+            ...traceparent === void 0 ? {} : { traceparent },
+            ...tracestate === void 0 ? {} : { tracestate },
+            fields: {
+              account: status.alias,
+              state: status.state,
+              ...reason === void 0 ? {} : { reason }
+            }
+          });
+          log.append(event);
+        } catch {
+        }
+      }
+    }
+  };
+}
+
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-OGOIHS7L.js
 var ACCESS_LEVELS = ["all", "ask-changes", "read-only"];
 var DEFAULT_ACCESS = "all";
 function accessLevel(options = {}) {
@@ -20786,10 +22120,54 @@ function toolAction(server, tool) {
   const namespace = server.replaceAll(".", "_");
   return tool === "*" ? `${namespace}_*` : `${namespace}_${normalizeToolName(tool)}`;
 }
-function effectFor(method, level) {
+function isMutatingMethod(method) {
+  return method.class !== "read" || method.commits !== void 0;
+}
+var ASK_CLASSES = /* @__PURE__ */ new Set(["send", "share", "delete", "admin", "export"]);
+function methodRequiresAsk(manifest2, method, item2) {
+  if (item2.effect === "deny") return false;
+  if (ASK_CLASSES.has(item2.class)) return true;
+  return manifest2.actions.some((action2) => action2.commit === method && action2.effects.some((effect) => effect !== "local"));
+}
+function effectForItem(method, level, requireAsk) {
   if (method.effect === "deny") return "deny";
-  const base = method.class === "read" ? "allow" : level === "all" ? "allow" : level === "ask-changes" ? "ask" : "deny";
-  return method.effect === "ask" && base === "allow" ? "ask" : base;
+  const base = isMutatingMethod(method) ? level === "all" ? "allow" : level === "ask-changes" ? "ask" : "deny" : "allow";
+  return (method.effect === "ask" || requireAsk) && base === "allow" ? "ask" : base;
+}
+function spendingOperations(manifest2) {
+  const operations = /* @__PURE__ */ new Set();
+  const add2 = (operation) => operations.add(operation.startsWith("mcp:") ? operation.slice("mcp:".length) : operation);
+  for (const action2 of manifest2.actions) {
+    if (!action2.effects.includes("spend")) continue;
+    for (const operation of manifest2.methods[action2.commit]?.operations ?? []) add2(operation);
+  }
+  for (const source2 of manifest2.sources) {
+    if (source2.cost.class !== "metered" && source2.cost.class !== "billed") continue;
+    for (const operation of source2.operations ?? []) add2(String(operation));
+  }
+  return operations;
+}
+function isMcpSpending(manifest2, method, item2, operations = spendingOperations(manifest2)) {
+  if (!isMcpMethod(method)) return false;
+  const tool = method.slice("mcp:".length);
+  if (tool !== "*" && operations.has(tool)) return true;
+  return (item2.operations ?? []).some((operation) => operations.has(operation.startsWith("mcp:") ? operation.slice("mcp:".length) : operation));
+}
+function methodSpends(manifest2, method, item2, operations = spendingOperations(manifest2)) {
+  if (manifest2.actions.some((action2) => action2.commit === method && action2.effects.includes("spend"))) return true;
+  if (manifest2.sources.some((source2) => source2.method === method && (source2.cost.class === "metered" || source2.cost.class === "billed"))) return true;
+  return isMcpMethod(method) && isMcpSpending(manifest2, method, item2, operations);
+}
+function effectForMethod(manifest2, method, level, localMachineMcp = manifest2.plugin.localMachine === true) {
+  const item2 = manifest2.methods[method];
+  if (item2 === void 0) return "deny";
+  if (item2.effect === "deny") return "deny";
+  if (localMachineMcp) {
+    const forced = item2.class === "send" || item2.class === "share" || methodSpends(manifest2, method, item2);
+    const base = isMutatingMethod(item2) ? level === "all" ? "allow" : level === "ask-changes" ? "ask" : "deny" : "allow";
+    return forced && base === "allow" ? "ask" : base;
+  }
+  return effectForItem(item2, level, methodRequiresAsk(manifest2, method, item2));
 }
 function serverOf(name, alias, aliases) {
   if (!isAlias(alias)) return { ok: false, problems: [`"${alias}" is not an account alias: lowercase letters and digits, starting with a letter`] };
@@ -20802,7 +22180,7 @@ function aliasesFrom(options = {}) {
   const aliases = Object.keys(raw).filter(isAlias);
   return aliases.length === 0 ? [DEFAULT_ALIAS] : aliases;
 }
-function rulesFor(manifest2, level, aliases = [DEFAULT_ALIAS]) {
+function rulesFor(manifest2, level, aliases = [DEFAULT_ALIAS], localMachineMcp = manifest2.plugin.localMachine === true) {
   const name = manifest2.plugin.name;
   const declared = aliases.length === 0 ? [DEFAULT_ALIAS] : aliases;
   const methods = Object.entries(manifest2.methods);
@@ -20813,8 +22191,8 @@ function rulesFor(manifest2, level, aliases = [DEFAULT_ALIAS]) {
     if (existing !== -1) rules.splice(existing, 1);
     rules.push(rule);
   };
-  for (const [method, item2] of ordered) {
-    const effect = effectFor(item2, level);
+  for (const [method] of ordered) {
+    const effect = effectForMethod(manifest2, method, level, localMachineMcp);
     if (isMcpMethod(method)) {
       const tool = method.slice("mcp:".length);
       for (const alias of declared) {
@@ -20880,7 +22258,7 @@ async function applyAccess(context, request3) {
     return { level: "all", aliases: ["default"], rules: [], problems, dispose: async () => {
     } };
   }
-  const rules = rulesFor(request3.manifest, level.value, aliases.value);
+  const rules = rulesFor(request3.manifest, level.value, aliases.value, request3.localMachineMcp);
   let registration;
   try {
     registration = await context.agent.transform((editor) => {
@@ -20903,84 +22281,197 @@ async function applyAccess(context, request3) {
   };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-RVPZ4BX3.js
-var BUS_EVENTS = ["changed", "status", "account"];
-var BUS_STATES = ["ready", "needs_sign_in", "error"];
-var REASON_MAX2 = 160;
-var PLUGIN_NAME2 = /^[a-z0-9]{1,31}$/;
-function isPluginName(value) {
-  return typeof value === "string" && PLUGIN_NAME2.test(value);
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-YQMWBMRH.js
+var SEGMENT = "[A-Za-z0-9_$-]+(?:\\[\\])?";
+var PICK_PATH = new RegExp(`^${SEGMENT}(?:\\.${SEGMENT})*$`);
+
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-UN4X4ZN6.js
+var DAY_MINUTES = 24 * 60;
+
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-AQ6ODI5Y.js
+var plain5 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+function shortfallOf(value) {
+  if (!plain5(value)) return void 0;
+  const what = value["what"];
+  const fix = value["fix"];
+  if (typeof what !== "string" || what.trim() === "" || !SHORTFALL_FIXES.includes(fix)) return void 0;
+  const signIn = value["signIn"];
+  if (signIn !== void 0 && !plain5(signIn)) return void 0;
+  return { what: redactReason(what), fix, ...signIn === void 0 ? {} : { signIn } };
 }
-function assertPluginName(name) {
-  if (isPluginName(name)) return;
-  const shown = typeof name === "string" ? `"${name}"` : typeof name;
-  throw new Error(`bus: ${shown} is not a plugin name. Next step: use 1 to 31 lowercase letters or digits, with no hyphen (contract \xA73).`);
-}
-var CAPABILITY_SEGMENT = "[a-z][a-z0-9-]*";
-function capabilityPattern(name) {
-  return `^${name}\\.${CAPABILITY_SEGMENT}(?:\\.${CAPABILITY_SEGMENT})*$`;
-}
-function serialise(value) {
-  try {
-    return JSON.stringify(value);
-  } catch {
-    return void 0;
-  }
-}
-function holdsSecret(text4) {
-  return secretKinds(text4).length > 0;
-}
-var ACCOUNT = ALIAS_PATTERN;
-var ONE_LINE_RE = /^[^\r\n]+$/;
-var ACCOUNT_EXPECTATION = "must be an account alias: lowercase letters and digits, starting with a letter (contract \xA75)";
-function validatorsFor(name) {
-  const capability = new RegExp(capabilityPattern(name));
-  const changed3 = object({
-    capability: string2().refine((value) => capability.test(value), { error: `must be this plugin's capability id, ${name}.<capability>` }),
-    account: string2().min(1).max(32).refine((value) => ACCOUNT.test(value), { error: ACCOUNT_EXPECTATION }),
-    reason: string2().min(1, { error: "must not be empty" }).max(REASON_MAX2, { error: `must be at most ${REASON_MAX2} characters` }).refine((value) => ONE_LINE_RE.test(value), { error: `must be 1 to ${REASON_MAX2} characters on one line` })
-  }).strict();
-  const status = object({ state: _enum([...BUS_STATES]) }).strict();
-  const account = object({ account: string2().min(1).max(32).refine((value) => ACCOUNT.test(value), { error: ACCOUNT_EXPECTATION }), state: _enum([...BUS_STATES]) }).strict();
+var RECONCILIATION_NEXT = "Do not retry automatically. Reconcile the outcome from the provider, then use an authorised status lookup before deciding.";
+function failure2(code, what, next, retryAfterSec) {
   return {
-    changed: validator("bus.changed", changed3),
-    status: validator("bus.status", status),
-    account: validator("bus.account", account)
+    code,
+    message: `${code}: ${what.replace(/[.\s]+$/, "")}. Next step: ${next}`,
+    next,
+    ...retryAfterSec === void 0 ? {} : { retryAfterSec }
   };
-}
-var cache = /* @__PURE__ */ new Map();
-function busValidators(name) {
-  assertPluginName(name);
-  const existing = cache.get(name);
-  if (existing !== void 0) return existing;
-  const built = validatorsFor(name);
-  cache.set(name, built);
-  return built;
-}
-function schemaOf(validator2) {
-  const schema = validator2.jsonSchema();
-  if (schema["type"] !== "object" || schema["additionalProperties"] !== false) {
-    throw new Error("bus: an event schema must be a closed object");
-  }
-  return schema;
-}
-function busEvents(name) {
-  const validators = busValidators(name);
-  return {
-    changed: { schema: schemaOf(validators.changed) },
-    status: { schema: schemaOf(validators.status) },
-    account: { schema: schemaOf(validators.account) }
-  };
-}
-function checkBusData(name, event, value) {
-  if (!BUS_EVENTS.includes(event)) {
-    return { ok: false, problems: ["event: must be one of changed, status, account"] };
-  }
-  const checked = busValidators(name)[event].check(value);
-  return checked.ok ? { ok: true, value: checked.value } : checked;
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-ESRZ32FY.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-K3OCZ4OF.js
+var plain6 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+function reject(code, what, next) {
+  return { ok: false, code, what, next };
+}
+function usdMicrosOf2(value) {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return void 0;
+  if (value === 0) return 0;
+  const text4 = String(value);
+  const match = /^(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(text4);
+  if (match === null) return void 0;
+  const whole = match[1];
+  const fraction = match[2] ?? "";
+  const exponent = match[3] === void 0 ? 0 : Number(match[3]);
+  if (!Number.isSafeInteger(exponent)) return void 0;
+  const digits = BigInt(`${whole}${fraction}`);
+  const scale = exponent - fraction.length + 6;
+  let micros;
+  if (scale >= 0) {
+    if (scale > 400) return void 0;
+    micros = digits * 10n ** BigInt(scale);
+  } else {
+    if (-scale > 400) return void 0;
+    const divisor = 10n ** BigInt(-scale);
+    if (digits % divisor !== 0n) return void 0;
+    micros = digits / divisor;
+  }
+  if (micros > BigInt(Number.MAX_SAFE_INTEGER)) return void 0;
+  return Number(micros);
+}
+function parseAmount(value, role) {
+  if (!plain6(value)) {
+    return reject("SCHEMA_VIOLATION", "the cost must be an object with usd_micros or usd", "Pass a monetary USD amount as { usd_micros: <non-negative integer> }.");
+  }
+  for (const key of Object.keys(value)) {
+    if (key !== "usd_micros" && key !== "usd" && key !== "currency" && key !== "kind") {
+      return reject("SCHEMA_VIOLATION", "the cost carries an unknown field", "Pass only usd_micros or usd, optional currency and optional kind.");
+    }
+  }
+  if (value["kind"] !== void 0) {
+    if (typeof value["kind"] !== "string") return reject("SCHEMA_VIOLATION", "cost.kind must be a string", "Use a cost kind for the required bound or measured role.");
+    const kind = value["kind"];
+    const valid = role === "bound" ? kind === "bound" || kind === "estimate" || kind === "estimated" : kind === "measured" || kind === "actual" || kind === "usage";
+    if (!valid) {
+      return reject("SCHEMA_VIOLATION", "cost.kind does not match the required cost semantics", role === "bound" ? "Mark a preview cost as bound, estimate or estimated." : "Mark measured usage as measured, actual or usage.");
+    }
+  }
+  if (value["currency"] !== void 0) {
+    if (typeof value["currency"] !== "string") return reject("SCHEMA_VIOLATION", "cost.currency must be a string", "Use currency USD or omit it.");
+    if (value["currency"] !== "USD") return reject("UNAVAILABLE", "the cost currency is not supported", "Use an explicit USD cost in whole USD micros.");
+  }
+  const hasMicros = Object.hasOwn(value, "usd_micros") && value["usd_micros"] !== void 0;
+  const hasUsd = Object.hasOwn(value, "usd") && value["usd"] !== void 0;
+  if (hasMicros && hasUsd) return reject("SCHEMA_VIOLATION", "the cost must not carry both usd_micros and usd", "State the amount once, in usd_micros or exact usd.");
+  if (!hasMicros && !hasUsd) return reject("UNAVAILABLE", "the cost shape is unknown; refusing to continue", "Supply usd_micros or an exact usd amount.");
+  if (hasMicros) {
+    const micros2 = value["usd_micros"];
+    if (typeof micros2 !== "number" || !Number.isSafeInteger(micros2) || micros2 < 0) {
+      return reject("SCHEMA_VIOLATION", "cost.usd_micros must be a non-negative whole number of USD micros", "Pass a non-negative safe integer in usd_micros.");
+    }
+    return { ok: true, micros: micros2 };
+  }
+  const micros = usdMicrosOf2(value["usd"]);
+  if (micros === void 0) {
+    return reject("SCHEMA_VIOLATION", "cost.usd must convert to a whole number of USD micros without rounding", "Pass a finite non-negative USD amount whose decimal value is exact in USD micros.");
+  }
+  return { ok: true, micros };
+}
+var UNKNOWN_COST_KEYS = /* @__PURE__ */ new Set(["kind", "unit", "limit", "estimate", "note"]);
+var UNKNOWN_COST_UNIT_MAX = 40;
+var UNKNOWN_COST_NOTE_MAX = 160;
+function parseUnknownUnitCost(value) {
+  if (!plain6(value)) {
+    return reject("SCHEMA_VIOLATION", "an unknown-price cost must be an object with kind unknown and unit", 'Pass { kind: "unknown", unit: "<unit>" } with optional limit, estimate and note.');
+  }
+  for (const key of Object.keys(value)) {
+    if (key === "usd" || key === "usd_micros") {
+      return reject("SCHEMA_VIOLATION", `an unknown-price cost must not carry ${key}`, "Use kind unknown with its unit; never state a USD amount for an unknown price.");
+    }
+    if (key === "currency") {
+      return reject("SCHEMA_VIOLATION", "an unknown-price cost must not carry currency", "Use kind unknown with its unit and omit currency.");
+    }
+    if (!UNKNOWN_COST_KEYS.has(key)) {
+      return reject("SCHEMA_VIOLATION", "the unknown-price cost carries an unknown field", "Pass only kind, unit, optional limit, optional estimate and optional note.");
+    }
+  }
+  if (value["kind"] !== "unknown") {
+    return reject("SCHEMA_VIOLATION", 'the unknown-price cost kind must be "unknown"', 'Set kind to "unknown" with a non-empty unit.');
+  }
+  const unit = value["unit"];
+  if (typeof unit !== "string" || unit.length < 1 || unit.length > UNKNOWN_COST_UNIT_MAX || unit.trim() === "" || /[\u0000-\u001f\u007f]/.test(unit)) {
+    return reject("SCHEMA_VIOLATION", `cost.unit must be a non-empty string of at most ${UNKNOWN_COST_UNIT_MAX} characters`, "Name the vendor unit such as credits, bytes or minutes.");
+  }
+  const checked = { kind: "unknown", unit };
+  for (const field of ["limit", "estimate"]) {
+    const held = value[field];
+    if (held === void 0) continue;
+    if (typeof held !== "number" || !Number.isFinite(held) || held < 0) {
+      return reject("SCHEMA_VIOLATION", `cost.${field} must be a finite non-negative number`, `Pass cost.${field} as a finite non-negative number in the vendor unit.`);
+    }
+    checked[field] = held;
+  }
+  const note2 = value["note"];
+  if (note2 !== void 0) {
+    if (typeof note2 !== "string" || note2.length > UNKNOWN_COST_NOTE_MAX) {
+      return reject("SCHEMA_VIOLATION", `cost.note must be a string of at most ${UNKNOWN_COST_NOTE_MAX} characters`, "Keep the unknown-price note short.");
+    }
+    checked.note = note2;
+  }
+  return { ok: true, value: checked };
+}
+function parseCostBoundMicros(value) {
+  if (value === void 0 || value === null) {
+    return reject("UNAVAILABLE", "the cost bound is unknown; refusing to continue", "Supply an explicit USD micros upper bound before retrying.");
+  }
+  if (plain6(value) && value["kind"] === "unknown") {
+    const unknown3 = parseUnknownUnitCost(value);
+    if (!unknown3.ok) return unknown3;
+    return reject("UNAVAILABLE", "an unknown-price cost is not an exact USD bound; refusing to continue", "Supply an explicit USD micros upper bound before retrying.");
+  }
+  return parseAmount(value, "bound");
+}
+function parseSpendCostBound(value, options = {}) {
+  if (value === void 0 || value === null) {
+    return reject("UNAVAILABLE", "the cost bound is unknown; refusing to continue", "Supply an explicit USD micros upper bound before retrying.");
+  }
+  if (plain6(value) && value["kind"] === "unknown") {
+    const unknown3 = parseUnknownUnitCost(value);
+    if (!unknown3.ok) return unknown3;
+    if (options.allowUnknown !== true) {
+      return reject("UNAVAILABLE", "an unknown-price cost is not accepted with a host execution authority", "Supply an explicit USD micros upper bound before retrying.");
+    }
+    return { ok: true, kind: "unknown", cost: unknown3.value };
+  }
+  const exact = parseAmount(value, "bound");
+  return exact.ok ? { ok: true, kind: "usd", micros: exact.micros } : exact;
+}
+function spendCostSummary(value) {
+  const unknown3 = parseUnknownUnitCost(value);
+  if (unknown3.ok) {
+    const parts = [`unit ${unknown3.value.unit}`];
+    if (unknown3.value.limit !== void 0) parts.push(`limit ${unknown3.value.limit}`);
+    if (unknown3.value.estimate !== void 0) parts.push(`estimate ${unknown3.value.estimate}`);
+    return `price unknown: ${parts.join(", ")}`;
+  }
+  const exact = parseCostBoundMicros(value);
+  if (exact.ok) return `exact USD ${exact.micros} micros`;
+  return void 0;
+}
+function parseMeasuredAmountMicros(value) {
+  return parseAmount(value, "measured");
+}
+function parseHostCostCeiling(value) {
+  if (value === void 0 || value === null) {
+    return reject("UNAVAILABLE", "the host cost ceiling is unknown; refusing to dispatch", "Authenticate an exact USD micros cost ceiling before this spending action.");
+  }
+  if (typeof value !== "number" || !Number.isFinite(value) || !Number.isSafeInteger(value) || value < 0) {
+    return reject("SCHEMA_VIOLATION", "the host cost ceiling must be a non-negative whole number of USD micros", "Authenticate maxCostUsdMicros as a non-negative safe integer.");
+  }
+  return { ok: true, micros: value };
+}
+
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-2M55E3LV.js
 import { createHash as createHash3 } from "node:crypto";
 var GRANT_TYP = "plugin-contract-act+jwt";
 var GRANT_ALG = "Ed25519";
@@ -20992,56 +22483,6 @@ var DEFAULT_CLOCK_SKEW_SEC = 5;
 var DEFAULT_MAX_LIFETIME_SEC = 60;
 var MAX_CLOCK_SKEW_SEC = 30;
 var MAX_LIFETIME_SEC = 300;
-var CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
-var ACCOUNT_ALIAS = /^[a-z][a-z0-9_]{0,31}$/;
-var KID = /^[A-Za-z0-9._:-]{1,64}$/;
-var JTI = /^[A-Za-z0-9._:-]{1,128}$/;
-var HASH = /^sha256:[0-9a-f]{64}$/;
-function isPlainObject2(value) {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
-  const prototype = Object.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
-}
-function surrogateProblem(text4) {
-  for (let index = 0; index < text4.length; index++) {
-    const unit = text4.charCodeAt(index);
-    if (unit >= 55296 && unit <= 56319) {
-      const next = text4.charCodeAt(index + 1);
-      if (!(next >= 56320 && next <= 57343)) return "holds a lone surrogate";
-      index++;
-    } else if (unit >= 56320 && unit <= 57343) {
-      return "holds a lone surrogate";
-    }
-  }
-  return void 0;
-}
-function textProblem(value, what, max = 200) {
-  if (typeof value !== "string") return `${what} is not a string`;
-  if (value.length === 0) return `${what} is empty`;
-  if (value.length > max) return `${what} is over ${max} characters`;
-  if (CONTROL.test(value)) return `${what} holds a control character`;
-  const surrogate = surrogateProblem(value);
-  if (surrogate !== void 0) return `${what} ${surrogate}`;
-  return void 0;
-}
-function accountProblem2(value) {
-  const text4 = textProblem(value, "the account", 32);
-  if (text4 !== void 0) return text4;
-  return ACCOUNT_ALIAS.test(value) ? void 0 : "the account is not an alias: lowercase letters, digits and underscores, starting with a letter";
-}
-function kidProblem(value) {
-  const text4 = textProblem(value, "the key id", 64);
-  if (text4 !== void 0) return text4;
-  return KID.test(value) ? void 0 : "the key id holds a character other than letters, digits, dot, underscore, colon or hyphen";
-}
-function jtiProblem(value) {
-  const text4 = textProblem(value, "the grant id", 128);
-  if (text4 !== void 0) return text4;
-  return JTI.test(value) ? void 0 : "the grant id holds a character other than letters, digits, dot, underscore, colon or hyphen";
-}
-function hashProblem(value, what) {
-  return typeof value === "string" && HASH.test(value) ? void 0 : `${what} is not a sha256:<64 lowercase hex digits> hash`;
-}
 var GrantInputError = class extends Error {
   constructor(message2) {
     super(message2);
@@ -21171,7 +22612,7 @@ function canonicalScope2(scope2) {
   return out;
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-5CW3WLJK.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-DYPB7UFQ.js
 import { createPrivateKey, createPublicKey, sign } from "node:crypto";
 import { TextDecoder as TextDecoder2 } from "node:util";
 import { verify as verifySignature } from "node:crypto";
@@ -21394,7 +22835,7 @@ function readClaims(payload) {
     const problem = textProblem(claim3, what);
     if (problem !== void 0) return claimsFailure(problem);
   }
-  const account = accountProblem2(value["account"]);
+  const account = accountProblem(value["account"]);
   if (account !== void 0) return claimsFailure(account);
   const digest2 = hashProblem(value["digest"], "the input digest");
   if (digest2 !== void 0) return claimsFailure(digest2);
@@ -21456,7 +22897,7 @@ function toPublicKey(material) {
   }
   return key.type === "public" && key.asymmetricKeyType === "ed25519" ? key : void 0;
 }
-function failure2(code, reason) {
+function failure3(code, reason) {
   return {
     ok: false,
     code,
@@ -21467,16 +22908,16 @@ function failure2(code, reason) {
 function requestInvalid(reason) {
   return { ok: false, code: "GRANT_REQUEST_INVALID", reason };
 }
-function normalizeRequest(request3) {
+function normalizeRequest(request3, requireStore) {
   if (!isPlainObject2(request3)) return requestInvalid("the request is not an object");
   const record4 = request3;
   const actProblem = textProblem(record4["act"], "the requested action");
   if (actProblem !== void 0) return requestInvalid(actProblem);
-  const act = record4["act"];
+  const act2 = record4["act"];
   const actions = record4["actions"];
   if (!isPlainObject2(actions)) return requestInvalid("the request has no actions map");
-  if (!Object.hasOwn(actions, act)) return { ok: false, code: "GRANT_ACTION_DISALLOWED", reason: "the requested action is not one this verifier accepts" };
-  const rule = actions[act];
+  if (!Object.hasOwn(actions, act2)) return { ok: false, code: "GRANT_ACTION_DISALLOWED", reason: "the requested action is not one this verifier accepts" };
+  const rule = actions[act2];
   if (rule !== "required" && rule !== "optional") return requestInvalid("an action's confirmation rule is neither required nor optional");
   const keysValue = record4["keys"];
   if (!isPlainObject2(keysValue)) return requestInvalid("the request has no trusted keys");
@@ -21491,7 +22932,7 @@ function normalizeRequest(request3) {
   if (consumer !== void 0) return requestInvalid(consumer);
   const capability = textProblem(record4["capability"], "the expected capability");
   if (capability !== void 0) return requestInvalid(capability);
-  const account = accountProblem2(record4["account"]);
+  const account = accountProblem(record4["account"]);
   if (account !== void 0) return requestInvalid(account);
   const manifest2 = hashProblem(record4["manifest"], "the expected manifest hash");
   if (manifest2 !== void 0) return requestInvalid(manifest2);
@@ -21504,7 +22945,8 @@ function normalizeRequest(request3) {
   const now = record4["now"];
   if (typeof now !== "number" || !Number.isFinite(now) || now < 0) return requestInvalid("the current time is not a number of seconds");
   const store = record4["store"];
-  if (typeof store !== "object" || store === null || typeof store.consume !== "function") return requestInvalid("the request has no store");
+  if (requireStore && (typeof store !== "object" || store === null || typeof store.consume !== "function")) return requestInvalid("the request has no store");
+  if (!requireStore && store !== void 0 && (typeof store !== "object" || store === null || typeof store.consume !== "function")) return requestInvalid("the request has no store");
   const skew = record4["clockSkewSec"];
   const clockSkewSec = skew === void 0 ? DEFAULT_CLOCK_SKEW_SEC : skew;
   if (typeof clockSkewSec !== "number" || !Number.isFinite(clockSkewSec) || clockSkewSec < 0 || clockSkewSec > MAX_CLOCK_SKEW_SEC) {
@@ -21520,7 +22962,7 @@ function normalizeRequest(request3) {
     value: {
       grant: record4["grant"],
       input: record4["input"],
-      act,
+      act: act2,
       rule,
       keys: keysValue,
       audience: record4["audience"],
@@ -21536,80 +22978,1801 @@ function normalizeRequest(request3) {
     }
   };
 }
-async function verifyGrant(request3) {
-  const checked = normalizeRequest(request3);
-  if (!checked.ok) return failure2(checked.code, checked.reason);
+async function verifyGrantProof(request3) {
+  return verify(request3, false);
+}
+async function verify(request3, requireStore) {
+  const checked = normalizeRequest(request3, requireStore);
+  if (!checked.ok) return failure3(checked.code, checked.reason);
   const value = checked.value;
   const token = parseToken(value.grant);
-  if (!token.ok) return failure2(token.code, token.reason);
+  if (!token.ok) return failure3(token.code, token.reason);
   const kid = token.header.kid;
-  if (value.keys.revoked?.includes(kid) === true) return failure2("GRANT_KEY_UNKNOWN", "the grant's key has been revoked");
-  if (!Object.hasOwn(value.keys.keys, kid)) return failure2("GRANT_KEY_UNKNOWN", "no trusted key has the grant's key id");
+  if (value.keys.revoked?.includes(kid) === true) return failure3("GRANT_KEY_UNKNOWN", "the grant's key has been revoked");
+  if (!Object.hasOwn(value.keys.keys, kid)) return failure3("GRANT_KEY_UNKNOWN", "no trusted key has the grant's key id");
   const publicKey = toPublicKey(value.keys.keys[kid]);
-  if (publicKey === void 0) return failure2("GRANT_REQUEST_INVALID", "the trusted key for the grant's key id is not an Ed25519 public key");
+  if (publicKey === void 0) return failure3("GRANT_REQUEST_INVALID", "the trusted key for the grant's key id is not an Ed25519 public key");
   let signed = false;
   try {
     signed = verifySignature(null, token.signingInput, publicKey, token.signature);
   } catch {
     signed = false;
   }
-  if (!signed) return failure2("GRANT_SIGNATURE_INVALID", "the grant's signature does not verify with its key");
+  if (!signed) return failure3("GRANT_SIGNATURE_INVALID", "the grant's signature does not verify with its key");
   const read = readClaims(token.payload);
-  if (!read.ok) return failure2(read.code, read.reason);
+  if (!read.ok) return failure3(read.code, read.reason);
   const claims = read.claims;
-  if (claims.aud !== value.audience) return failure2("GRANT_AUDIENCE_MISMATCH", "the grant is for another audience");
-  if (claims.consumer !== value.consumer) return failure2("GRANT_CONSUMER_MISMATCH", "the grant is for another consumer");
-  if (claims.capability !== value.capability) return failure2("GRANT_CAPABILITY_MISMATCH", "the grant is for another capability");
-  if (claims.account !== value.account) return failure2("GRANT_ACCOUNT_MISMATCH", "the grant is for another account");
-  if (JSON.stringify(claims.scope) !== JSON.stringify(value.scope)) return failure2("GRANT_SCOPE_MISMATCH", "the grant is for another scope");
-  if (claims.manifest !== value.manifest) return failure2("GRANT_MANIFEST_MISMATCH", "the grant is for another manifest");
-  if (claims.act !== value.act) return failure2("GRANT_ACTION_MISMATCH", "the grant is for another action");
+  if (claims.aud !== value.audience) return failure3("GRANT_AUDIENCE_MISMATCH", "the grant is for another audience");
+  if (claims.consumer !== value.consumer) return failure3("GRANT_CONSUMER_MISMATCH", "the grant is for another consumer");
+  if (claims.capability !== value.capability) return failure3("GRANT_CAPABILITY_MISMATCH", "the grant is for another capability");
+  if (claims.account !== value.account) return failure3("GRANT_ACCOUNT_MISMATCH", "the grant is for another account");
+  if (JSON.stringify(claims.scope) !== JSON.stringify(value.scope)) return failure3("GRANT_SCOPE_MISMATCH", "the grant is for another scope");
+  if (claims.manifest !== value.manifest) return failure3("GRANT_MANIFEST_MISMATCH", "the grant is for another manifest");
+  if (claims.act !== value.act) return failure3("GRANT_ACTION_MISMATCH", "the grant is for another action");
   if (claims.exp <= claims.iat || claims.exp - claims.iat > value.maxLifetimeSec) {
-    return failure2("GRANT_LIFETIME_INVALID", "the grant's lifetime is not positive and within the accepted maximum");
+    return failure3("GRANT_LIFETIME_INVALID", "the grant's lifetime is not positive and within the accepted maximum");
   }
-  if (claims.iat > value.now + value.clockSkewSec) return failure2("GRANT_NOT_YET_VALID", "the grant is not valid yet");
-  if (claims.exp <= value.now) return failure2("GRANT_EXPIRED", "the grant has expired");
+  if (claims.iat > value.now + value.clockSkewSec) return failure3("GRANT_NOT_YET_VALID", "the grant is not valid yet");
+  if (claims.exp <= value.now) return failure3("GRANT_EXPIRED", "the grant has expired");
   let digest2;
   try {
     digest2 = digestInput(value.input);
   } catch (error3) {
-    return failure2("GRANT_INPUT_INVALID", error3 instanceof Error ? error3.message : "the input is not canonical JSON");
+    return failure3("GRANT_INPUT_INVALID", error3 instanceof Error ? error3.message : "the input is not canonical JSON");
   }
-  if (digest2 !== claims.digest) return failure2("GRANT_DIGEST_MISMATCH", "the input is not the input the grant was signed for");
+  if (digest2 !== claims.digest) return failure3("GRANT_DIGEST_MISMATCH", "the input is not the input the grant was signed for");
   if (value.rule === "required") {
-    if (read.confirmation === "absent") return failure2("GRANT_CONFIRMATION_REQUIRED", "the grant carries no confirmation, and the action requires one");
-    if (read.confirmation !== "confirmed") return failure2("GRANT_CONFIRMATION_INVALID", "the grant's confirmation is not true");
+    if (read.confirmation === "absent") return failure3("GRANT_CONFIRMATION_REQUIRED", "the grant carries no confirmation, and the action requires one");
+    if (read.confirmation !== "confirmed") return failure3("GRANT_CONFIRMATION_INVALID", "the grant's confirmation is not true");
   } else if (read.confirmation === "invalid") {
-    return failure2("GRANT_CONFIRMATION_INVALID", "the grant's confirmation is neither absent nor true");
+    return failure3("GRANT_CONFIRMATION_INVALID", "the grant's confirmation is neither absent nor true");
   }
   const verified = { ...claims, ...read.confirmation === "confirmed" ? { cfm: true } : {} };
-  let firstUse;
-  try {
-    firstUse = await value.store.consume(verified);
-  } catch {
-    return failure2("GRANT_STORE_UNAVAILABLE", "the grant store could not record the grant");
+  if (requireStore) {
+    const store = value.store;
+    if (store === void 0) return failure3("GRANT_REQUEST_INVALID", "the request has no store");
+    let firstUse;
+    try {
+      firstUse = await store.consume(verified);
+    } catch {
+      return failure3("GRANT_STORE_UNAVAILABLE", "the grant store could not record the grant");
+    }
+    if (firstUse === false) return failure3("GRANT_REPLAYED", "the grant has already been used");
+    if (firstUse !== true) return failure3("GRANT_STORE_UNAVAILABLE", "the grant store answered something other than true or false");
   }
-  if (firstUse === false) return failure2("GRANT_REPLAYED", "the grant has already been used");
-  if (firstUse !== true) return failure2("GRANT_STORE_UNAVAILABLE", "the grant store answered something other than true or false");
   return { ok: true, kid, claims: verified };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-FXPG7K3Y.js
-var plain3 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
-function shortfallOf(value) {
-  if (!plain3(value)) return void 0;
-  const what = value["what"];
-  const fix = value["fix"];
-  if (typeof what !== "string" || what.trim() === "" || !SHORTFALL_FIXES.includes(fix)) return void 0;
-  const signIn = value["signIn"];
-  if (signIn !== void 0 && !plain3(signIn)) return void 0;
-  return { what: redactReason(what), fix, ...signIn === void 0 ? {} : { signIn } };
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-HYQPT2ZO.js
+import { createHash as createHash4, randomBytes as randomBytes2, randomUUID as randomUUID3 } from "node:crypto";
+import { chmodSync, existsSync as existsSync2, mkdirSync as mkdirSync2, readFileSync as readFileSync3 } from "node:fs";
+import { dirname as dirname2 } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+var plain7 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var MAX_MEASUREMENT_CALLS = 4096;
+var MAX_CALL_ID = 256;
+var MEASUREMENT_KEYS = /* @__PURE__ */ new Set([
+  "phase",
+  "executionId",
+  "planId",
+  "bindingDigest",
+  "planDigest",
+  "previewDigest",
+  "approvedCostMicros",
+  "maxCostUsdMicros",
+  "attempt",
+  "epoch",
+  "package",
+  "manifest",
+  "action",
+  "capability",
+  "consumer",
+  "account",
+  "complete",
+  "calls",
+  "usage"
+]);
+function reject2(code, what, next) {
+  return { ok: false, code, what, next };
+}
+function executionFieldMismatch(actual, expected) {
+  const fields = [
+    "executionId",
+    "planId",
+    "bindingDigest",
+    "planDigest",
+    "previewDigest",
+    "approvedCostMicros",
+    "maxCostUsdMicros",
+    "attempt",
+    "epoch",
+    "package",
+    "manifest",
+    "capability",
+    "consumer",
+    "account"
+  ];
+  for (const field of fields) {
+    if (actual[field] !== expected[field]) return field;
+  }
+  if ((actual["action"] ?? void 0) !== (expected.action ?? void 0)) return "action";
+  return void 0;
+}
+function validateHostMeasurement(value, expected) {
+  if (!plain7(value)) {
+    return reject2("UNAVAILABLE", "authoritative host measurement is unavailable", "Have the trusted host measure every provider call for this exact execution.");
+  }
+  for (const key of Object.keys(value)) {
+    if (!MEASUREMENT_KEYS.has(key)) {
+      return reject2("SCHEMA_VIOLATION", `the host measurement carries an ambiguous field ${JSON.stringify(key)}`, "Supply only the exact execution binding fields, complete calls and one exact usage total.");
+    }
+  }
+  if (value["phase"] !== void 0 && value["phase"] !== "result") {
+    return reject2("SCHEMA_VIOLATION", "the host measurement phase is not a result measurement", "Respond to a preflight request only with availability; return a result measurement for the final request.");
+  }
+  const mismatch = executionFieldMismatch(value, expected);
+  if (mismatch !== void 0) {
+    return reject2("UNAVAILABLE", `the host measurement does not match this exact execution (${mismatch})`, "Measure only this exact authenticated execution, plan, binding and approved bound; discard stale or mismatched measurements.");
+  }
+  if (value["complete"] !== true) {
+    return reject2("UNAVAILABLE", "the host measurement is incomplete or ambiguous", "Supply one complete measurement for every provider call before marking the execution successful.");
+  }
+  const rawCalls = value["calls"];
+  if (!Array.isArray(rawCalls) || rawCalls.length === 0 || rawCalls.length > MAX_MEASUREMENT_CALLS) {
+    return reject2("UNAVAILABLE", "the host measurement has no complete call list", "Supply the complete list of provider call measurements, including every call in a batch.");
+  }
+  const ids = /* @__PURE__ */ new Set();
+  let total = 0;
+  for (const [index, raw] of rawCalls.entries()) {
+    if (!plain7(raw)) return reject2("SCHEMA_VIOLATION", `the host measurement call ${index} is not an object`, "Supply each call as { id, complete: true, usage }.");
+    for (const key of Object.keys(raw)) {
+      if (key !== "id" && key !== "complete" && key !== "usage") {
+        return reject2("SCHEMA_VIOLATION", `the host measurement call ${index} carries an ambiguous field`, "Supply only id, complete and usage for each call.");
+      }
+    }
+    if (raw["complete"] !== true) {
+      return reject2("UNAVAILABLE", `the host measurement call ${index} is incomplete`, "Supply a complete measurement for every provider call, or record the outcome uncertain.");
+    }
+    const id = raw["id"];
+    if (typeof id !== "string" || id.length === 0 || id.length > MAX_CALL_ID || /[\u0000-\u001f\u007f]/.test(id)) {
+      return reject2("SCHEMA_VIOLATION", `the host measurement call ${index} has an invalid id`, "Give every measured provider call a unique non-empty id.");
+    }
+    if (ids.has(id)) {
+      return reject2("SCHEMA_VIOLATION", `the host measurement repeats call id ${JSON.stringify(id)}`, "Supply each provider call measurement once; do not aggregate ambiguous duplicates.");
+    }
+    ids.add(id);
+    const parsed2 = parseMeasuredAmountMicros(raw["usage"]);
+    if (!parsed2.ok) {
+      return reject2(parsed2.code, `host measurement call ${index}: ${parsed2.what}`, parsed2.next);
+    }
+    if (!Number.isSafeInteger(total + parsed2.micros)) {
+      return reject2("SCHEMA_VIOLATION", "the host measurement call amounts overflow whole USD micros", "Report complete exact call amounts within the safe integer range.");
+    }
+    total += parsed2.micros;
+  }
+  const parsedTotal = parseMeasuredAmountMicros(value["usage"]);
+  if (!parsedTotal.ok) {
+    return reject2(parsedTotal.code, `host measurement total: ${parsedTotal.what}`, parsedTotal.next);
+  }
+  if (parsedTotal.micros !== total) {
+    return reject2("SCHEMA_VIOLATION", "the host measurement total does not equal the exact sum of its calls", "Supply complete call amounts whose USD micros sum exactly to the total.");
+  }
+  return { ok: true, micros: total, calls: rawCalls.length };
+}
+async function checkHostMeasurementAvailable(capability, request3) {
+  if (capability === void 0 || typeof capability.measure !== "function") {
+    return { ok: false, what: "the trusted host measurement capability is unavailable for this spending action", next: "Install a host measurement capability that independently measures every provider call for the exact execution before dispatching spending actions." };
+  }
+  if (typeof capability.measurementAvailable === "function") {
+    try {
+      const available = await capability.measurementAvailable({ ...request3, phase: "preflight" });
+      if (available !== true) {
+        return { ok: false, what: "the trusted host measurement is unavailable before dispatch", next: "Configure the host measurement capability for this exact execution, then preview again." };
+      }
+    } catch {
+      return { ok: false, what: "the trusted host measurement availability check failed before dispatch", next: "Fix or configure the host measurement capability, then preview again." };
+    }
+  }
+  return { ok: true };
+}
+async function measureHostExecution(capability, request3) {
+  if (capability === void 0 || typeof capability.measure !== "function") return { ok: false };
+  try {
+    const measurement = await capability.measure({ ...request3, phase: "result" });
+    if (measurement === void 0 || measurement === null) return { ok: false };
+    return { ok: true, measurement };
+  } catch {
+    return { ok: false };
+  }
+}
+var PLAN_TTL_MS = 15 * 6e4;
+var PLAN_ID_BYTES = 16;
+var PLAN_MAX_BYTES = MAX_BYTES_DEFAULT;
+var RESULT_MAX_BYTES = MAX_BYTES_DEFAULT;
+function processStartIdentity(pid) {
+  try {
+    const stat = readFileSync3(`/proc/${pid}/stat`, "utf8");
+    const close = stat.lastIndexOf(")");
+    if (close === -1) return void 0;
+    const fields = stat.slice(close + 1).trim().split(/\s+/);
+    const starttime = fields[19];
+    if (starttime === void 0 || starttime === "") return void 0;
+    const boot = readFileSync3("/proc/sys/kernel/random/boot_id", "utf8").trim();
+    return `${boot}:${starttime}`;
+  } catch {
+    return void 0;
+  }
+}
+var CURRENT_PROCESS_START = processStartIdentity(process.pid) ?? "";
+function processIsAlive(pid, start) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  if (pid === process.pid) {
+    if (start !== null && start !== "" && CURRENT_PROCESS_START !== "" && start !== CURRENT_PROCESS_START) return false;
+    return true;
+  }
+  const actual = processStartIdentity(pid);
+  if (actual !== void 0) {
+    if (start !== null && start !== "" && actual !== start) return false;
+    return true;
+  }
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error3) {
+    return typeof error3 === "object" && error3 !== null && error3.code === "EPERM";
+  }
+}
+var DEFAULT_TOMBSTONE_MS = 7 * 24 * 60 * 6e4;
+var EXECUTION_EFFECTS = ["local", "notify", "spend", "irreversible"];
+function digestValue(value) {
+  return `sha256:${createHash4("sha256").update(canonicalJson(value)).digest("hex")}`;
+}
+function refuse(code, what, next) {
+  const built = failure2(code, what, next);
+  return { ok: false, code: built.code, what: what.replace(/[.\s]+$/, ""), next: built.next, message: built.message };
+}
+function previewDigestOf(answer) {
+  const publicView = { method: answer["method"] };
+  for (const key of ["output", "reaches", "changes", "cost", "trust"]) if (Object.hasOwn(answer, key)) publicView[key] = answer[key];
+  return digestValue(publicView);
+}
+function mintPlanId() {
+  return randomBytes2(PLAN_ID_BYTES).toString("base64url");
+}
+function inputDigestOf(value) {
+  try {
+    const text4 = canonicalJson(value ?? {});
+    return { ok: true, digest: `sha256:${createHash4("sha256").update(text4).digest("hex")}`, text: text4 };
+  } catch {
+    return refuse("INPUT_INVALID", "the execution input is not JSON", "Pass a JSON input to the plan.");
+  }
+}
+function jsonText(value, what) {
+  try {
+    return { ok: true, text: canonicalJson(value ?? null) };
+  } catch {
+    return refuse("SCHEMA_VIOLATION", `${what} is not JSON`, "Use a plain JSON value for the execution record.");
+  }
+}
+function parseJson(text4) {
+  if (text4 === null) return void 0;
+  return JSON.parse(text4);
+}
+function stripTopLevelUsage(value) {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return value;
+  if (!Object.hasOwn(value, "usage")) return value;
+  const copy = {};
+  for (const [key, held] of Object.entries(value)) {
+    if (key === "usage") continue;
+    Object.defineProperty(copy, key, { value: held, enumerable: true, configurable: true, writable: true });
+  }
+  return copy;
+}
+function checkEffects(effects) {
+  if (!Array.isArray(effects) || effects.length === 0) return refuse("OPTIONS_INVALID", "an execution needs a non-empty effects list", "Declare effects as local, notify, spend or irreversible.");
+  const seen = /* @__PURE__ */ new Set();
+  for (const effect of effects) {
+    if (typeof effect !== "string" || !EXECUTION_EFFECTS.includes(effect)) {
+      return refuse("OPTIONS_INVALID", `the execution effect ${JSON.stringify(effect)} is not one the contract defines`, "Use local, notify, spend or irreversible.");
+    }
+    if (seen.has(effect)) return refuse("OPTIONS_INVALID", `the execution effect ${effect} is repeated`, "List each effect once.");
+    seen.add(effect);
+  }
+  if (seen.has("local") && seen.size > 1) return refuse("OPTIONS_INVALID", "local is exclusive and cannot accompany another effect", "Use local alone, or list the non-local effects.");
+  return { ok: true, value: effects };
+}
+function confirmationRule(manifest2, method) {
+  const item2 = manifest2.methods[method];
+  if (item2 === void 0) return "required";
+  if (item2.effect === "ask" || item2.effect === "deny") return "required";
+  const source2 = manifest2.sources.find((entry) => entry.method === method);
+  if (source2 !== void 0 && (source2.cost.class === "metered" || source2.cost.class === "billed")) return "required";
+  if (item2.class !== "read") return "required";
+  if (item2.commits !== void 0) return "required";
+  if (manifest2.actions.some((entry) => entry.commit === method)) return "required";
+  if (item2.plans === true) return "optional";
+  return "optional";
+}
+function effectsForMethod(manifest2, method) {
+  const action2 = manifest2.actions.find((entry) => entry.commit === method || entry.preview === method);
+  if (action2 !== void 0) return [...action2.effects];
+  const item2 = manifest2.methods[method];
+  if (item2 === void 0) return ["irreversible"];
+  if (item2.class === "read" && item2.commits === void 0) return ["local"];
+  if (item2.class === "send") return ["notify"];
+  return ["irreversible"];
+}
+var EXECUTION_AUTHORITY_SOURCES = ["host", "plugin-local"];
+function textOrNull(value) {
+  return typeof value === "string" ? value : null;
+}
+function nonEmpty2(value) {
+  return typeof value === "string" && value.length > 0;
+}
+function sameJson(left, right) {
+  try {
+    return canonicalJson(left ?? null) === canonicalJson(right ?? null);
+  } catch {
+    return false;
+  }
+}
+function sameIdentity(row, context) {
+  if (context.package !== row.package) return false;
+  if ((context.plugin ?? void 0) !== (row.plugin ?? void 0)) return false;
+  if (context.manifest !== row.manifest) return false;
+  if ((context.action ?? void 0) !== (row.action ?? void 0)) return false;
+  if ((context.capability ?? void 0) !== (row.capability ?? void 0)) return false;
+  if (context.previewMethod !== row.preview_method) return false;
+  if (context.commitMethod !== row.commit_method) return false;
+  if (context.consumer !== row.consumer) return false;
+  if (context.account !== row.account) return false;
+  if (!sameJson(context.principal, parseJson(row.principal_json))) return false;
+  if ((context.tenant ?? void 0) !== (row.tenant ?? void 0)) return false;
+  if ((context.credential ?? void 0) !== (row.credential ?? void 0)) return false;
+  return true;
+}
+function sameAuthority(row, context) {
+  if (context.revoked === true) return false;
+  if ((context.actorExpiresAt ?? void 0) !== (row.actor_expires_at ?? void 0)) return false;
+  if ((context.credentialExpiresAt ?? void 0) !== (row.credential_expires_at ?? void 0)) return false;
+  if ((context.authorityExpiresAt ?? void 0) !== (row.authority_expires_at ?? void 0)) return false;
+  if ((context.policyVersion ?? void 0) !== (row.policy_version ?? void 0)) return false;
+  if (!sameJson(context.authority ?? {}, parseJson(row.authority_json))) return false;
+  if (!sameJson(context.targets ?? {}, parseJson(row.targets_json))) return false;
+  if ((context.maxCostUsdMicros ?? void 0) !== (row.max_cost_usd_micros ?? void 0)) return false;
+  if (context.effects !== void 0 && !sameJson([...context.effects], JSON.parse(row.effects_json))) return false;
+  return true;
+}
+function bindingExpired(row, at) {
+  for (const value of [row.actor_expires_at, row.credential_expires_at, row.authority_expires_at]) {
+    if (value !== null && value <= at) return true;
+  }
+  return false;
+}
+function earliestBindingExpiry(binding) {
+  const values = [binding.actorExpiresAt, binding.credentialExpiresAt, binding.authorityExpiresAt].filter((value) => value !== void 0 && value !== null);
+  return values.length === 0 ? void 0 : Math.min(...values);
+}
+function failureOfRow(row) {
+  const raw = parseJson(row.failure_json);
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return void 0;
+  const record4 = raw;
+  const bounded2 = (value, max) => {
+    if (typeof value !== "string") return void 0;
+    const clean = value.replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, max);
+    return clean === "" ? void 0 : clean;
+  };
+  const code = bounded2(record4["code"], 64);
+  const reason = bounded2(record4["reason"], 160);
+  const next = bounded2(record4["next"], 160);
+  return {
+    ...code === void 0 ? {} : { code },
+    reason: reason ?? "the execution did not complete",
+    ...next === void 0 ? {} : { next },
+    at: typeof record4["at"] === "number" && Number.isFinite(record4["at"]) ? record4["at"] : row.updated_at
+  };
+}
+function failureJson(error3, at) {
+  const clean = (value, max) => value.replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, max);
+  const reason = clean(error3.what ?? "the execution failed", 160) || "the execution failed";
+  const code = typeof error3.code === "string" && error3.code !== "" ? clean(error3.code, 64) : void 0;
+  const next = typeof error3.next === "string" && error3.next !== "" ? clean(error3.next, 160) : void 0;
+  return canonicalJson({
+    ...code === void 0 ? {} : { code },
+    reason,
+    ...next === void 0 ? {} : { next },
+    at
+  });
+}
+function rowToBinding(row, context) {
+  return sameIdentity(row, context) && sameAuthority(row, context);
+}
+var SCHEMA = `
+CREATE TABLE IF NOT EXISTS executions (
+  plan_id TEXT PRIMARY KEY,
+  owner TEXT NOT NULL DEFAULT 'door',
+  owner_pid INTEGER,
+  owner_start TEXT,
+  owner_instance TEXT,
+  authority_source TEXT,
+  operation_id TEXT,
+  package TEXT NOT NULL,
+  plugin TEXT,
+  manifest TEXT NOT NULL,
+  action TEXT,
+  capability TEXT,
+  preview_method TEXT NOT NULL,
+  commit_method TEXT NOT NULL,
+  consumer TEXT NOT NULL,
+  account TEXT NOT NULL,
+  principal_json TEXT NOT NULL,
+  tenant TEXT,
+  credential TEXT,
+  policy_version TEXT,
+  authority_json TEXT NOT NULL,
+  targets_json TEXT NOT NULL,
+  effects_json TEXT NOT NULL,
+  max_cost_usd_micros INTEGER,
+  cost_bound_micros INTEGER,
+  input_digest TEXT NOT NULL,
+  preview_digest TEXT NOT NULL,
+  plan_json TEXT,
+  plan_bytes INTEGER NOT NULL DEFAULT 0,
+  state TEXT NOT NULL CHECK (state IN ('planned','reserved','executing','succeeded','failed','uncertain')),
+  claimant TEXT,
+  claim_epoch INTEGER NOT NULL DEFAULT 0,
+  dispatched INTEGER NOT NULL DEFAULT 0,
+  intent_json TEXT,
+  result_json TEXT,
+  result_bytes INTEGER,
+  failure_json TEXT,
+  grant_jti TEXT,
+  actor_expires_at INTEGER,
+  credential_expires_at INTEGER,
+  authority_expires_at INTEGER,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS executions_state ON executions(state);
+CREATE TABLE IF NOT EXISTS grant_uses (
+  jti TEXT PRIMARY KEY,
+  plan_id TEXT,
+  kind TEXT NOT NULL,
+  claims_json TEXT NOT NULL,
+  first_used_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+`;
+function normalizeBinding(binding) {
+  if (binding.authoritySource !== void 0 && !EXECUTION_AUTHORITY_SOURCES.includes(binding.authoritySource)) {
+    return refuse("OPTIONS_INVALID", "the execution authority source is not host or plugin-local", "Mark a host grant as host and a stock-OpenCode check as plugin-local.");
+  }
+  const authoritySource = binding.authoritySource ?? null;
+  if (binding.operationId !== void 0 && !nonEmptyText(binding.operationId)) {
+    return refuse("OPTIONS_INVALID", "the operation id is not a usable stable identifier", "Use the host-authenticated stable operation id, distinct from the grant and session.");
+  }
+  if (!nonEmpty2(binding.package)) return refuse("OPTIONS_INVALID", "an execution needs its package name", "Bind the installed package in the execution record.");
+  if (!nonEmpty2(binding.manifest)) return refuse("OPTIONS_INVALID", "an execution needs its manifest hash", "Bind the full manifest hash in the execution record.");
+  if (!nonEmpty2(binding.previewMethod) || !nonEmpty2(binding.commitMethod)) return refuse("OPTIONS_INVALID", "an execution needs its preview and commit methods", "Bind both methods in the execution record.");
+  if (!nonEmpty2(binding.consumer)) return refuse("OPTIONS_INVALID", "an execution needs its consumer", "Bind the authenticated consumer in the execution record.");
+  if (!nonEmpty2(binding.account)) return refuse("PERMISSION_DENIED", "an execution needs its account", "Bind the account the person confirmed.");
+  const effects = checkEffects(binding.effects);
+  if (!effects.ok) return effects;
+  const spend = effects.value.includes("spend");
+  let maxCostUsdMicros = null;
+  if (spend || binding.maxCostUsdMicros !== void 0) {
+    if (authoritySource === "plugin-local" && binding.maxCostUsdMicros === void 0) {
+      maxCostUsdMicros = null;
+    } else {
+      const ceiling = parseHostCostCeiling(binding.maxCostUsdMicros);
+      if (!ceiling.ok) return refuse(ceiling.code, ceiling.what, ceiling.next);
+      maxCostUsdMicros = ceiling.micros;
+    }
+  }
+  const principal = jsonText(binding.principal, "the principal binding");
+  if (!principal.ok) return principal;
+  const authority = jsonText(binding.authority ?? {}, "the authority binding");
+  if (!authority.ok) return authority;
+  const targets = jsonText(binding.targets ?? {}, "the target binding");
+  if (!targets.ok) return targets;
+  for (const [field, value] of [
+    ["actor expiry", binding.actorExpiresAt],
+    ["credential expiry", binding.credentialExpiresAt],
+    ["authority expiry", binding.authorityExpiresAt]
+  ]) {
+    if (value !== void 0 && (!Number.isFinite(value) || value < 0)) {
+      return refuse("OPTIONS_INVALID", `the ${field} is not a time in milliseconds`, "Pass each expiry in epoch milliseconds.");
+    }
+  }
+  return {
+    ok: true,
+    value: {
+      authoritySource,
+      operationId: textOrNull(binding.operationId),
+      revoked: binding.revoked === true,
+      package: binding.package,
+      plugin: textOrNull(binding.plugin),
+      manifest: binding.manifest,
+      action: textOrNull(binding.action),
+      capability: textOrNull(binding.capability),
+      previewMethod: binding.previewMethod,
+      commitMethod: binding.commitMethod,
+      consumer: binding.consumer,
+      account: binding.account,
+      principalText: principal.text,
+      tenant: textOrNull(binding.tenant),
+      credential: textOrNull(binding.credential),
+      policyVersion: textOrNull(binding.policyVersion),
+      authorityText: authority.text,
+      targetsText: targets.text,
+      effects: effects.value,
+      maxCostUsdMicros,
+      actorExpiresAt: binding.actorExpiresAt ?? null,
+      credentialExpiresAt: binding.credentialExpiresAt ?? null,
+      authorityExpiresAt: binding.authorityExpiresAt ?? null
+    }
+  };
+}
+function planCostBoundMicros(binding, plan2) {
+  if (!binding.effects.includes("spend")) return { ok: true, costBoundMicros: null };
+  const parsed2 = parseSpendCostBound(plan2["cost"], { allowUnknown: binding.authoritySource === "plugin-local" });
+  if (!parsed2.ok) return refuse(parsed2.code, parsed2.what, parsed2.next);
+  if (parsed2.kind === "unknown") {
+    if (binding.authoritySource !== "plugin-local") {
+      return refuse("UNAVAILABLE", "an unknown-price cost is not accepted with a host execution authority", "Supply an explicit USD micros upper bound before retrying.");
+    }
+    return { ok: true, costBoundMicros: null };
+  }
+  if (binding.maxCostUsdMicros === null) {
+    if (binding.authoritySource === "plugin-local") return { ok: true, costBoundMicros: parsed2.micros };
+    return refuse("UNAVAILABLE", "the host cost ceiling is unknown; refusing a spending action", "Authenticate an exact USD micros cost ceiling before previewing this action.");
+  }
+  if (parsed2.micros > binding.maxCostUsdMicros) {
+    return refuse("BUDGET_EXCEEDED", "the preview cost bound exceeds the host cost ceiling", "Choose a cheaper action or ask the host for a new ceiling; do not retry the same bound.");
+  }
+  return { ok: true, costBoundMicros: parsed2.micros };
+}
+function bindingOfRow(row) {
+  return {
+    ...row.authority_source === null ? {} : { authoritySource: row.authority_source },
+    ...row.operation_id === null ? {} : { operationId: row.operation_id },
+    package: row.package,
+    ...row.plugin === null ? {} : { plugin: row.plugin },
+    manifest: row.manifest,
+    ...row.action === null ? {} : { action: row.action },
+    ...row.capability === null ? {} : { capability: row.capability },
+    previewMethod: row.preview_method,
+    commitMethod: row.commit_method,
+    consumer: row.consumer,
+    account: row.account,
+    principal: parseJson(row.principal_json),
+    ...row.tenant === null ? {} : { tenant: row.tenant },
+    ...row.credential === null ? {} : { credential: row.credential },
+    ...row.policy_version === null ? {} : { policyVersion: row.policy_version },
+    authority: parseJson(row.authority_json),
+    targets: parseJson(row.targets_json),
+    effects: JSON.parse(row.effects_json),
+    ...row.max_cost_usd_micros === null ? {} : { maxCostUsdMicros: row.max_cost_usd_micros },
+    ...row.actor_expires_at === null ? {} : { actorExpiresAt: row.actor_expires_at },
+    ...row.credential_expires_at === null ? {} : { credentialExpiresAt: row.credential_expires_at },
+    ...row.authority_expires_at === null ? {} : { authorityExpiresAt: row.authority_expires_at }
+  };
+}
+function measurementRequestOfRow(row, claim3, phase) {
+  if (row.state !== "executing" || row.claimant !== claim3.claimant || row.claim_epoch !== claim3.epoch) {
+    return refuse("PLAN_USED", `the claim for '${claim3.planId}' is stale or fenced`, "Do not measure or dispatch; use an authorised status lookup.");
+  }
+  const bounds = spendBoundsOfRow(row);
+  if (!bounds.ok) return bounds;
+  if (!bounds.spend) return refuse("UNAVAILABLE", "only spending actions have trusted host measurements", "Measure trusted costs only for a spending execution.");
+  if (!bounds.known) {
+    return refuse("UNAVAILABLE", "the plan has no exact USD cost bound for trusted host measurement", "Preview the spending action again with an exact USD micros bound before host measurement.");
+  }
+  if (row.plan_json === null) return refuse("UNAVAILABLE", "the plan is missing for trusted host measurement", "Preview the spending action again and commit its plan.");
+  let plan2;
+  try {
+    plan2 = parseJson(row.plan_json);
+  } catch {
+    return refuse("UNAVAILABLE", "the stored plan is malformed for trusted host measurement", "Reconcile the journal and preview the action again.");
+  }
+  const capability = row.capability ?? `${row.plugin ?? ""}.${row.commit_method}`;
+  return {
+    ok: true,
+    request: {
+      phase,
+      executionId: row.plan_id,
+      planId: row.plan_id,
+      bindingDigest: digestValue(bindingOfRow(row)),
+      planDigest: digestValue(plan2),
+      previewDigest: row.preview_digest,
+      approvedCostMicros: bounds.bound,
+      maxCostUsdMicros: bounds.ceiling,
+      attempt: claim3.claimant,
+      epoch: claim3.epoch,
+      package: row.package,
+      manifest: row.manifest,
+      ...row.action === null ? {} : { action: row.action },
+      capability,
+      consumer: row.consumer,
+      account: row.account
+    }
+  };
+}
+function spendBoundsOfRow(row, options = {}) {
+  let effects;
+  try {
+    effects = JSON.parse(row.effects_json);
+  } catch {
+    return refuse("UNAVAILABLE", "the execution effects are malformed; refusing dispatch", "Reconcile the journal and preview a new plan.");
+  }
+  if (!Array.isArray(effects) || !effects.includes("spend")) {
+    return { ok: true, spend: false };
+  }
+  const unknownAllowed = row.authority_source === "plugin-local" && row.grant_jti === null && options.signedGrant !== true;
+  if (row.cost_bound_micros === null) {
+    if (unknownAllowed) {
+      let plan2;
+      try {
+        plan2 = parseJson(row.plan_json);
+      } catch {
+        return refuse("UNAVAILABLE", "the stored plan is malformed; refusing to continue", "Preview the action again with an exact USD micros bound.");
+      }
+      if (plan2 !== null && typeof plan2 === "object" && !Array.isArray(plan2)) {
+        const parsed2 = parseSpendCostBound(plan2["cost"], { allowUnknown: true });
+        if (parsed2.ok && parsed2.kind === "unknown") return { ok: true, spend: true, known: false, cost: parsed2.cost };
+        if (!parsed2.ok) return refuse(parsed2.code, parsed2.what, parsed2.next);
+      }
+    }
+    return refuse("UNAVAILABLE", "the plan cost bound is unknown; refusing to continue", "Preview the action again with an exact USD micros bound.");
+  }
+  if (row.authority_source === "plugin-local") {
+    return { ok: true, spend: true, known: true, bound: row.cost_bound_micros, ceiling: row.cost_bound_micros };
+  }
+  if (row.max_cost_usd_micros === null) {
+    return refuse("UNAVAILABLE", "the plan cost bound or host ceiling is unknown; refusing to continue", "Preview the action again with an exact USD micros bound and authenticated host ceiling.");
+  }
+  if (row.cost_bound_micros > row.max_cost_usd_micros) {
+    return refuse("BUDGET_EXCEEDED", "the plan cost bound exceeds the host cost ceiling", "Preview the action again with a bound within the current host ceiling.");
+  }
+  return { ok: true, spend: true, known: true, bound: row.cost_bound_micros, ceiling: row.max_cost_usd_micros };
+}
+function contextOfNormalized(binding) {
+  return {
+    ...binding.authoritySource === null ? {} : { authoritySource: binding.authoritySource },
+    ...binding.operationId === null ? {} : { operationId: binding.operationId },
+    ...binding.revoked ? { revoked: true } : {},
+    package: binding.package,
+    ...binding.plugin === null ? {} : { plugin: binding.plugin },
+    manifest: binding.manifest,
+    ...binding.action === null ? {} : { action: binding.action },
+    ...binding.capability === null ? {} : { capability: binding.capability },
+    previewMethod: binding.previewMethod,
+    commitMethod: binding.commitMethod,
+    consumer: binding.consumer,
+    account: binding.account,
+    principal: parseJson(binding.principalText),
+    ...binding.tenant === null ? {} : { tenant: binding.tenant },
+    ...binding.credential === null ? {} : { credential: binding.credential },
+    ...binding.policyVersion === null ? {} : { policyVersion: binding.policyVersion },
+    authority: parseJson(binding.authorityText),
+    targets: parseJson(binding.targetsText),
+    effects: binding.effects,
+    ...binding.maxCostUsdMicros === null ? {} : { maxCostUsdMicros: binding.maxCostUsdMicros },
+    ...binding.actorExpiresAt === null ? {} : { actorExpiresAt: binding.actorExpiresAt },
+    ...binding.credentialExpiresAt === null ? {} : { credentialExpiresAt: binding.credentialExpiresAt },
+    ...binding.authorityExpiresAt === null ? {} : { authorityExpiresAt: binding.authorityExpiresAt }
+  };
+}
+function directPlanIdOf(binding) {
+  const key = canonicalJson({
+    operation_id: binding.operationId,
+    package: binding.package,
+    plugin: binding.plugin,
+    manifest: binding.manifest,
+    action: binding.action,
+    capability: binding.capability,
+    previewMethod: binding.previewMethod,
+    commitMethod: binding.commitMethod,
+    consumer: binding.consumer,
+    account: binding.account,
+    principal: binding.principalText,
+    tenant: binding.tenant
+  });
+  return `direct:${createHash4("sha256").update(key).digest("base64url")}`;
+}
+function nonEmptyText(value) {
+  return typeof value === "string" && value.trim() !== "" && value.length <= 320 && ![...value].some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127);
+}
+function renewalCompatible(old, current) {
+  if (old === null) return true;
+  return current !== null && current >= old;
+}
+function revokedRefusal() {
+  return refuse("PERMISSION_DENIED", "the authority for this execution has been revoked", "Ask the host for fresh authority and a new review.");
+}
+function matchesLegacyDirectRequest(row, binding, inputDigest) {
+  if (row.input_digest !== inputDigest) return false;
+  const context = contextOfNormalized(binding);
+  if (!sameIdentity(row, context)) return false;
+  if ((context.policyVersion ?? void 0) !== (row.policy_version ?? void 0)) return false;
+  if (!sameJson(context.authority ?? {}, parseJson(row.authority_json))) return false;
+  if (!sameJson(context.targets ?? {}, parseJson(row.targets_json))) return false;
+  if ((context.maxCostUsdMicros ?? void 0) !== (row.max_cost_usd_micros ?? void 0)) return false;
+  return sameJson([...context.effects ?? []], JSON.parse(row.effects_json));
+}
+function hardenJournalPermissions(path, hardenDir) {
+  if (process.platform === "win32") return;
+  if (hardenDir) {
+    const dir = dirname2(path);
+    try {
+      chmodSync(dir, 448);
+    } catch (error3) {
+      const code = error3.code;
+      if (code !== "ENOENT" && code !== "EPERM") throw error3;
+    }
+  }
+  for (const file2 of [path, `${path}-wal`, `${path}-shm`]) {
+    try {
+      chmodSync(file2, 384);
+    } catch (error3) {
+      if (error3.code !== "ENOENT") throw error3;
+    }
+  }
+}
+function openUnavailableExecutionJournal(path, reason, next = "Fix or remove the damaged journal path and restart OpenCode.") {
+  const unavailable = () => refuse("UNAVAILABLE", `the execution journal could not be opened: ${reason}`, next);
+  return {
+    path,
+    workerId: "unavailable",
+    grantStore: {
+      async consume() {
+        return false;
+      }
+    },
+    consumeGrant: () => false,
+    recordPlan: unavailable,
+    joinPlan: unavailable,
+    planOwner: () => void 0,
+    reserve: unavailable,
+    accountOf: () => void 0,
+    check: unavailable,
+    release: () => {
+    },
+    claim: unavailable,
+    measurementRequest: unavailable,
+    beginDispatch: unavailable,
+    complete: unavailable,
+    fail: unavailable,
+    beginDirect: unavailable,
+    recover: () => ({ expired: 0, reservationsFenced: 0, nonDispatchFailed: 0, uncertain: 0 }),
+    status: unavailable,
+    prune: () => ({ records: 0, grants: 0 }),
+    close: () => {
+    }
+  };
+}
+var LOCK_RETRY_DELAYS_MS = [50, 100, 200, 400, 800];
+function sleepSync(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+function isDatabaseLocked(error3) {
+  const message2 = error3 instanceof Error ? error3.message : String(error3);
+  return /database is locked|SQLITE_BUSY/i.test(message2);
+}
+function openExecutionJournal(options) {
+  const path = options.path;
+  if (typeof path !== "string" || path.trim() === "") {
+    throw new Error("OPTIONS_INVALID: the execution journal needs a file path. Next step: pass a durable SQLite path; there is no in-memory fallback.");
+  }
+  if (path === ":memory:" || path.startsWith("file::memory:")) {
+    throw new Error("OPTIONS_INVALID: the execution journal cannot be an in-memory database. Next step: pass a durable file path so grants and plans survive a restart.");
+  }
+  const dir = dirname2(path);
+  const createdDir = !existsSync2(dir);
+  mkdirSync2(dir, { recursive: true, mode: 448 });
+  const hardenDir = createdDir || options.hardenDir === true;
+  hardenJournalPermissions(path, hardenDir);
+  let db;
+  const started = Date.now();
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      db = new DatabaseSync(path);
+      db.exec("PRAGMA busy_timeout = 5000");
+      db.exec("PRAGMA journal_mode = WAL");
+      db.exec("PRAGMA synchronous = FULL");
+      db.exec(SCHEMA);
+      break;
+    } catch (error3) {
+      try {
+        db?.close();
+      } catch {
+      }
+      db = void 0;
+      if (isDatabaseLocked(error3) && attempt < LOCK_RETRY_DELAYS_MS.length && Date.now() - started < 5e3) {
+        sleepSync(LOCK_RETRY_DELAYS_MS[attempt]);
+        continue;
+      }
+      throw error3;
+    }
+  }
+  hardenJournalPermissions(path, hardenDir);
+  const columns = new Set(db.prepare("PRAGMA table_info(executions)").all().map((column) => column.name));
+  for (const column of ["actor_expires_at", "credential_expires_at", "authority_expires_at", "max_cost_usd_micros", "cost_bound_micros"]) {
+    if (!columns.has(column)) db.exec(`ALTER TABLE executions ADD COLUMN ${column} INTEGER`);
+  }
+  if (!columns.has("owner")) db.exec("ALTER TABLE executions ADD COLUMN owner TEXT NOT NULL DEFAULT 'door'");
+  for (const column of ["owner_pid", "owner_start", "owner_instance"]) {
+    if (!columns.has(column)) db.exec(`ALTER TABLE executions ADD COLUMN ${column} ${column === "owner_pid" ? "INTEGER" : "TEXT"}`);
+  }
+  if (!columns.has("authority_source")) db.exec("ALTER TABLE executions ADD COLUMN authority_source TEXT");
+  if (!columns.has("operation_id")) db.exec("ALTER TABLE executions ADD COLUMN operation_id TEXT");
+  db.exec("CREATE UNIQUE INDEX IF NOT EXISTS executions_operation_id ON executions(operation_id) WHERE operation_id IS NOT NULL");
+  const now = options.now ?? Date.now;
+  const workerId = options.workerId ?? randomUUID3();
+  const journalInstance = randomUUID3();
+  const planTtlMs = Math.min(options.planTtlMs ?? PLAN_TTL_MS, PLAN_TTL_MS);
+  const resultMaxBytes = Math.min(options.resultMaxBytes ?? RESULT_MAX_BYTES, 1048576);
+  const tombstoneMs = Math.max(options.tombstoneMs ?? DEFAULT_TOMBSTONE_MS, 0);
+  const transaction = (action2) => {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const result = action2();
+      db.exec("COMMIT");
+      return result;
+    } catch (error3) {
+      try {
+        db.exec("ROLLBACK");
+      } catch {
+      }
+      throw error3;
+    }
+  };
+  const rowOf = (planId) => db.prepare("SELECT * FROM executions WHERE plan_id = ?").get(planId);
+  const update = (sql, ...params) => Number(db.prepare(sql).run(...params).changes);
+  const insertPlanRow = (planId, owner, binding, costBoundMicros, inputDigest, previewDigest, planText, at, expiresAt) => {
+    db.prepare(
+      `INSERT INTO executions (plan_id, owner, owner_pid, owner_start, owner_instance, authority_source, package, plugin, manifest, action, capability, preview_method, commit_method, consumer, account, principal_json, tenant, credential, policy_version, authority_json, targets_json, effects_json, max_cost_usd_micros, cost_bound_micros, input_digest, preview_digest, plan_json, plan_bytes, state, claim_epoch, created_at, updated_at, expires_at, actor_expires_at, credential_expires_at, authority_expires_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'planned', 0, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      planId,
+      owner,
+      process.pid,
+      CURRENT_PROCESS_START === "" ? null : CURRENT_PROCESS_START,
+      journalInstance,
+      binding.authoritySource,
+      binding.package,
+      binding.plugin,
+      binding.manifest,
+      binding.action,
+      binding.capability,
+      binding.previewMethod,
+      binding.commitMethod,
+      binding.consumer,
+      binding.account,
+      binding.principalText,
+      binding.tenant,
+      binding.credential,
+      binding.policyVersion,
+      binding.authorityText,
+      binding.targetsText,
+      JSON.stringify(binding.effects),
+      binding.maxCostUsdMicros,
+      costBoundMicros,
+      inputDigest,
+      previewDigest,
+      planText,
+      Buffer.byteLength(planText),
+      at,
+      at,
+      expiresAt,
+      binding.actorExpiresAt,
+      binding.credentialExpiresAt,
+      binding.authorityExpiresAt
+    );
+  };
+  const insertGrant = (claims, planId, kind, at) => {
+    const receipt = {
+      aud: claims.aud,
+      consumer: claims.consumer,
+      capability: claims.capability,
+      account: claims.account,
+      act: claims.act,
+      digest: claims.digest,
+      manifest: claims.manifest,
+      iat: claims.iat,
+      exp: claims.exp,
+      jti: claims.jti,
+      ...claims.cfm === true ? { cfm: true } : {}
+    };
+    const changed3 = Number(db.prepare("INSERT OR IGNORE INTO grant_uses (jti, plan_id, kind, claims_json, first_used_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)").run(claims.jti, planId, kind, canonicalJson(receipt), at, claims.exp * 1e3).changes);
+    return changed3 === 1;
+  };
+  const checkGrantForRow = (row, claims, at) => {
+    if (claims.aud !== row.package) return refuse("GRANT_INVALID", "the grant is for another audience", "Issue a grant for the installed package.");
+    if (claims.consumer !== row.consumer) return refuse("PERMISSION_DENIED", "the grant is for another consumer", "Use the grant issued to this consumer.");
+    if (claims.account !== row.account) return refuse("ACCOUNT_MISMATCH", "the grant is for another account than the plan", "Issue the grant for the account the plan was made for.");
+    if (claims.manifest !== row.manifest) return refuse("GRANT_INVALID", "the grant is for another manifest", "Ask the host to issue a fresh grant for the installed manifest.");
+    const capability = row.capability ?? row.commit_method;
+    if (claims.capability !== capability && claims.capability !== `${row.plugin ?? ""}.${row.commit_method}`) {
+      return refuse("GRANT_INVALID", "the grant is for another capability", "Ask the host to issue a fresh grant for this method.");
+    }
+    const expectedAct = row.action ?? capability;
+    if (claims.act !== expectedAct) return refuse("GRANT_INVALID", "the grant is for another action", "Ask the host to issue a fresh grant for this action.");
+    let expectedDigest;
+    try {
+      expectedDigest = digestInput({ planId: row.plan_id });
+    } catch {
+      return refuse("GRANT_INVALID", "the plan input cannot be canonicalised", "Ask the host to issue a fresh grant for this plan.");
+    }
+    if (claims.digest !== expectedDigest) return refuse("GRANT_INVALID", "the grant is not for this plan", "Ask the host to issue a fresh grant for this plan.");
+    if (claims.exp * 1e3 <= at) return refuse("GRANT_INVALID", "the grant has expired", "Ask the host to issue a fresh grant for this action.");
+    const effects = JSON.parse(row.effects_json);
+    if (!(effects.length === 1 && effects[0] === "local") && claims.cfm !== true) {
+      return refuse("GRANT_INVALID", "the grant carries no person's confirmation", "Ask the host to issue a fresh confirmed grant for this action.");
+    }
+    return void 0;
+  };
+  const markFailed = (row, at, error3) => {
+    db.prepare("UPDATE executions SET state = 'failed', claimant = NULL, dispatched = 0, result_json = NULL, result_bytes = NULL, failure_json = ?, claim_epoch = claim_epoch + 1, updated_at = ? WHERE plan_id = ?").run(failureJson(error3, at), at, row.plan_id);
+  };
+  const markUncertain = (row, at, error3) => {
+    db.prepare("UPDATE executions SET state = 'uncertain', claimant = NULL, result_json = NULL, result_bytes = NULL, failure_json = ?, claim_epoch = claim_epoch + 1, updated_at = ? WHERE plan_id = ?").run(failureJson(error3, at), at, row.plan_id);
+  };
+  const pruneAt = (at) => {
+    const expiredPlans = update("DELETE FROM executions WHERE state IN ('planned','reserved') AND expires_at <= ? AND grant_jti IS NULL", at);
+    const records = update("DELETE FROM executions WHERE state IN ('succeeded','failed') AND updated_at + ? <= ?", tombstoneMs, at);
+    const grants = update("DELETE FROM grant_uses WHERE expires_at <= ? AND jti NOT IN (SELECT grant_jti FROM executions WHERE grant_jti IS NOT NULL)", at);
+    return { records: records + expiredPlans, grants };
+  };
+  const storedResultOf = (row) => stripTopLevelUsage(parseJson(row.result_json));
+  const claimOfRow = (row, consumedGrantJti) => ({
+    planId: row.plan_id,
+    claimant: row.claimant ?? "",
+    epoch: row.claim_epoch,
+    account: row.account,
+    ...row.plan_json === null ? {} : { plan: parseJson(row.plan_json) },
+    effects: JSON.parse(row.effects_json),
+    ...row.action === null ? {} : { action: row.action },
+    ...row.capability === null ? {} : { capability: row.capability },
+    ...consumedGrantJti === void 0 ? {} : { consumedGrantJti }
+  });
+  const journal = {
+    path,
+    workerId,
+    grantStore: {
+      async consume(claims) {
+        return journal.consumeGrant(claims);
+      }
+    },
+    recordPlan(record4) {
+      const normalized = normalizeBinding(record4);
+      if (!normalized.ok) return normalized;
+      const binding = normalized.value;
+      if (binding.revoked) return revokedRefusal();
+      const planId = record4.planId ?? mintPlanId();
+      if (typeof planId !== "string" || planId.length === 0 || planId.length > 256) return refuse("PLAN_INVALID", "the plan id is not usable", "Use a minted plan id.");
+      const input = inputDigestOf(record4.input);
+      if (!input.ok) return input;
+      const planInfo = jsonText(record4.plan, "the plan answer");
+      if (!planInfo.ok) return planInfo;
+      if (Buffer.byteLength(planInfo.text) > PLAN_MAX_BYTES) return refuse("PLAN_INVALID", `the stored plan is over the ${PLAN_MAX_BYTES}-byte limit`, "Keep the plan answer at most 64 KB of JSON.");
+      const planObject = JSON.parse(planInfo.text);
+      if (planObject === null || typeof planObject !== "object" || Array.isArray(planObject)) return refuse("PLAN_INVALID", "the plan answer must be a JSON object", "Answer the preview as an object.");
+      const previewDigest = previewDigestOf(planObject);
+      const costBound = planCostBoundMicros(binding, planObject);
+      if (!costBound.ok) return costBound;
+      return transaction(() => {
+        const at = now();
+        pruneAt(at);
+        const ttl = Math.min(Math.max(record4.ttlMs ?? planTtlMs, 1), PLAN_TTL_MS);
+        const requestedExpiry = record4.expiresAt ?? at + ttl;
+        if (!Number.isFinite(requestedExpiry)) return refuse("PLAN_INVALID", "the plan expiry is not a time in milliseconds", "Pass an expiry in epoch milliseconds.");
+        const boundExpiry = earliestBindingExpiry(binding);
+        const expiresAt = boundExpiry === void 0 ? Math.min(requestedExpiry, at + PLAN_TTL_MS) : Math.min(requestedExpiry, boundExpiry, at + PLAN_TTL_MS);
+        if (expiresAt <= at || boundExpiry !== void 0 && boundExpiry <= at) return refuse("PLAN_INVALID", "the plan expires before it can be committed", "Ask the host for fresh authority and preview again.");
+        if (rowOf(planId) !== void 0) return refuse("PLAN_INVALID", `a plan with id '${planId}' already exists`, "Use a fresh planId; never reuse a live or tombstoned id.");
+        insertPlanRow(planId, "door", binding, costBound.costBoundMicros, input.digest, previewDigest, planInfo.text, at, expiresAt);
+        return { ok: true, planId, expiresAt };
+      });
+    },
+    joinPlan(record4, joinOptions = {}) {
+      const normalized = normalizeBinding(record4);
+      if (!normalized.ok) return normalized;
+      const binding = normalized.value;
+      if (binding.revoked) return revokedRefusal();
+      const planId = record4.planId ?? mintPlanId();
+      if (typeof planId !== "string" || planId.length === 0 || planId.length > 256) return refuse("PLAN_INVALID", "the plan id is not usable", "Use a minted plan id.");
+      const input = inputDigestOf(record4.input);
+      if (!input.ok) return input;
+      const planInfo = jsonText(record4.plan, "the plan answer");
+      if (!planInfo.ok) return planInfo;
+      if (Buffer.byteLength(planInfo.text) > PLAN_MAX_BYTES) return refuse("PLAN_INVALID", `the stored plan is over the ${PLAN_MAX_BYTES}-byte limit`, "Keep the plan answer at most 64 KB of JSON.");
+      const planObject = JSON.parse(planInfo.text);
+      if (planObject === null || typeof planObject !== "object" || Array.isArray(planObject)) return refuse("PLAN_INVALID", "the plan answer must be a JSON object", "Answer the preview as an object.");
+      const previewDigest = previewDigestOf(planObject);
+      const costBound = planCostBoundMicros(binding, planObject);
+      if (!costBound.ok) return costBound;
+      const owner = joinOptions.owner ?? "host";
+      return transaction(() => {
+        const at = now();
+        const ttl = Math.min(Math.max(record4.ttlMs ?? planTtlMs, 1), PLAN_TTL_MS);
+        const requestedExpiry = record4.expiresAt ?? at + ttl;
+        if (!Number.isFinite(requestedExpiry)) return refuse("PLAN_INVALID", "the plan expiry is not a time in milliseconds", "Pass an expiry in epoch milliseconds.");
+        const boundExpiry = earliestBindingExpiry(binding);
+        const expiresAt = boundExpiry === void 0 ? Math.min(requestedExpiry, at + PLAN_TTL_MS) : Math.min(requestedExpiry, boundExpiry, at + PLAN_TTL_MS);
+        if (expiresAt <= at || boundExpiry !== void 0 && boundExpiry <= at) return refuse("PLAN_INVALID", "the plan expires before it can be committed", "Ask the host for fresh authority and preview again.");
+        const existing = rowOf(planId);
+        if (existing !== void 0) {
+          const context = contextOfNormalized(binding);
+          if (!rowToBinding(existing, context) || existing.input_digest !== input.digest || existing.preview_digest !== previewDigest || existing.cost_bound_micros !== costBound.costBoundMicros) {
+            return refuse("PLAN_INVALID", `the existing plan '${planId}' does not match this execution binding`, "Use one host execution authority for preview and commit, or preview again.");
+          }
+          return { ok: true, planId, owner: existing.owner, joined: true };
+        }
+        insertPlanRow(planId, owner, binding, costBound.costBoundMicros, input.digest, previewDigest, planInfo.text, at, expiresAt);
+        return { ok: true, planId, owner, joined: false };
+      });
+    },
+    planOwner(planId) {
+      const row = rowOf(planId);
+      return row?.owner;
+    },
+    reserve(planId, context) {
+      return transaction(() => {
+        const at = now();
+        const row = rowOf(planId);
+        if (row === void 0) return refuse("PLAN_INVALID", `there is no plan '${planId}'`, "Plan again and commit with the planId it answers.");
+        if (context.commitMethod !== void 0 && context.commitMethod !== row.commit_method) {
+          return refuse("PLAN_INVALID", `the plan '${planId}' commits ${row.commit_method}, not ${context.commitMethod}`, "Commit the plan through the method its preview named.");
+        }
+        if (!sameIdentity(row, context)) return refuse("PERMISSION_DENIED", "this caller, consumer or account does not match the plan", "Ask the same person and consumer to continue this plan.");
+        if (context.revoked === true || !sameAuthority(row, context)) return refuse("PLAN_INVALID", "the plan's authority, expiry, policy, cost ceiling or target changed; a new review is required", "Preview the action again and ask the person to confirm the new plan.");
+        if (bindingExpired(row, at)) {
+          if (row.state === "planned" || row.state === "reserved") markFailed(row, at, { code: "PLAN_INVALID", what: "the plan expired with its bound actor, credential or authority" });
+          if (row.state === "planned" || row.state === "reserved" || row.state === "succeeded") {
+            return refuse("PLAN_INVALID", `the plan '${planId}' expired with its bound actor, credential or authority`, "Preview the action again and ask the person to confirm the new plan.");
+          }
+        }
+        const storedBounds = spendBoundsOfRow(row);
+        if (!storedBounds.ok) return storedBounds;
+        if (row.state === "planned") {
+          if (row.expires_at <= at) {
+            markFailed(row, at, { code: "PLAN_INVALID", what: "the plan expired before it was committed" });
+            return refuse("PLAN_INVALID", `the plan '${planId}' expired before it was committed`, "Plan again and commit with the new planId.");
+          }
+          const token = randomUUID3();
+          const epoch = row.claim_epoch + 1;
+          update("UPDATE executions SET state = 'reserved', claimant = ?, claim_epoch = ?, updated_at = ? WHERE plan_id = ? AND state = 'planned'", token, epoch, at, planId);
+          return {
+            ok: true,
+            reservation: { planId, claimant: token, epoch, account: row.account, plan: parseJson(row.plan_json), replay: false }
+          };
+        }
+        if (row.state === "reserved") {
+          if (row.expires_at <= at) {
+            markFailed(row, at, { code: "PLAN_INVALID", what: "the stale reservation expired before dispatch" });
+            return refuse("PLAN_INVALID", `the plan '${planId}' expired`, "Plan again and commit with the new planId.");
+          }
+          return refuse("PLAN_USED", `the plan '${planId}' is already reserved by another call`, "Wait for the call, or plan again to make a new one.");
+        }
+        if (row.state === "executing") return refuse("PLAN_USED", `the plan '${planId}' is already executing; do not retry or replace it automatically`, RECONCILIATION_NEXT);
+        if (row.state === "uncertain") return refuse("PLAN_USED", `the plan '${planId}' has an uncertain outcome; do not retry or replace it automatically`, RECONCILIATION_NEXT);
+        if (row.state === "failed") {
+          const failureInfo = failureOfRow(row);
+          if (failureInfo?.code === "PLAN_INVALID" && /expired/i.test(failureInfo.reason)) return refuse("PLAN_INVALID", `the plan '${planId}' expired`, "Plan again and commit with the new planId.");
+          return refuse("PLAN_USED", `the plan '${planId}' failed before completion`, "Plan again to make a new one; this plan never executes.");
+        }
+        if (row.state === "succeeded") {
+          if (row.updated_at + tombstoneMs <= at) return refuse("PLAN_INVALID", `the plan '${planId}' is no longer retained`, "Plan again; a tombstone that was evicted is never executable.");
+          const token = randomUUID3();
+          return {
+            ok: true,
+            reservation: {
+              planId,
+              claimant: token,
+              epoch: row.claim_epoch,
+              account: row.account,
+              plan: parseJson(row.plan_json),
+              replay: true,
+              replayedResult: storedResultOf(row)
+            }
+          };
+        }
+        return refuse("PLAN_INVALID", `the plan '${planId}' cannot be committed`, "Plan again.");
+      });
+    },
+    accountOf(planId) {
+      return rowOf(planId)?.account;
+    },
+    measurementRequest(claim3, phase = "result") {
+      const row = rowOf(claim3.planId);
+      if (row === void 0) return refuse("PLAN_INVALID", `there is no plan '${claim3.planId}'`, "Use an authorised status lookup.");
+      return measurementRequestOfRow(row, claim3, phase);
+    },
+    check(planId, context) {
+      const row = rowOf(planId);
+      if (row === void 0) return refuse("PLAN_INVALID", `there is no plan '${planId}'`, "Plan again and commit with the planId it answers.");
+      if (!sameIdentity(row, context)) return refuse("PERMISSION_DENIED", "this caller, consumer, account or credential does not match the plan", "Ask the same person, consumer and authority to continue this plan.");
+      if (context.revoked === true || !sameAuthority(row, context)) {
+        return refuse("PLAN_INVALID", "the plan's authority, expiry, policy, cost ceiling or target changed; a new review is required", "Preview the action again and ask the person to confirm the new plan.");
+      }
+      if (bindingExpired(row, now())) return refuse("PLAN_INVALID", `the plan '${planId}' expired with its bound actor, credential or authority`, "Preview the action again and ask the person to confirm the new plan.");
+      const storedBounds = spendBoundsOfRow(row);
+      if (!storedBounds.ok) return storedBounds;
+      return { ok: true };
+    },
+    release(reservation) {
+      if (reservation.replay) return;
+      transaction(() => {
+        const at = now();
+        const row = rowOf(reservation.planId);
+        if (row === void 0) return;
+        if (row.state !== "reserved" || row.claimant !== reservation.claimant || row.claim_epoch !== reservation.epoch) return;
+        update("UPDATE executions SET state = 'planned', claimant = NULL, claim_epoch = claim_epoch + 1, updated_at = ? WHERE plan_id = ? AND state = 'reserved' AND claimant = ? AND claim_epoch = ?", at, reservation.planId, reservation.claimant, reservation.epoch);
+      });
+    },
+    claim(reservation, claimOptions = {}) {
+      const grant = claimOptions.grant;
+      return transaction(() => {
+        const at = now();
+        const row = rowOf(reservation.planId);
+        if (row === void 0) return refuse("PLAN_INVALID", `there is no plan '${reservation.planId}'`, "Plan again and commit with the planId it answers.");
+        const storedBounds = spendBoundsOfRow(row, { signedGrant: grant !== void 0 });
+        if (!storedBounds.ok) return storedBounds;
+        if (reservation.replay) {
+          if (row.state !== "succeeded") return refuse("PLAN_USED", `the plan '${reservation.planId}' is no longer completed`, "Use an authorised status lookup.");
+          if (bindingExpired(row, at)) {
+            return refuse("PLAN_INVALID", `the plan '${reservation.planId}' expired with its bound actor, credential or authority`, "Preview the action again and ask the person to confirm the new plan.");
+          }
+          if (grant !== void 0) {
+            const problem = checkGrantForRow(row, grant, at);
+            if (problem !== void 0) return problem;
+            if (!insertGrant(grant, row.plan_id, "replay", at)) return refuse("GRANT_INVALID", "the grant has already been used", "Ask the host to issue a fresh single-use grant.");
+          }
+          if (row.result_json === null) {
+            return refuse("PLAN_USED", "the execution already succeeded, but its result was too large to keep for replay; nothing ran again", "Read or reconcile the result from the provider; do not repeat the change.");
+          }
+          return { ok: true, kind: "replayed", planId: row.plan_id, result: storedResultOf(row) };
+        }
+        if (row.state !== "reserved" || row.claimant !== reservation.claimant || row.claim_epoch !== reservation.epoch) {
+          return refuse("PLAN_USED", `the reservation for '${reservation.planId}' is stale or fenced`, "Plan again; an abandoned reservation never dispatches.");
+        }
+        if (bindingExpired(row, at) || row.expires_at <= at) {
+          markFailed(row, at, { code: "PLAN_INVALID", what: "the plan expired with its bound actor, credential or authority before execution intent" });
+          return refuse("PLAN_INVALID", `the plan '${reservation.planId}' expired before execution intent`, "Plan again and ask the person to confirm the new plan.");
+        }
+        if (grant !== void 0) {
+          const problem = checkGrantForRow(row, grant, at);
+          if (problem !== void 0) return problem;
+          if (!insertGrant(grant, row.plan_id, "plan", at)) return refuse("GRANT_INVALID", "the grant has already been used", "Ask the host to issue a fresh single-use grant.");
+        }
+        const epoch = row.claim_epoch + 1;
+        const intent = canonicalJson({
+          at,
+          method: row.commit_method,
+          capability: row.capability ?? `${row.plugin ?? ""}.${row.commit_method}`,
+          action: row.action,
+          input_digest: row.input_digest,
+          preview_digest: row.preview_digest,
+          grant_jti: grant?.jti ?? null,
+          effects: JSON.parse(row.effects_json),
+          cost_bound_micros: row.cost_bound_micros,
+          max_cost_usd_micros: row.max_cost_usd_micros
+        });
+        db.prepare("UPDATE executions SET state = 'executing', claim_epoch = ?, dispatched = 0, intent_json = ?, grant_jti = ?, failure_json = NULL, updated_at = ? WHERE plan_id = ?").run(epoch, intent, grant?.jti ?? null, at, row.plan_id);
+        const claimed = rowOf(row.plan_id);
+        return { ok: true, kind: "executing", claim: claimOfRow(claimed, grant?.jti) };
+      });
+    },
+    beginDispatch(claim3, options2 = {}) {
+      return transaction(() => {
+        const at = now();
+        const row = rowOf(claim3.planId);
+        if (row === void 0) return refuse("PLAN_INVALID", `there is no plan '${claim3.planId}'`, "Use an authorised status lookup.");
+        if (row.state !== "executing" || row.claimant !== claim3.claimant || row.claim_epoch !== claim3.epoch || row.dispatched !== 0) {
+          return refuse("PLAN_USED", `the claim for '${claim3.planId}' is stale or already fenced`, "Do not dispatch; use an authorised status lookup.");
+        }
+        if (bindingExpired(row, at)) {
+          markFailed(row, at, { code: "PLAN_INVALID", what: "the bound actor, credential or authority expired before dispatch" });
+          return refuse("PLAN_INVALID", `the plan '${claim3.planId}' expired with its bound actor, credential or authority before dispatch; nothing ran`, "Preview again and ask the person to confirm the new plan.");
+        }
+        const storedBounds = spendBoundsOfRow(row);
+        if (!storedBounds.ok) {
+          markFailed(row, at, { code: storedBounds.code, what: storedBounds.what });
+          return refuse(storedBounds.code, `${storedBounds.what}; nothing ran`, storedBounds.next);
+        }
+        if (storedBounds.spend && row.authority_source !== "plugin-local" && options2.measurementAvailable !== true) {
+          markFailed(row, at, { code: "UNAVAILABLE", what: "trusted host measurement is unavailable before dispatch" });
+          return refuse("UNAVAILABLE", `the trusted host measurement for '${claim3.planId}' is unavailable before dispatch; nothing ran`, "Configure the host measurement capability for this exact execution, then preview again.");
+        }
+        if (row.grant_jti !== null) {
+          const grantUse = db.prepare("SELECT expires_at FROM grant_uses WHERE jti = ?").get(row.grant_jti);
+          if (grantUse === void 0) {
+            markFailed(row, at, { code: "GRANT_INVALID", what: "the required grant receipt is missing before dispatch" });
+            return refuse("GRANT_INVALID", `the required grant receipt for '${claim3.planId}' is missing before dispatch; nothing ran`, "Reconcile the journal and ask the host for a fresh grant before a new plan.");
+          }
+          if (row.expires_at <= at || grantUse.expires_at <= at) {
+            markFailed(row, at, { code: "PLAN_INVALID", what: "the plan or its grant expired before dispatch" });
+            return refuse("PLAN_INVALID", `the plan '${claim3.planId}' or its grant expired before dispatch; nothing ran`, "Preview again and ask the person to confirm the new plan and grant.");
+          }
+        } else if (row.expires_at <= at) {
+          markFailed(row, at, { code: "PLAN_INVALID", what: "the plan expired before dispatch" });
+          return refuse("PLAN_INVALID", `the plan '${claim3.planId}' expired before dispatch; nothing ran`, "Preview again and ask the person to confirm the new plan.");
+        }
+        update("UPDATE executions SET dispatched = 1, updated_at = ? WHERE plan_id = ? AND state = 'executing' AND claimant = ? AND claim_epoch = ?", at, claim3.planId, claim3.claimant, claim3.epoch);
+        return { ok: true };
+      });
+    },
+    complete(claim3, result, options2 = {}) {
+      return transaction(() => {
+        const at = now();
+        const row = rowOf(claim3.planId);
+        if (row === void 0) return refuse("PLAN_INVALID", `there is no plan '${claim3.planId}'`, "Use an authorised status lookup.");
+        if (row.state !== "executing" || row.claimant !== claim3.claimant || row.claim_epoch !== claim3.epoch || row.dispatched !== 1) {
+          return refuse("PLAN_USED", `the claim for '${claim3.planId}' was fenced before completion`, "The stored outcome is authoritative; use an authorised status lookup.");
+        }
+        const storedBounds = spendBoundsOfRow(row);
+        if (!storedBounds.ok) {
+          markUncertain(row, at, { code: storedBounds.code, what: storedBounds.what, next: storedBounds.next });
+          return refuse(storedBounds.code, `${storedBounds.what}; outcome uncertain`, storedBounds.next);
+        }
+        let text4 = "";
+        let bytes = 0;
+        try {
+          const raw = result === void 0 ? null : result;
+          const serialized = JSON.stringify(raw);
+          if (serialized === void 0) throw new Error("undefined");
+          const normalized = JSON.parse(serialized);
+          const visible = stripTopLevelUsage(normalized);
+          const stored = JSON.stringify(visible);
+          if (stored === void 0) throw new Error("undefined");
+          text4 = stored;
+          bytes = Buffer.byteLength(text4);
+        } catch {
+          markUncertain(row, at, { code: "SCHEMA_VIOLATION", what: "the execution result is not JSON" });
+          return refuse("SCHEMA_VIOLATION", "the execution result is not JSON; outcome uncertain", "Reconcile the outcome from the provider; do not retry automatically.");
+        }
+        const oversized = bytes > resultMaxBytes;
+        if (storedBounds.spend && storedBounds.known && row.authority_source !== "plugin-local") {
+          let request3;
+          try {
+            request3 = measurementRequestOfRow(row, claim3, "result");
+          } catch {
+            markUncertain(row, at, { code: "UNAVAILABLE", what: "the trusted host measurement request could not be built; outcome uncertain" });
+            return refuse("UNAVAILABLE", "the trusted host measurement request could not be built; outcome uncertain", "Reconcile the outcome from the provider; do not retry automatically.");
+          }
+          if (!request3.ok) {
+            markUncertain(row, at, { code: request3.code, what: request3.what, next: request3.next });
+            return refuse(request3.code, `${request3.what}; outcome uncertain`, request3.next);
+          }
+          let measured;
+          try {
+            measured = validateHostMeasurement(options2.measurement, request3.request);
+          } catch {
+            markUncertain(row, at, { code: "UNAVAILABLE", what: "the trusted host measurement could not be validated; outcome uncertain" });
+            return refuse("UNAVAILABLE", "the trusted host measurement could not be validated; outcome uncertain", "Reconcile the outcome from the provider; do not retry automatically.");
+          }
+          if (!measured.ok) {
+            markUncertain(row, at, { code: measured.code, what: measured.what, next: measured.next });
+            return refuse(measured.code, `${measured.what}; outcome uncertain`, measured.next);
+          }
+          if (measured.micros > storedBounds.bound) {
+            markUncertain(row, at, { code: "BUDGET_EXCEEDED", what: "the trusted host measured usage exceeds the approved cost bound; outcome uncertain" });
+            return refuse("BUDGET_EXCEEDED", "the trusted host measured usage exceeds the approved cost bound; outcome uncertain", "Review a new bound before any new attempt; do not retry this plan.");
+          }
+          if (measured.micros > storedBounds.ceiling) {
+            markUncertain(row, at, { code: "BUDGET_EXCEEDED", what: "the trusted host measured usage exceeds the host cost ceiling; outcome uncertain" });
+            return refuse("BUDGET_EXCEEDED", "the trusted host measured usage exceeds the host cost ceiling; outcome uncertain", "Review a new ceiling before any new attempt; do not retry this plan.");
+          }
+        }
+        update("UPDATE executions SET state = 'succeeded', result_json = ?, result_bytes = ?, failure_json = NULL, claimant = NULL, updated_at = ? WHERE plan_id = ?", oversized ? null : text4, bytes, at, claim3.planId);
+        return { ok: true };
+      });
+    },
+    fail(claim3, error3, options2) {
+      return transaction(() => {
+        const at = now();
+        const row = rowOf(claim3.planId);
+        if (row === void 0) return refuse("PLAN_INVALID", `there is no plan '${claim3.planId}'`, "Use an authorised status lookup.");
+        if (row.state !== "executing" || row.claimant !== claim3.claimant || row.claim_epoch !== claim3.epoch) {
+          return refuse("PLAN_USED", `the claim for '${claim3.planId}' was already fenced`, "The stored outcome is authoritative; use an authorised status lookup.");
+        }
+        if (row.dispatched === 1 || options2.dispatched) markUncertain(row, at, error3);
+        else markFailed(row, at, error3);
+        return { ok: true };
+      });
+    },
+    beginDirect(record4) {
+      const normalized = normalizeBinding(record4);
+      if (!normalized.ok) return normalized;
+      const binding = normalized.value;
+      if (binding.revoked) return revokedRefusal();
+      if (binding.effects.includes("spend")) {
+        return refuse("PERMISSION_DENIED", "a spending action cannot be dispatched directly; preview and confirm the plan", "Preview the action, show its bounded cost and commit the planId the preview answers.");
+      }
+      const input = inputDigestOf(record4.input);
+      if (!input.ok) return input;
+      const grant = record4.grant;
+      const grantless = grant === void 0;
+      if (grantless && binding.authoritySource === null) {
+        return refuse("OPTIONS_INVALID", "a direct execution needs a single-use grant", "Use a host-signed action grant or planned commit, or run on stock OpenCode where ctx.permission.assert confirms the change.");
+      }
+      if (!grantless && binding.operationId === null) {
+        return refuse("OPTIONS_INVALID", "a direct execution needs a host-authenticated stable operation id", "Have the trusted host return a stable operation id distinct from the grant and session.");
+      }
+      if (!grantless && binding.operationId === grant.jti) {
+        return refuse("GRANT_INVALID", "the operation id must be distinct from the grant", "Have the host issue a stable operation id that is not the grant jti.");
+      }
+      const operationId = grantless ? null : binding.operationId;
+      const planId = grantless ? `direct:${randomUUID3()}` : directPlanIdOf(binding);
+      const existingOfOperation = (operationId2) => db.prepare("SELECT * FROM executions WHERE operation_id = ?").get(operationId2);
+      return transaction(() => {
+        const at = now();
+        if (grantless) {
+          const boundExpiry2 = earliestBindingExpiry(binding);
+          const expiresAt2 = boundExpiry2 === void 0 ? at + PLAN_TTL_MS : Math.min(boundExpiry2, at + PLAN_TTL_MS);
+          if (expiresAt2 <= at) return refuse("PLAN_INVALID", "the bound authority or credential expires before execution", "Ask the host for fresh authority.");
+          const claimant2 = randomUUID3();
+          const intent2 = canonicalJson({
+            at,
+            operation_id: operationId,
+            method: binding.commitMethod,
+            capability: binding.capability ?? `${binding.plugin ?? ""}.${binding.commitMethod}`,
+            action: binding.action ?? null,
+            input_digest: input.digest,
+            grant_jti: null,
+            authority_source: binding.authoritySource,
+            effects: binding.effects
+          });
+          db.prepare(
+            `INSERT INTO executions (plan_id, owner_pid, owner_start, owner_instance, authority_source, operation_id, package, plugin, manifest, action, capability, preview_method, commit_method, consumer, account, principal_json, tenant, credential, policy_version, authority_json, targets_json, effects_json, max_cost_usd_micros, cost_bound_micros, input_digest, preview_digest, plan_json, plan_bytes, state, claimant, claim_epoch, dispatched, intent_json, grant_jti, created_at, updated_at, expires_at, actor_expires_at, credential_expires_at, authority_expires_at)
+             VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 0, 'executing', ?, 1, 0, ?, NULL, ?, ?, ?, ?, ?, ?)`
+          ).run(
+            planId,
+            process.pid,
+            CURRENT_PROCESS_START === "" ? null : CURRENT_PROCESS_START,
+            journalInstance,
+            binding.authoritySource,
+            binding.package,
+            binding.plugin,
+            binding.manifest,
+            binding.action,
+            binding.capability,
+            binding.previewMethod,
+            binding.commitMethod,
+            binding.consumer,
+            binding.account,
+            binding.principalText,
+            binding.tenant,
+            binding.credential,
+            binding.policyVersion,
+            binding.authorityText,
+            binding.targetsText,
+            JSON.stringify(binding.effects),
+            binding.maxCostUsdMicros,
+            null,
+            input.digest,
+            input.digest,
+            claimant2,
+            intent2,
+            at,
+            at,
+            expiresAt2,
+            binding.actorExpiresAt,
+            binding.credentialExpiresAt,
+            binding.authorityExpiresAt
+          );
+          return { ok: true, kind: "executing", claim: claimOfRow(rowOf(planId)) };
+        }
+        const boundExpiry = earliestBindingExpiry(binding);
+        const expiresAt = boundExpiry === void 0 ? at + PLAN_TTL_MS : Math.min(boundExpiry, at + PLAN_TTL_MS);
+        if (expiresAt <= at || boundExpiry !== void 0 && boundExpiry <= at) return refuse("PLAN_INVALID", "the bound authority or credential expires before execution", "Ask the host for fresh authority.");
+        if (grant.exp * 1e3 <= at) return refuse("GRANT_INVALID", "the grant has expired", "Ask the host to issue a fresh single-use grant.");
+        if (grant.aud !== binding.package) return refuse("GRANT_INVALID", "the grant is for another audience", "Issue a grant for the installed package.");
+        if (grant.consumer !== binding.consumer) return refuse("PERMISSION_DENIED", "the grant is for another consumer", "Use the grant issued to this consumer.");
+        if (grant.account !== binding.account) return refuse("ACCOUNT_MISMATCH", "the grant is for another account", "Issue the grant for the confirmed account.");
+        if (grant.manifest !== binding.manifest) return refuse("GRANT_INVALID", "the grant is for another manifest", "Issue a fresh grant for the installed manifest.");
+        const capability = binding.capability ?? binding.commitMethod;
+        if (grant.capability !== capability) return refuse("GRANT_INVALID", "the grant is for another capability", "Issue a fresh grant for this method.");
+        const expectedAct = binding.action ?? capability;
+        if (grant.act !== expectedAct) return refuse("GRANT_INVALID", "the grant is for another action", "Issue a fresh grant for this action.");
+        let digest2;
+        try {
+          digest2 = digestInput(record4.input);
+        } catch {
+          return refuse("GRANT_INVALID", "the input cannot be canonicalised", "Use a JSON input this grant can cover.");
+        }
+        if (grant.digest !== digest2) return refuse("GRANT_INVALID", "the grant is not for this input", "Issue a fresh grant for the exact input.");
+        if (!(binding.effects.length === 1 && binding.effects[0] === "local") && grant.cfm !== true) {
+          return refuse("GRANT_INVALID", "the grant carries no person's confirmation", "Ask the host to issue a fresh confirmed grant for this action.");
+        }
+        const legacyCandidates = db.prepare("SELECT * FROM executions WHERE operation_id IS NULL AND authority_source IS NULL AND plan_id LIKE 'direct:%' AND state IN ('executing','uncertain','succeeded') AND input_digest = ?").all(input.digest);
+        if (legacyCandidates.some((row) => matchesLegacyDirectRequest(row, binding, input.digest))) {
+          return refuse(
+            "PLAN_USED",
+            "an earlier direct execution for this caller and request predates stable operation ids and cannot be matched safely to this operation",
+            "Reconcile or inspect the earlier direct record with its original plan id; do not retry it under a new operation id."
+          );
+        }
+        const existing = existingOfOperation(operationId);
+        if (existing !== void 0) {
+          const context = contextOfNormalized(binding);
+          if (existing.plan_id !== planId || !sameIdentity(existing, context)) {
+            return refuse("PERMISSION_DENIED", "this operation id is already bound to another authenticated caller or request identity", "Use the original caller identity, or obtain a distinct operation id for a new operation.");
+          }
+          if ((context.policyVersion ?? void 0) !== (existing.policy_version ?? void 0) || (context.maxCostUsdMicros ?? void 0) !== (existing.max_cost_usd_micros ?? void 0) || !sameJson(context.authority ?? {}, parseJson(existing.authority_json)) || !sameJson(context.targets ?? {}, parseJson(existing.targets_json)) || context.effects !== void 0 && !sameJson([...context.effects], JSON.parse(existing.effects_json)) || existing.input_digest !== input.digest) {
+            return refuse("PLAN_INVALID", "this operation id is already bound to a different input, target, policy or authority", "Use the original approved input and immutable targets, or obtain a distinct operation id for a new operation.");
+          }
+          if (!renewalCompatible(existing.actor_expires_at, binding.actorExpiresAt) || !renewalCompatible(existing.credential_expires_at, binding.credentialExpiresAt) || !renewalCompatible(existing.authority_expires_at, binding.authorityExpiresAt)) {
+            return refuse("PLAN_INVALID", "this operation id's bound expiry was removed or shortened instead of renewed", "Renew each bound expiry or obtain a distinct operation id for a new operation.");
+          }
+          if (existing.state === "succeeded") {
+            if (existing.grant_jti === grant.jti) return refuse("GRANT_INVALID", "the grant has already been used", "Ask the host to issue a fresh single-use grant.");
+            if (!insertGrant(grant, existing.plan_id, "replay", at)) return refuse("GRANT_INVALID", "the grant has already been used", "Ask the host to issue a fresh single-use grant.");
+            if (existing.result_json === null) {
+              return refuse("PLAN_USED", "the execution already succeeded, but its result was too large to keep for replay; nothing ran again", "Read or reconcile the result from the provider; do not repeat the change.");
+            }
+            return { ok: true, kind: "replayed", planId: existing.plan_id, result: storedResultOf(existing) };
+          }
+          if (existing.state === "uncertain") {
+            return refuse("PLAN_USED", `the direct operation '${binding.operationId}' has an uncertain outcome; do not retry or replace it automatically`, RECONCILIATION_NEXT);
+          }
+          if (existing.state === "failed") {
+            return refuse("PLAN_USED", `the direct operation '${binding.operationId}' already failed`, "Use a distinct authenticated operation id for a new approved operation.");
+          }
+          if (existing.state === "executing") {
+            const what = existing.dispatched === 1 ? `the direct operation '${binding.operationId}' was dispatched and its outcome is not yet confirmed; do not retry or replace it automatically` : `the direct operation '${binding.operationId}' is already executing; do not retry or replace it automatically`;
+            return refuse("PLAN_USED", what, RECONCILIATION_NEXT);
+          }
+          return refuse("PLAN_USED", `the direct operation '${binding.operationId}' is already ${existing.state}; do not retry it automatically`, RECONCILIATION_NEXT);
+        }
+        if (!insertGrant(grant, planId, "direct", at)) return refuse("GRANT_INVALID", "the grant has already been used", "Ask the host to issue a fresh single-use grant.");
+        const claimant = randomUUID3();
+        const intent = canonicalJson({
+          at,
+          operation_id: binding.operationId,
+          method: binding.commitMethod,
+          capability: binding.capability ?? `${binding.plugin ?? ""}.${binding.commitMethod}`,
+          action: binding.action ?? null,
+          input_digest: input.digest,
+          grant_jti: grant.jti,
+          effects: binding.effects
+        });
+        db.prepare(
+          `INSERT INTO executions (plan_id, owner_pid, owner_start, owner_instance, authority_source, operation_id, package, plugin, manifest, action, capability, preview_method, commit_method, consumer, account, principal_json, tenant, credential, policy_version, authority_json, targets_json, effects_json, max_cost_usd_micros, cost_bound_micros, input_digest, preview_digest, plan_json, plan_bytes, state, claimant, claim_epoch, dispatched, intent_json, grant_jti, created_at, updated_at, expires_at, actor_expires_at, credential_expires_at, authority_expires_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 0, 'executing', ?, 1, 0, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).run(
+          planId,
+          process.pid,
+          CURRENT_PROCESS_START === "" ? null : CURRENT_PROCESS_START,
+          journalInstance,
+          binding.authoritySource,
+          binding.operationId,
+          binding.package,
+          binding.plugin,
+          binding.manifest,
+          binding.action,
+          binding.capability,
+          binding.previewMethod,
+          binding.commitMethod,
+          binding.consumer,
+          binding.account,
+          binding.principalText,
+          binding.tenant,
+          binding.credential,
+          binding.policyVersion,
+          binding.authorityText,
+          binding.targetsText,
+          JSON.stringify(binding.effects),
+          binding.maxCostUsdMicros,
+          null,
+          input.digest,
+          input.digest,
+          claimant,
+          intent,
+          grant.jti,
+          at,
+          at,
+          expiresAt,
+          binding.actorExpiresAt,
+          binding.credentialExpiresAt,
+          binding.authorityExpiresAt
+        );
+        return { ok: true, kind: "executing", claim: claimOfRow(rowOf(planId), grant.jti) };
+      });
+    },
+    consumeGrant(claims) {
+      return transaction(() => {
+        const at = now();
+        if (!Number.isFinite(claims.exp) || claims.exp * 1e3 <= at) return false;
+        return insertGrant(claims, null, "grant", at);
+      });
+    },
+    recover(recoveryOptions = {}) {
+      const only = recoveryOptions.planId;
+      return transaction(() => {
+        const at = recoveryOptions.now ?? now();
+        const rows = only === void 0 ? db.prepare("SELECT * FROM executions WHERE state IN ('planned','reserved','executing')").all() : db.prepare("SELECT * FROM executions WHERE plan_id = ?").all(only);
+        let expired = 0;
+        let reservationsFenced = 0;
+        let nonDispatchFailed = 0;
+        let uncertain = 0;
+        for (const row of rows) {
+          if (row.owner_pid !== null && processIsAlive(row.owner_pid, row.owner_start)) continue;
+          if (row.state === "planned") {
+            if (row.expires_at <= at) {
+              markFailed(row, at, { code: "PLAN_INVALID", what: "the plan expired before it was committed" });
+              expired += 1;
+            }
+          } else if (row.state === "reserved") {
+            markFailed(row, at, { code: "PLAN_INVALID", what: "a stale reservation was fenced before dispatch" });
+            reservationsFenced += 1;
+          } else if (row.state === "executing") {
+            if (row.dispatched === 0) {
+              markFailed(row, at, { code: "PLAN_INVALID", what: "a consumed approval was fenced with proven non-dispatch" });
+              nonDispatchFailed += 1;
+            } else {
+              markUncertain(row, at, { code: "PLAN_INVALID", what: "the dispatch outcome is unknown after restart" });
+              uncertain += 1;
+            }
+          }
+        }
+        return { expired, reservationsFenced, nonDispatchFailed, uncertain };
+      });
+    },
+    status(planId, context) {
+      return transaction(() => {
+        const at = now();
+        const row = rowOf(planId);
+        if (row === void 0) return refuse("PLAN_INVALID", `there is no execution '${planId}'`, "Check the planId; an unknown or evicted plan is never executable.");
+        if (typeof context.consumer !== "string" || context.consumer !== row.consumer || typeof context.account !== "string" || context.account !== row.account || (context.credential ?? void 0) !== (row.credential ?? void 0)) {
+          return refuse("PERMISSION_DENIED", "this principal, consumer or account may not read this execution", "Use the principal that started the execution.");
+        }
+        if (!sameIdentity(row, context)) return refuse("PERMISSION_DENIED", "this principal, consumer or account may not read this execution", "Use the principal that started the execution.");
+        if (row.state === "planned" && row.expires_at <= at) {
+          markFailed(row, at, { code: "PLAN_INVALID", what: "the plan expired before it was committed" });
+        } else if (row.state === "reserved" && row.expires_at <= at) {
+          markFailed(row, at, { code: "PLAN_INVALID", what: "the stale reservation expired before dispatch" });
+        }
+        const current = rowOf(planId);
+        const restricted = context.revoked === true || !sameAuthority(current, context) || bindingExpired(current, at);
+        const failureInfo = failureOfRow(current);
+        return {
+          ok: true,
+          status: {
+            planId: current.plan_id,
+            state: current.state,
+            account: current.account,
+            ...current.action === null ? {} : { action: current.action },
+            ...current.capability === null ? {} : { capability: current.capability },
+            consumer: current.consumer,
+            effects: JSON.parse(current.effects_json),
+            ...current.authority_source === null ? {} : { authoritySource: current.authority_source },
+            ...restricted || current.result_json === null ? {} : { result: storedResultOf(current) },
+            ...failureInfo === void 0 ? {} : { failure: failureInfo },
+            restricted,
+            expiresAt: current.expires_at,
+            ...current.actor_expires_at === null ? {} : { actorExpiresAt: current.actor_expires_at },
+            ...current.credential_expires_at === null ? {} : { credentialExpiresAt: current.credential_expires_at },
+            ...current.authority_expires_at === null ? {} : { authorityExpiresAt: current.authority_expires_at },
+            createdAt: current.created_at,
+            updatedAt: current.updated_at
+          }
+        };
+      });
+    },
+    prune(pruneOptions = {}) {
+      return transaction(() => pruneAt(pruneOptions.now ?? now()));
+    },
+    close() {
+      try {
+        db.close();
+      } catch {
+      }
+    }
+  };
+  return journal;
+}
+var ACTOR_KINDS2 = /* @__PURE__ */ new Set(["person", "agent", "service", "operator"]);
+var plain22 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+function nonEmptyText2(value) {
+  return typeof value === "string" && value.trim() !== "" && value.length <= 320 && ![...value].some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127);
+}
+function hostPrincipalBinding(principal) {
+  if (principal === null || principal === void 0) return null;
+  const keep = ["actor", "agent", "onBehalfOf", "owner", "project", "projectRole", "grantId", "grantRev", "grants", "claimsVersion", "org", "plan", "app", "host"];
+  const copy = {};
+  for (const key of keep) {
+    const value = principal[key];
+    if (value === void 0) continue;
+    copy[key] = Array.isArray(value) ? [...value].map((entry) => ({ ...entry })).sort((a, b) => canonicalJson(a).localeCompare(canonicalJson(b))) : value;
+  }
+  return copy;
+}
+function immutableJson(value, what) {
+  try {
+    const text4 = canonicalJson(value);
+    const parsed2 = JSON.parse(text4);
+    const freeze2 = (item2) => {
+      if (Array.isArray(item2)) return Object.freeze(item2.map(freeze2));
+      if (item2 !== null && typeof item2 === "object") {
+        for (const [key, held] of Object.entries(item2)) item2[key] = freeze2(held);
+        return Object.freeze(item2);
+      }
+      return item2;
+    };
+    return { ok: true, value: freeze2(parsed2) };
+  } catch {
+    return { ok: false, problem: `${what} is not JSON` };
+  }
+}
+function boundedExpiry(value) {
+  return typeof value === "number" && Number.isFinite(value) && value > 0;
+}
+function validateHostExecutionGrant(input) {
+  if (!plain22(input)) return { ok: false, problem: "the host execution grant is not an object" };
+  if (!nonEmptyText2(input["operationId"])) return { ok: false, problem: "the host execution grant has no authenticated stable operation id" };
+  if (!nonEmptyText2(input["package"])) return { ok: false, problem: "the host execution grant names no package" };
+  const principal = input["principal"];
+  if (!plain22(principal)) return { ok: false, problem: "the host execution grant has no authenticated principal" };
+  const actor = principal["actor"];
+  if (!plain22(actor) || !nonEmptyText2(actor["id"]) || typeof actor["kind"] !== "string" || !ACTOR_KINDS2.has(actor["kind"])) {
+    return { ok: false, problem: "the host execution principal has no real actor id and kind" };
+  }
+  if (!nonEmptyText2(input["credential"])) return { ok: false, problem: "the host execution grant has no credential binding" };
+  const policyVersion = input["policyVersion"];
+  if (!nonEmptyText2(policyVersion)) return { ok: false, problem: "the host execution grant has no policy revision" };
+  if (policyVersion === "access" || policyVersion.startsWith("access:")) {
+    return { ok: false, problem: "the host execution policy cannot be the plugin's access level" };
+  }
+  const authority = input["authority"];
+  if (!plain22(authority)) return { ok: false, problem: "the host execution grant has no authority binding" };
+  const authorityKeys = Object.keys(authority);
+  if (authorityKeys.length === 0 || authorityKeys.length === 1 && authorityKeys[0] === "access") {
+    return { ok: false, problem: "the host execution authority cannot be empty or access-only" };
+  }
+  if (!boundedExpiry(input["authorityExpiresAt"])) return { ok: false, problem: "the host execution grant has no authority expiry" };
+  if (input["actorExpiresAt"] !== void 0 && !boundedExpiry(input["actorExpiresAt"])) return { ok: false, problem: "the host execution actor expiry is not a time in milliseconds" };
+  if (input["credentialExpiresAt"] !== void 0 && !boundedExpiry(input["credentialExpiresAt"])) return { ok: false, problem: "the host execution credential expiry is not a time in milliseconds" };
+  const targets = input["targets"];
+  if (!plain22(targets) || Object.keys(targets).length === 0) return { ok: false, problem: "the host execution grant has no immutable targets" };
+  if (input["tenant"] !== void 0 && !nonEmptyText2(input["tenant"])) return { ok: false, problem: "the host execution tenant is not a non-empty binding" };
+  const ceiling = input["maxCostUsdMicros"];
+  if (ceiling !== void 0 && !(typeof ceiling === "number" && Number.isFinite(ceiling) && Number.isSafeInteger(ceiling) && ceiling >= 0)) {
+    return { ok: false, problem: "the host execution cost ceiling must be a non-negative whole number of USD micros" };
+  }
+  if (input["revoked"] !== void 0 && typeof input["revoked"] !== "boolean") return { ok: false, problem: "the host execution revocation flag is not a boolean" };
+  const normalPrincipal = immutableJson(hostPrincipalBinding(principal), "the host execution principal");
+  if (!normalPrincipal.ok) return { ok: false, problem: normalPrincipal.problem };
+  const normalAuthority = immutableJson(authority, "the host execution authority");
+  if (!normalAuthority.ok) return { ok: false, problem: normalAuthority.problem };
+  const normalTargets = immutableJson(targets, "the host execution targets");
+  if (!normalTargets.ok) return { ok: false, problem: normalTargets.problem };
+  const value = {
+    operationId: input["operationId"],
+    package: input["package"],
+    principal: normalPrincipal.value,
+    credential: input["credential"],
+    policyVersion,
+    authority: normalAuthority.value,
+    authorityExpiresAt: input["authorityExpiresAt"],
+    ...input["actorExpiresAt"] === void 0 ? {} : { actorExpiresAt: input["actorExpiresAt"] },
+    ...input["credentialExpiresAt"] === void 0 ? {} : { credentialExpiresAt: input["credentialExpiresAt"] },
+    targets: normalTargets.value,
+    ...input["tenant"] === void 0 ? {} : { tenant: input["tenant"] },
+    ...ceiling === void 0 ? {} : { maxCostUsdMicros: ceiling },
+    ...input["revoked"] === void 0 ? {} : { revoked: input["revoked"] }
+  };
+  return { ok: true, value: Object.freeze(value) };
+}
+function immutableHostInput(value) {
+  if (!plain22(value)) return Object.freeze({});
+  const parsed2 = JSON.parse(canonicalJson(value));
+  const freeze2 = (item2) => {
+    if (Array.isArray(item2)) return Object.freeze(item2.map(freeze2));
+    if (item2 !== null && typeof item2 === "object") {
+      for (const [key, held] of Object.entries(item2)) item2[key] = freeze2(held);
+      return Object.freeze(item2);
+    }
+    return item2;
+  };
+  return freeze2(parsed2);
+}
+async function authorizeHostExecution(provider, request3) {
+  let grant;
+  try {
+    grant = await provider.authorize(request3);
+  } catch {
+    return { ok: false, problem: "the host execution authority failed to answer" };
+  }
+  if (grant === void 0) return { ok: false, problem: "the host execution authority refused this call" };
+  return validateHostExecutionGrant(grant);
+}
+
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-FFAWENG2.js
+var BUS_EVENTS = ["changed", "status", "account"];
+var BUS_STATES = ["ready", "needs_sign_in", "error"];
+var REASON_MAX2 = 160;
+var PLUGIN_NAME2 = /^[a-z0-9]{1,31}$/;
+function isPluginName(value) {
+  return typeof value === "string" && PLUGIN_NAME2.test(value);
+}
+function assertPluginName(name) {
+  if (isPluginName(name)) return;
+  const shown = typeof name === "string" ? `"${name}"` : typeof name;
+  throw new Error(`bus: ${shown} is not a plugin name. Next step: use 1 to 31 lowercase letters or digits, with no hyphen (contract \xA73).`);
+}
+var CAPABILITY_SEGMENT = "[a-z][a-z0-9-]*";
+function capabilityPattern(name) {
+  return `^${name}\\.${CAPABILITY_SEGMENT}(?:\\.${CAPABILITY_SEGMENT})*$`;
+}
+function serialise(value) {
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return void 0;
+  }
+}
+function holdsSecret(text4) {
+  return secretKinds(text4).length > 0;
+}
+var ACCOUNT = ALIAS_PATTERN;
+var ONE_LINE_RE = /^[^\r\n]+$/;
+var ACCOUNT_EXPECTATION = "must be an account alias: lowercase letters and digits, starting with a letter (contract \xA75)";
+function validatorsFor(name) {
+  const capability = new RegExp(capabilityPattern(name));
+  const changed3 = object({
+    capability: string2().refine((value) => capability.test(value), { error: `must be this plugin's capability id, ${name}.<capability>` }),
+    account: string2().min(1).max(32).refine((value) => ACCOUNT.test(value), { error: ACCOUNT_EXPECTATION }),
+    reason: string2().min(1, { error: "must not be empty" }).max(REASON_MAX2, { error: `must be at most ${REASON_MAX2} characters` }).refine((value) => ONE_LINE_RE.test(value), { error: `must be 1 to ${REASON_MAX2} characters on one line` })
+  }).strict();
+  const status = object({ state: _enum([...BUS_STATES]) }).strict();
+  const account = object({ account: string2().min(1).max(32).refine((value) => ACCOUNT.test(value), { error: ACCOUNT_EXPECTATION }), state: _enum([...BUS_STATES]) }).strict();
+  return {
+    changed: validator("bus.changed", changed3),
+    status: validator("bus.status", status),
+    account: validator("bus.account", account)
+  };
+}
+var cache = /* @__PURE__ */ new Map();
+function busValidators(name) {
+  assertPluginName(name);
+  const existing = cache.get(name);
+  if (existing !== void 0) return existing;
+  const built = validatorsFor(name);
+  cache.set(name, built);
+  return built;
+}
+function schemaOf(validator2) {
+  const schema = validator2.jsonSchema();
+  if (schema["type"] !== "object" || schema["additionalProperties"] !== false) {
+    throw new Error("bus: an event schema must be a closed object");
+  }
+  return schema;
+}
+function busEvents(name) {
+  const validators = busValidators(name);
+  return {
+    changed: { schema: schemaOf(validators.changed) },
+    status: { schema: schemaOf(validators.status) },
+    account: { schema: schemaOf(validators.account) }
+  };
+}
+function checkBusData(name, event, value) {
+  if (!BUS_EVENTS.includes(event)) {
+    return { ok: false, problems: ["event: must be one of changed, status, account"] };
+  }
+  const checked = busValidators(name)[event].check(value);
+  return checked.ok ? { ok: true, value: checked.value } : checked;
 }
 
 // node_modules/@we-the-rebel-alliance/plugin-contract/dist/register.js
-import { randomUUID as randomUUID3 } from "node:crypto";
-import { randomBytes as randomBytes2, randomUUID as randomUUID4 } from "node:crypto";
 import { randomUUID as randomUUID22 } from "node:crypto";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { randomUUID as randomUUID4 } from "node:crypto";
+import { AsyncLocalStorage as AsyncLocalStorage2 } from "node:async_hooks";
+import { randomUUID as randomUUID32 } from "node:crypto";
 var RegisterError = class extends Error {
   refusal;
   constructor(refusal22) {
@@ -21632,15 +24795,15 @@ function refusal(code, what, next, details = {}) {
 function declined(what) {
   return refusal("PERMISSION_DENIED", what, DECLINED_NEXT_STEP);
 }
-function refuse(code, what, next, details = {}) {
+function refuse2(code, what, next, details = {}) {
   throw new RegisterError(refusal(code, what, next, details));
 }
-var plain4 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var plain8 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 function refusalOf(error3) {
   if (error3 instanceof RegisterError) return error3.refusal;
-  if (!plain4(error3) && !(error3 instanceof Error)) return void 0;
+  if (!plain8(error3) && !(error3 instanceof Error)) return void 0;
   const record4 = error3;
-  const data = plain4(record4["data"]) ? record4["data"] : {};
+  const data = plain8(record4["data"]) ? record4["data"] : {};
   const message2 = typeof record4["message"] === "string" ? record4["message"] : String(error3);
   const raw = [record4["code"], data["code"], /^([A-Z][A-Z0-9_]*):/.exec(message2)?.[1]].find((code2) => typeof code2 === "string");
   if (raw === void 0) return void 0;
@@ -21716,17 +24879,176 @@ function callEffect(name, entry, account, rules) {
   }
   return effect;
 }
+var SUMMARY_KEYS = 8;
+var SUMMARY_TEXT = 600;
+var CHANGES_ITEMS_MAX = 10;
+var CHANGES_TOTAL_MAX = 2400;
+var REACHES_ITEMS_MAX = 20;
+var QUESTION_SCAN_BUDGET = 16384;
+function summaryText(value, budget) {
+  if (budget.remaining <= 0) return "[not shown]";
+  const all = value.replace(/[\s\u0000-\u001f\u007f]+/g, " ").trim();
+  const take = SECRET_SCAN_LIMIT;
+  if (budget.remaining < Math.min(all.length, take)) return "[not shown]";
+  const clean = all.slice(0, take);
+  budget.remaining = Math.max(0, budget.remaining - clean.length);
+  if (boundedSecretKinds(clean, take).length > 0) return "[redacted]";
+  return clean.length <= SUMMARY_TEXT ? clean : `${clean.slice(0, SUMMARY_TEXT - 1)}\u2026`;
+}
+var SENSITIVE_KEY = /secret|token|password|credential/i;
+function safeKey(key) {
+  return key.replace(/[\u0000-\u001f\u007f]+/g, " ").slice(0, 64);
+}
+function sanitizeNested(value, depth, budget) {
+  if (typeof value === "string") return summaryText(value, budget);
+  if (typeof value === "number") return Number.isFinite(value) ? value : "[redacted]";
+  if (typeof value === "boolean" || value === null) return value;
+  if (depth >= 3) return "[bounded]";
+  if (Array.isArray(value)) {
+    const kept = value.slice(0, 4).map((item2) => sanitizeNested(item2, depth + 1, budget));
+    if (value.length > 4) kept.push(`\u2026 and ${value.length - 4} more`);
+    return kept;
+  }
+  if (typeof value === "object" && value !== null) {
+    const out = {};
+    let count2 = 0;
+    let omitted = 0;
+    for (const [key, held] of Object.entries(value)) {
+      if (key === "__proto__" || key === "constructor" || key === "prototype" || held === void 0) continue;
+      const clean = safeKey(key);
+      if (clean === "") continue;
+      if (count2 >= 6) {
+        omitted += 1;
+        continue;
+      }
+      out[clean] = SENSITIVE_KEY.test(key) ? "[redacted]" : sanitizeNested(held, depth + 1, budget);
+      count2 += 1;
+    }
+    if (omitted > 0) out["more"] = `and ${omitted} more`;
+    return out;
+  }
+  return "[unbounded]";
+}
+function summaryValue(value, budget, maxText = SUMMARY_TEXT) {
+  const safe = sanitizeNested(value, 0, budget);
+  if (typeof safe === "string" || typeof safe === "number" || typeof safe === "boolean" || safe === null) return safe;
+  try {
+    const text4 = JSON.stringify(safe);
+    if (text4 === void 0) return "[unbounded]";
+    if (budget.remaining <= 0) return "[not shown]";
+    const take = SECRET_SCAN_LIMIT;
+    if (budget.remaining < Math.min(text4.length, take)) return "[not shown]";
+    const slice = text4.length <= take ? text4 : text4.slice(0, take);
+    budget.remaining = Math.max(0, budget.remaining - slice.length);
+    if (boundedSecretKinds(slice, take).length > 0) return "[redacted]";
+    return text4.length <= maxText ? text4 : `${text4.slice(0, maxText - 1)}\u2026`;
+  } catch {
+    return "[unbounded]";
+  }
+}
+function finalizeArraySummary(kept, budget, maxText) {
+  try {
+    const text4 = JSON.stringify(kept);
+    if (text4 === void 0) return "[unbounded]";
+    if (budget.remaining <= 0) return "[not shown]";
+    const take = SECRET_SCAN_LIMIT;
+    if (budget.remaining < Math.min(text4.length, take)) return "[not shown]";
+    const slice = text4.length <= take ? text4 : text4.slice(0, take);
+    budget.remaining = Math.max(0, budget.remaining - slice.length);
+    if (boundedSecretKinds(slice, take).length > 0) return "[redacted]";
+    return text4.length <= maxText ? text4 : `${text4.slice(0, maxText - 1)}\u2026`;
+  } catch {
+    return "[unbounded]";
+  }
+}
+function summarizeChanges(changes, budget) {
+  const kept = [];
+  let total = 0;
+  for (let index = 0; index < changes.length; index += 1) {
+    if (kept.length >= CHANGES_ITEMS_MAX) break;
+    const raw = typeof changes[index] === "string" ? changes[index] : JSON.stringify(changes[index]) ?? String(changes[index]);
+    const line = summaryText(raw, budget);
+    if (kept.length > 0 && total + line.length > CHANGES_TOTAL_MAX) break;
+    kept.push(line);
+    total += line.length;
+  }
+  const omitted = changes.length - kept.length;
+  if (omitted > 0) kept.push(`\u2026 and ${omitted} more`);
+  return finalizeArraySummary(kept, budget, CHANGES_TOTAL_MAX);
+}
+function summarizeReaches(reaches, budget) {
+  if (!Array.isArray(reaches)) return summaryValue(reaches, budget, CHANGES_TOTAL_MAX);
+  const kept = reaches.slice(0, REACHES_ITEMS_MAX).map((item2) => {
+    if (typeof item2 === "string") return summaryText(item2, budget);
+    const safe = sanitizeNested(item2, 1, budget);
+    return typeof safe === "string" ? safe : JSON.stringify(safe);
+  });
+  const omitted = reaches.length - kept.length;
+  if (omitted > 0) kept.push(`\u2026 and ${omitted} more`);
+  return finalizeArraySummary(kept, budget, SECRET_SCAN_LIMIT);
+}
+function permissionInputSummary(input, options = {}) {
+  const summary = {};
+  const budget = { remaining: QUESTION_SCAN_BUDGET };
+  let omitted = 0;
+  const add2 = (key, value) => {
+    if (key === "__proto__" || key === "constructor" || key === "prototype") return;
+    const cleanKey = safeKey(key);
+    if (Object.keys(summary).length >= SUMMARY_KEYS) {
+      omitted += 1;
+      return;
+    }
+    if (cleanKey === "" || SENSITIVE_KEY.test(cleanKey)) {
+      summary[cleanKey === "" ? "field" : cleanKey] = "[redacted]";
+      return;
+    }
+    summary[cleanKey] = summaryValue(value, budget);
+  };
+  const addReserved = (key, value) => {
+    if (key === "__proto__" || key === "constructor" || key === "prototype") return;
+    const cleanKey = safeKey(key);
+    summary[cleanKey === "" ? "field" : cleanKey] = SENSITIVE_KEY.test(cleanKey) ? "[redacted]" : summaryValue(value, budget);
+  };
+  if (options.account !== void 0) add2("account", options.account);
+  for (const [key, value] of Object.entries(input)) {
+    if (key === "account" && options.account !== void 0 || value === void 0) continue;
+    add2(key, value);
+  }
+  if (options.plan !== void 0 && typeof options.plan === "object" && options.plan !== null && !Array.isArray(options.plan)) {
+    const plan2 = options.plan;
+    const cost2 = plan2["cost"];
+    if (cost2 !== void 0) addReserved("cost", spendCostSummary(cost2) ?? cost2);
+    const reaches = plan2["reaches"];
+    if (reaches !== void 0) summary["reaches"] = summarizeReaches(reaches, budget);
+    const changes = plan2["changes"];
+    if (Array.isArray(changes) && changes.length > 0) summary["changes"] = summarizeChanges(changes, budget);
+  }
+  if (omitted > 0) summary["more"] = `and ${omitted} more`;
+  return summary;
+}
+function safeMetadata(metadata) {
+  if (metadata === void 0) return {};
+  const copy = {};
+  for (const [key, value] of Object.entries(metadata)) {
+    if (value === void 0 || key === "required" || key === "input" || key === "__proto__" || key === "constructor" || key === "prototype") continue;
+    copy[key] = value;
+  }
+  return copy;
+}
 async function gate(context, name, entry, call, account, options) {
   const cancelled = () => new RegisterError(refusal("UNAVAILABLE", "the call was cancelled while its permission ask was pending", "Retry the call."));
   const signal = call.signal;
   if (signal?.aborted) throw cancelled();
+  const forced = options.forced === true;
+  const metadata = forced ? { ...safeMetadata(options.metadata), required: true, input: options.input ?? {} } : options.metadata === void 0 ? void 0 : safeMetadata(options.metadata);
   const pending = context.permission.assert({
     sessionID: call.sessionID,
     ...call.agent === void 0 ? {} : { agent: call.agent },
     action: methodAction(name, entry.name),
     resources: resourcesFor(entry, account),
-    // Save only this method's own action for this account. Never `*`, which would be a project-wide allow.
-    ...options.save ? { save: [`${account}:*`] } : {},
+    // A forced question never offers a saved answer; a normal tool-door ask saves only this method's account pattern.
+    ...options.save && !forced ? { save: [`${account}:*`] } : {},
+    ...metadata === void 0 ? {} : { metadata },
     ...options.source === void 0 ? {} : { source: options.source }
   });
   pending.catch(() => void 0);
@@ -21738,8 +25060,8 @@ async function gate(context, name, entry, call, account, options) {
   try {
     await Promise.race([
       pending,
-      new Promise((_, reject) => {
-        onAbort = () => reject(cancelled());
+      new Promise((_, reject3) => {
+        onAbort = () => reject3(cancelled());
         signal.addEventListener("abort", onAbort, { once: true });
       })
     ]);
@@ -21749,100 +25071,6 @@ async function gate(context, name, entry, call, account, options) {
   } finally {
     if (onAbort !== void 0) signal.removeEventListener("abort", onAbort);
   }
-}
-var PLAN_TTL_MS = 15 * 6e4;
-var PLAN_ID_BYTES = 16;
-var PLAN_MAX_BYTES = MAX_BYTES_DEFAULT;
-function mintPlanId() {
-  return randomBytes2(PLAN_ID_BYTES).toString("base64url");
-}
-function planStore(options = {}) {
-  const now = options.now ?? Date.now;
-  const ttl = options.ttlMs ?? PLAN_TTL_MS;
-  const mint = options.mint ?? mintPlanId;
-  const plans = /* @__PURE__ */ new Map();
-  const prune = () => {
-    const at = now();
-    for (const [id, plan2] of plans) if (plan2.expires <= at) plans.delete(id);
-  };
-  const same3 = (plan2, reservation) => plan2.reserved === reservation.token && (!plan2.used || plan2.completed !== void 0);
-  return {
-    record(answer, account, method) {
-      prune();
-      let stored;
-      let text4;
-      try {
-        stored = structuredClone(answer);
-        text4 = JSON.stringify(stored);
-      } catch {
-        return { ok: false, code: "PLAN_INVALID", problems: ["the plan holds a value a copy cannot carry; a plan answer is plain JSON"] };
-      }
-      if (text4 === void 0) return { ok: false, code: "PLAN_INVALID", problems: ["the plan is not JSON; a plan answer is a JSON object"] };
-      const bytes = Buffer.byteLength(text4);
-      if (bytes > PLAN_MAX_BYTES) {
-        return { ok: false, code: "PLAN_INVALID", problems: [`the plan is ${bytes} bytes of JSON, over the ${PLAN_MAX_BYTES}-byte limit`] };
-      }
-      let planId = mint();
-      while (plans.has(planId)) planId = mint();
-      plans.set(planId, { account, method, answer: stored, expires: now() + ttl, reserved: void 0, used: false });
-      return { ok: true, planId };
-    },
-    reserve(planId, method) {
-      prune();
-      const plan2 = plans.get(planId);
-      if (plan2 === void 0) return { ok: false, code: "PLAN_INVALID", problems: [`there is no plan '${planId}'; plan again and commit with the planId it answers`] };
-      if (plan2.reserved !== void 0 || plan2.used && plan2.completed === void 0) {
-        return { ok: false, code: "PLAN_USED", problems: [`the plan '${planId}' is already reserved or used; plan again to make a new one`] };
-      }
-      if (plan2.method !== method) return { ok: false, code: "PLAN_INVALID", problems: [`the plan '${planId}' commits ${plan2.method}, not ${method}`] };
-      const reservation = {
-        planId,
-        method,
-        account: plan2.account,
-        answer: plan2.answer,
-        token: randomUUID4(),
-        ...plan2.used && plan2.completed !== void 0 ? { replayedResult: structuredClone(plan2.completed.result) } : {}
-      };
-      plan2.reserved = reservation.token;
-      return { ok: true, reservation };
-    },
-    release(reservation) {
-      const plan2 = plans.get(reservation.planId);
-      if (plan2 !== void 0 && same3(plan2, reservation)) plan2.reserved = void 0;
-    },
-    consume(reservation) {
-      const plan2 = plans.get(reservation.planId);
-      if (plan2 === void 0) {
-        prune();
-        return { ok: false, code: "PLAN_INVALID", problems: [`there is no plan '${reservation.planId}'; plan again and commit with the new planId`] };
-      }
-      if (plan2.expires <= now()) {
-        plans.delete(reservation.planId);
-        return { ok: false, code: "PLAN_INVALID", problems: [`the plan '${reservation.planId}' expired before its handler started; plan again`] };
-      }
-      prune();
-      if (plan2.reserved !== reservation.token) return { ok: false, code: "PLAN_USED", problems: [`the plan '${reservation.planId}' is no longer reserved by this call; plan again`] };
-      if (plan2.used && plan2.completed === void 0) return { ok: false, code: "PLAN_USED", problems: [`the plan '${reservation.planId}' was already used; plan again`] };
-      plan2.used = true;
-      plan2.reserved = void 0;
-      return {
-        ok: true,
-        account: plan2.account,
-        answer: plan2.answer,
-        ...plan2.completed !== void 0 ? { replayedResult: structuredClone(plan2.completed.result) } : {}
-      };
-    },
-    complete(reservation, result) {
-      const plan2 = plans.get(reservation.planId);
-      if (plan2 !== void 0 && plan2.used && plan2.completed === void 0) {
-        plan2.completed = { result: structuredClone(result) };
-      }
-    },
-    get size() {
-      prune();
-      return plans.size;
-    }
-  };
 }
 var PLAN_OUTPUT = {
   type: "object",
@@ -21883,7 +25111,7 @@ var planAnswer = looseObject({
   trust: literal("untrusted").optional()
 });
 var commit = strictObject({ planId: string2().min(1) });
-var plain22 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var plain23 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 function codecOf(schema) {
   try {
     return { ok: true, codec: fromJSONSchema(schema) };
@@ -21892,21 +25120,56 @@ function codecOf(schema) {
   }
 }
 function inputSchemaProblems(schema) {
-  if (!plain22(schema)) return ["the input schema must be an object"];
+  if (!plain23(schema)) return ["the input schema must be an object"];
   if (schema["type"] !== "object") return ['the input schema must have type: "object"'];
+  const support = jsonSchemaSupportProblems(schema);
+  if (support.length > 0) return support.map((problem) => `the input schema is not a JSON Schema this package can check: ${problem}`);
   const codec2 = codecOf(schema);
   return codec2.ok ? [] : [`the input schema is not a JSON Schema this package can check: ${codec2.problem}`];
 }
 function outputSchemaProblems(schema) {
-  if (!plain22(schema)) return ["the output schema must be an object"];
+  if (!plain23(schema)) return ["the output schema must be an object"];
+  const support = jsonSchemaSupportProblems(schema);
+  if (support.length > 0) return support.map((problem) => `the output schema is not a JSON Schema this package can check: ${problem}`);
   const codec2 = codecOf(schema);
   return codec2.ok ? [] : [`the output schema is not a JSON Schema this package can check: ${codec2.problem}`];
 }
+var INVALID_VALUE_ISSUE = {
+  code: "invalid_value",
+  path: [],
+  message: "does not satisfy the schema",
+  problem: "the value: does not satisfy the schema"
+};
+function exactIssueList(issues) {
+  return issues.length > 0 ? issues : [INVALID_VALUE_ISSUE];
+}
+function exactProblem(issues) {
+  const list2 = exactIssueList(issues);
+  const first = list2[0];
+  const pointer = first.path.length === 0 ? "/" : `/${first.path.map((segment) => escapePathSegment(String(segment))).join("/")}`;
+  const redacted = Math.max(...list2.map((issue3) => issue3.redactedKeys ?? 0));
+  return {
+    ok: false,
+    problems: list2.map((issue3) => issue3.problem),
+    problem: {
+      code: first.code,
+      path: pointer,
+      count: list2.length,
+      ...redacted > 0 ? { unknownKeyCount: Math.min(UNKNOWN_KEYS_LIMIT, redacted) } : {}
+    }
+  };
+}
 function validate2(schema, value) {
+  const exact = jsonSchemaNumberEvaluation(schema, value);
+  if (exact.checked && (exact.issues.length > 0 || !exact.valid)) {
+    return { ok: false, problems: exactIssueList(exact.issues).map((issue3) => issue3.problem) };
+  }
+  if (exact.checked && exactSchemaEvaluatorSupported(schema)) return { ok: true, value };
   const codec2 = codecOf(schema);
   if (!codec2.ok) return { ok: false, problems: [`the schema is not a JSON Schema this package can check: ${codec2.problem}`] };
   const result = codec2.codec.safeParse(value);
-  return result.success ? { ok: true, value: result.data } : { ok: false, problems: problemsOf(result.error) };
+  if (result.success) return { ok: true, value: result.data };
+  return { ok: false, problems: problemsOf(result.error) };
 }
 var KNOWN_PROBLEM_CODES = /* @__PURE__ */ new Set([
   "invalid_type",
@@ -21929,12 +25192,12 @@ function resolvePointer(root, pointer) {
   if (!pointer.startsWith("#/")) return void 0;
   let current = root;
   for (const part of pointer.slice(2).split("/")) {
-    if (!plain22(current)) return void 0;
+    if (!plain23(current)) return void 0;
     const decoded = part.replaceAll("~1", "/").replaceAll("~0", "~");
     if (!Object.hasOwn(current, decoded)) return void 0;
     current = current[decoded];
   }
-  return plain22(current) ? current : void 0;
+  return plain23(current) ? current : void 0;
 }
 function expandSchemas(root, schemas, seen = /* @__PURE__ */ new Set()) {
   const out = [];
@@ -21950,10 +25213,10 @@ function expandSchemas(root, schemas, seen = /* @__PURE__ */ new Set()) {
       const branches = schema[key];
       if (!Array.isArray(branches)) continue;
       hasComposite = true;
-      const subSchemas = branches.filter(plain22);
+      const subSchemas = branches.filter(plain23);
       out.push(...expandSchemas(root, subSchemas, seen));
     }
-    if (!hasComposite || plain22(schema["properties"]) || plain22(schema["items"]) || Array.isArray(schema["prefixItems"])) {
+    if (!hasComposite || plain23(schema["properties"]) || plain23(schema["items"]) || Array.isArray(schema["prefixItems"])) {
       out.push(schema);
     }
   }
@@ -21963,9 +25226,9 @@ function stepDeclaredProperty(root, current, key) {
   const next = [];
   for (const schema of expandSchemas(root, current)) {
     const props = schema["properties"];
-    if (plain22(props) && Object.hasOwn(props, key)) {
+    if (plain23(props) && Object.hasOwn(props, key)) {
       const child = props[key];
-      if (plain22(child)) next.push(child);
+      if (plain23(child)) next.push(child);
     }
   }
   return next;
@@ -21974,13 +25237,13 @@ function stepArrayIndex(root, current, index) {
   let matched = false;
   const next = [];
   for (const schema of expandSchemas(root, current)) {
-    const isArray = schema["type"] === "array" || Array.isArray(schema["type"]) && schema["type"].includes("array") || plain22(schema["items"]) || Array.isArray(schema["prefixItems"]);
+    const isArray = schema["type"] === "array" || Array.isArray(schema["type"]) && schema["type"].includes("array") || plain23(schema["items"]) || Array.isArray(schema["prefixItems"]);
     if (!isArray) continue;
     matched = true;
     const prefix = schema["prefixItems"];
-    if (Array.isArray(prefix) && index >= 0 && index < prefix.length && plain22(prefix[index])) {
+    if (Array.isArray(prefix) && index >= 0 && index < prefix.length && plain23(prefix[index])) {
       next.push(prefix[index]);
-    } else if (plain22(schema["items"])) {
+    } else if (plain23(schema["items"])) {
       next.push(schema["items"]);
     }
   }
@@ -22041,12 +25304,15 @@ function extractInputProblem(schema, issues) {
   };
 }
 function validateWithDetails(schema, value) {
+  const exact = jsonSchemaNumberEvaluation(schema, value);
+  if (exact.checked && (exact.issues.length > 0 || !exact.valid)) return exactProblem(exact.issues);
+  if (exact.checked && exactSchemaEvaluatorSupported(schema)) return { ok: true, value };
   const codec2 = codecOf(schema);
   if (!codec2.ok) {
     return {
       ok: false,
       problems: [`the schema is not a JSON Schema this package can check: ${codec2.problem}`],
-      problem: { code: "custom", path: "/", count: 1 }
+      problem: { code: "invalid_value", path: "/", count: 1 }
     };
   }
   const result = codec2.codec.safeParse(value);
@@ -22058,7 +25324,7 @@ function validateWithDetails(schema, value) {
   };
 }
 function validatePlanAnswer(value) {
-  if (plain22(value) && Object.hasOwn(value, "planId")) {
+  if (plain23(value) && Object.hasOwn(value, "planId")) {
     return { ok: false, problems: ["a plan handler must not answer a planId; the register mints it and adds it to the plan"] };
   }
   const result = planAnswer.safeParse(value);
@@ -22071,7 +25337,7 @@ function validateCommitInput(value) {
 function toolInputSchema(item2, handlerInput) {
   if (item2.commits !== void 0) return COMMIT_INPUT;
   const base = handlerInput;
-  const properties = plain22(base["properties"]) ? { ...base["properties"] } : {};
+  const properties = plain23(base["properties"]) ? { ...base["properties"] } : {};
   const required4 = Array.isArray(base["required"]) ? [...base["required"]] : [];
   const declaresAccount = Object.hasOwn(properties, "account") || required4.includes("account");
   if (item2.accounts === "optional") {
@@ -22092,61 +25358,152 @@ function methodEntries(manifest2, handlers) {
   for (const [name, item2] of Object.entries(manifest2.methods)) {
     if (name.startsWith("mcp:")) {
       if (Object.hasOwn(handlers, name)) {
-        refuse("OPTIONS_INVALID", `${manifest2.plugin.name} declares ${name} as a pass-through MCP method but gives it a handler`, "Leave pass-through MCP tools to the MCP server; register only the plugin's own methods.");
+        refuse2("OPTIONS_INVALID", `${manifest2.plugin.name} declares ${name} as a pass-through MCP method but gives it a handler`, "Leave pass-through MCP tools to the MCP server; register only the plugin's own methods.");
       }
       continue;
     }
-    const handler = handlers[name];
+    const handler = Object.hasOwn(handlers, name) ? handlers[name] : void 0;
     if (handler === void 0) {
-      refuse("UNAVAILABLE", `${manifest2.plugin.name}.${name} is declared but has no handler`, `Add the ${name} handler to register's handler table, or remove ${name} from the manifest's methods.`);
+      refuse2("UNAVAILABLE", `${manifest2.plugin.name}.${name} is declared but has no handler`, `Add the ${name} handler to register's handler table, or remove ${name} from the manifest's methods.`);
     }
-    const commit2 = item2.plans === true ? Object.entries(manifest2.methods).filter(([, held]) => held.commits === name).map(([held]) => held) : [];
+    const commit2 = item2.plans === true ? Object.entries(manifest2.methods).filter(([heldName, held]) => !heldName.startsWith("mcp:") && held.commits === name).map(([heldName]) => heldName) : [];
     if (item2.plans === true && commit2.length !== 1) {
-      refuse("OPTIONS_INVALID", `${manifest2.plugin.name}.${name} is a plan but ${commit2.length === 0 ? "no method commits it" : "more than one method commits it"}`, "Declare exactly one method with commits naming this plan.");
+      refuse2("OPTIONS_INVALID", `${manifest2.plugin.name}.${name} is a plan but ${commit2.length === 0 ? "no method commits it" : "more than one method commits it"}`, "Declare exactly one method with commits naming this plan.");
     }
     entries2.push({ name, item: item2, handler, ...shapes(manifest2.plugin.name, name, item2, handler), ...commit2.length === 1 ? { commit: commit2[0] } : {} });
   }
   for (const name of Object.keys(handlers)) {
     if (!Object.hasOwn(manifest2.methods, name)) {
-      refuse("UNAVAILABLE", `${manifest2.plugin.name} has a handler for ${name}, which the manifest does not declare`, `Declare ${name} in the manifest's methods, or remove its handler.`);
+      refuse2("UNAVAILABLE", `${manifest2.plugin.name} has a handler for ${name}, which the manifest does not declare`, `Declare ${name} in the manifest's methods, or remove its handler.`);
     }
+  }
+  const byName = new Map(entries2.map((entry) => [entry.name, entry]));
+  const previewOwners = /* @__PURE__ */ new Map();
+  const commitOwners = /* @__PURE__ */ new Map();
+  for (const action2 of manifest2.actions) {
+    const preview = byName.get(action2.preview);
+    const commit2 = byName.get(action2.commit);
+    if (preview === void 0 || commit2 === void 0) {
+      const missing2 = preview === void 0 ? action2.preview : action2.commit;
+      refuse2("OPTIONS_INVALID", `${manifest2.plugin.name}.${action2.id} references ${missing2}, which is not a callable plugin method with a handler`, "Declare the preview and commit methods and give each a handler.");
+    }
+    if (preview.item.class !== "read" || preview.item.plans !== true) {
+      refuse2("OPTIONS_INVALID", `${manifest2.plugin.name}.${action2.id}'s preview ${action2.preview} must be a read method with plans: true`, `Declare ${action2.preview} as class read with plans: true.`);
+    }
+    if (commit2.item.commits !== action2.preview) {
+      refuse2("OPTIONS_INVALID", `${manifest2.plugin.name}.${action2.id}'s commit ${action2.commit} must declare commits: "${action2.preview}"`, `Declare ${action2.commit} with commits naming the action's preview.`);
+    }
+    if (commit2.item.class === "read") {
+      refuse2("OPTIONS_INVALID", `${manifest2.plugin.name}.${action2.id}'s commit ${action2.commit} must not be class read`, `Class ${action2.commit} by what it does.`);
+    }
+    if (preview.commit !== action2.commit) {
+      refuse2("OPTIONS_INVALID", `${manifest2.plugin.name}.${action2.id}'s preview ${action2.preview} is committed by ${preview.commit ?? "no method"}, not ${action2.commit}`, `Give the preview one commit method, ${action2.commit}.`);
+    }
+    const previewOwner = previewOwners.get(action2.preview);
+    if (previewOwner !== void 0) {
+      refuse2("OPTIONS_INVALID", `${manifest2.plugin.name}.${action2.preview} is the preview of both ${previewOwner} and ${action2.id}`, "Give each action its own preview method.");
+    }
+    previewOwners.set(action2.preview, action2.id);
+    const commitOwner = commitOwners.get(action2.commit);
+    if (commitOwner !== void 0) {
+      refuse2("OPTIONS_INVALID", `${manifest2.plugin.name}.${action2.commit} is the commit of both ${commitOwner} and ${action2.id}`, "Give each action its own commit method.");
+    }
+    commitOwners.set(action2.commit, action2.id);
   }
   return entries2;
 }
 function shapes(name, method, item2, handler) {
   const inputProblems2 = item2.commits === void 0 ? inputSchemaProblems(handler.input) : [];
   if (inputProblems2.length > 0) {
-    refuse("OPTIONS_INVALID", `${name}.${method}'s input schema is not usable: ${inputProblems2.join("; ")}`, "Give the handler a JSON Schema object for its input.");
+    refuse2("OPTIONS_INVALID", `${name}.${method}'s input schema is not usable: ${inputProblems2.join("; ")}`, "Give the handler a JSON Schema object for its input.");
   }
   const outputProblems = outputSchemaProblems(handler.output);
   if (outputProblems.length > 0) {
-    refuse("OPTIONS_INVALID", `${name}.${method}'s output schema is not usable: ${outputProblems.join("; ")}`, "Give the handler a JSON Schema object for its answer.");
+    refuse2("OPTIONS_INVALID", `${name}.${method}'s output schema is not usable: ${outputProblems.join("; ")}`, "Give the handler a JSON Schema object for its answer.");
   }
   try {
     return { input: toolInputSchema(item2, handler.input), output: item2.plans === true ? PLAN_OUTPUT : handler.output };
   } catch (error3) {
-    refuse("OPTIONS_INVALID", `${name}.${method}: ${error3 instanceof Error ? error3.message : String(error3)}`, "Fix the handler's schema.");
+    refuse2("OPTIONS_INVALID", `${name}.${method}: ${error3 instanceof Error ? error3.message : String(error3)}`, "Fix the handler's schema.");
   }
 }
+var scopeStorage = new AsyncLocalStorage();
+async function runWithMethodAllowance(scope2, run) {
+  const live = { ...scope2, active: true };
+  try {
+    return await scopeStorage.run(live, run);
+  } finally {
+    live.active = false;
+  }
+}
+function currentMethodAllowance() {
+  return scopeStorage.getStore();
+}
+function methodAllowanceCovers(scope2, call) {
+  if (scope2 === void 0 || !scope2.active) return false;
+  if (call.plugin !== scope2.plugin) return false;
+  if (call.vendorSpending === true) return false;
+  if (typeof call.sessionID === "string" && call.sessionID !== scope2.sessionID) return false;
+  if (typeof call.agent === "string" && call.agent !== scope2.agent) return false;
+  if (scope2.asked) return call.vendorClass === "read" || call.vendorClass === scope2.methodClass;
+  return call.vendorClass === "read" && !call.vendorForced;
+}
 var plain32 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
-function prepare(manifest2, handlers, accounts, access, agents, telemetry, telemetryWiring, options, integration, principal, hostTools) {
+function stripReportedUsage(value) {
+  if (!plain32(value) || !Object.hasOwn(value, "usage")) return value;
+  const copy = {};
+  for (const [key, held] of Object.entries(value)) {
+    if (key === "usage") continue;
+    Object.defineProperty(copy, key, { value: held, enumerable: true, configurable: true, writable: true });
+  }
+  return copy;
+}
+function guardedExecutionFail(execution, claim3, error3, dispatched) {
+  try {
+    const outcome = execution.fail(claim3, error3, { dispatched });
+    if (outcome.ok || outcome.code === "PLAN_USED") return void 0;
+    return refusal("UNAVAILABLE", "the execution failure could not be persisted; reconcile the durable execution status before any new attempt", RECONCILIATION_NEXT);
+  } catch {
+    return refusal("UNAVAILABLE", "the execution outcome could not be persisted; reconcile the durable execution status before any new attempt", RECONCILIATION_NEXT);
+  }
+}
+function prepare(manifest2, handlers, accounts, access, agents, telemetry, telemetryWiring, options, integration, principal, hostTools, execution, executionPackage, hostExecution, authenticateInvocation, localMachine = false) {
   return {
     name: manifest2.plugin.name,
     manifest: manifest2,
     hash: manifestHash(manifest2),
     entries: methodEntries(manifest2, handlers),
     accounts,
-    plans: planStore(),
+    execution,
+    executionPackage,
+    hostExecution,
+    authenticateInvocation,
     access,
     agents,
     telemetry,
     telemetryWiring,
     options,
+    localMachine,
     integration,
     principal,
     hostTools,
-    consecutiveInputInvalid: /* @__PURE__ */ new Map()
+    consecutiveInputInvalid: /* @__PURE__ */ new Map(),
+    freshAsks: /* @__PURE__ */ new Set(),
+    freshAskScopes: /* @__PURE__ */ new Map(),
+    grantedCalls: /* @__PURE__ */ new Set()
   };
+}
+function freshAskScopeKey(sessionID, action2, resources) {
+  return `${sessionID}\0${action2}\0${[...resources].sort().join("\0")}`;
+}
+function holdFreshAskScope(environment, key) {
+  environment.freshAskScopes.set(key, (environment.freshAskScopes.get(key) ?? 0) + 1);
+}
+function releaseFreshAskScope(environment, key) {
+  const count2 = environment.freshAskScopes.get(key);
+  if (count2 === void 0) return;
+  if (count2 <= 1) environment.freshAskScopes.delete(key);
+  else environment.freshAskScopes.set(key, count2 - 1);
 }
 var INPUT_INVALID_TRACK_LIMIT = 1e3;
 async function hostOffersTool(environment, tool) {
@@ -22162,12 +25519,12 @@ async function hostOffersTool(environment, tool) {
     return false;
   }
 }
-async function recordCallOutcome(environment, sessionID, method, failure4) {
-  if (sessionID === "" || sessionID === "unknown") return failure4;
+async function recordCallOutcome(environment, sessionID, method, failure5) {
+  if (sessionID === "" || sessionID === "unknown") return failure5;
   const key = `${sessionID}\0${method}`;
-  if (failure4 === void 0 || failure4.code !== "INPUT_INVALID") {
+  if (failure5 === void 0 || failure5.code !== "INPUT_INVALID") {
     environment.consecutiveInputInvalid.delete(key);
-    return failure4;
+    return failure5;
   }
   const next = (environment.consecutiveInputInvalid.get(key) ?? 0) + 1;
   if (!environment.consecutiveInputInvalid.has(key) && environment.consecutiveInputInvalid.size >= INPUT_INVALID_TRACK_LIMIT) {
@@ -22175,8 +25532,8 @@ async function recordCallOutcome(environment, sessionID, method, failure4) {
     if (oldest !== void 0) environment.consecutiveInputInvalid.delete(oldest);
   }
   environment.consecutiveInputInvalid.set(key, next);
-  if (next < 2) return failure4;
-  return withFrictionNudge(failure4, { hostOffersReportFriction: await hostOffersTool(environment, "report_friction") });
+  if (next < 2) return failure5;
+  return withFrictionNudge(failure5, { hostOffersReportFriction: await hostOffersTool(environment, "report_friction") });
 }
 async function resolveHostPrincipal(environment, input) {
   if (environment.principal === void 0) return void 0;
@@ -22244,24 +25601,196 @@ function checkedInput(entry, raw) {
   }
   return { input: parsed2, account, ...intent === void 0 ? {} : { intent } };
 }
-function prepareCall(entry, raw, accounts, plans) {
+function refusedFromExecution(execution) {
+  return refusal(execution.code, execution.what, execution.next, {
+    ...execution.account === void 0 ? {} : { account: execution.account },
+    ...execution.shortfall === void 0 ? {} : { shortfall: execution.shortfall }
+  });
+}
+function actionForEntry(manifest2, entry) {
+  if (entry.item.commits !== void 0) {
+    const byCommit = manifest2.actions.find((action2) => action2.commit === entry.name && action2.preview === entry.item.commits);
+    if (byCommit !== void 0) return byCommit;
+  }
+  if (entry.item.plans === true && entry.commit !== void 0) {
+    return manifest2.actions.find((action2) => action2.preview === entry.name && action2.commit === entry.commit);
+  }
+  return manifest2.actions.find((action2) => action2.commit === entry.name);
+}
+function bindingFor(environment, entry, account, authorization, authority) {
+  const action2 = actionForEntry(environment.manifest, entry);
+  const commitMethod = entry.item.plans === true ? entry.commit ?? entry.name : entry.name;
+  const previewMethod = entry.item.commits !== void 0 ? entry.item.commits : entry.name;
+  const effects = action2 !== void 0 ? [...action2.effects] : [...effectsForMethod(environment.manifest, commitMethod)];
+  if ("authoritySource" in authority && authority.authoritySource === "plugin-local") {
+    return {
+      authoritySource: "plugin-local",
+      package: environment.executionPackage,
+      plugin: environment.name,
+      manifest: environment.hash,
+      ...action2 === void 0 ? {} : { action: action2.id },
+      capability: `${environment.name}.${commitMethod}`,
+      previewMethod,
+      commitMethod,
+      consumer: authorization.consumer,
+      account,
+      // Without a host execution authority, the plugin names no verified principal or grant.
+      principal: null,
+      effects
+    };
+  }
+  const host2 = authority;
+  let maxCostUsdMicros;
+  if (effects.includes("spend") || host2.maxCostUsdMicros !== void 0) {
+    const ceiling = parseHostCostCeiling(host2.maxCostUsdMicros);
+    if (!ceiling.ok) {
+      throw new RegisterError(refusal(ceiling.code, `${environment.name}.${entry.name} cannot run because ${ceiling.what}`, ceiling.next));
+    }
+    maxCostUsdMicros = ceiling.micros;
+  }
+  if (effects.includes("spend") && typeof environment.hostExecution?.measure !== "function") {
+    throw new RegisterError(
+      refusal(
+        "UNAVAILABLE",
+        `${environment.name}.${entry.name} has no trusted host measurement capability for this spending action`,
+        "Install a host execution provider with independent trusted measurement before previewing or committing spending actions."
+      )
+    );
+  }
+  return {
+    authoritySource: "host",
+    operationId: host2.operationId,
+    package: host2.package,
+    plugin: environment.name,
+    manifest: environment.hash,
+    ...action2 === void 0 ? {} : { action: action2.id },
+    capability: `${environment.name}.${commitMethod}`,
+    previewMethod,
+    commitMethod,
+    consumer: authorization.consumer,
+    account,
+    principal: hostPrincipalBinding(host2.principal),
+    ...host2.tenant === void 0 ? {} : { tenant: host2.tenant },
+    credential: host2.credential,
+    policyVersion: host2.policyVersion,
+    authority: host2.authority,
+    targets: host2.targets,
+    effects,
+    ...maxCostUsdMicros === void 0 ? {} : { maxCostUsdMicros },
+    ...host2.actorExpiresAt === void 0 ? {} : { actorExpiresAt: host2.actorExpiresAt },
+    ...host2.credentialExpiresAt === void 0 ? {} : { credentialExpiresAt: host2.credentialExpiresAt },
+    authorityExpiresAt: host2.authorityExpiresAt,
+    ...host2.revoked === true ? { revoked: true } : {}
+  };
+}
+async function resolveHostExecutionGrant(environment, entry, account, authorization, execution) {
+  if (environment.hostExecution === void 0) {
+    return { authoritySource: "plugin-local", package: environment.executionPackage, plugin: environment.name, manifest: environment.hash };
+  }
+  const action2 = actionForEntry(environment.manifest, entry)?.id;
+  const phase = entry.item.plans === true ? "preview" : entry.item.commits !== void 0 ? "commit" : "direct";
+  const request3 = {
+    phase,
+    package: environment.executionPackage,
+    plugin: environment.name,
+    manifest: environment.hash,
+    method: entry.name,
+    ...action2 === void 0 ? {} : { action: action2 },
+    account,
+    consumer: authorization.consumer,
+    sessionID: authorization.sessionID,
+    agent: authorization.agent,
+    messageID: authorization.messageID,
+    door: authorization.door,
+    input: execution.input,
+    ...execution.planId === void 0 ? {} : { planId: execution.planId }
+  };
+  const checked = await authorizeHostExecution(environment.hostExecution, request3);
+  if (!checked.ok) {
+    throw new RegisterError(
+      refusal(
+        "PERMISSION_DENIED",
+        `${environment.name}.${entry.name} has no usable host execution authority: ${checked.problem}`,
+        "Authenticate a real principal, credential, policy, authority expiry and immutable targets through the host execution provider."
+      )
+    );
+  }
+  if (checked.value.revoked === true) {
+    throw new RegisterError(
+      refusal(
+        "PERMISSION_DENIED",
+        `${environment.name}.${entry.name} host execution authority has been revoked`,
+        "Ask the host for fresh authority and ask the person to confirm a new plan or operation."
+      )
+    );
+  }
+  if (checked.value.package !== environment.executionPackage) {
+    throw new RegisterError(
+      refusal(
+        "PERMISSION_DENIED",
+        `${environment.name}.${entry.name} host execution authority names another package`,
+        "Install the provider with this plugin's registered execution package."
+      )
+    );
+  }
+  if (checked.value.operationId === authorization.sessionID || checked.value.operationId === authorization.messageID) {
+    throw new RegisterError(
+      refusal(
+        "PERMISSION_DENIED",
+        `${environment.name}.${entry.name} host execution operation id must be distinct from the session and message ids`,
+        "Have the trusted host authenticate a stable operation id independent of the transport session."
+      )
+    );
+  }
+  if (authorization.principal !== void 0) {
+    if (canonicalJson(hostPrincipalBinding(authorization.principal)) !== canonicalJson(hostPrincipalBinding(checked.value.principal))) {
+      throw new RegisterError(refusal("PERMISSION_DENIED", `${environment.name}.${entry.name} host execution principal does not match the host-asserted principal`, "Use one authoritative host principal for the call and its execution grant."));
+    }
+  }
+  return checked.value;
+}
+async function prepareCall(environment, entry, raw, authorization, forceExecutionBinding = false) {
+  let executionInput;
+  try {
+    executionInput = immutableHostInput(raw);
+  } catch {
+    throw new RegisterError(refusal("INPUT_INVALID", `${entry.name} takes a JSON object as its input`, "Pass the input its schema describes."));
+  }
   const { input, account, intent } = checkedInput(entry, raw);
   if (entry.item.commits !== void 0) {
     const planId = typeof input["planId"] === "string" ? input["planId"] : "";
-    const plan2 = plans.reserve(planId, entry.name);
-    if (!plan2.ok) throw new RegisterError(refusal(plan2.code, plan2.problems.join("; "), "Plan again, then commit with the planId it answers."));
-    try {
-      const resolved2 = accounts.length === 0 ? { ok: true, alias: plan2.reservation.account } : resolveAccount(accounts, { account: plan2.reservation.account });
-      if (!resolved2.ok) throw new RegisterError(refusal("ACCOUNT_UNKNOWN", resolved2.what, resolved2.next));
-      return { input, account: resolved2.alias, reservation: plan2.reservation, plan: plan2.reservation.answer };
-    } catch (error3) {
-      plans.release(plan2.reservation);
-      throw error3;
+    const storedAccount = environment.execution.accountOf(planId);
+    if (storedAccount === void 0) {
+      throw new RegisterError(refusal("PLAN_INVALID", `there is no plan '${planId}'; plan again and commit with the planId it answers`, "Plan again, then commit with the planId it answers."));
     }
+    if (environment.execution.planOwner(planId) !== "door") {
+      throw new RegisterError(refusal("PLAN_INVALID", `the plan '${planId}' is owned by another execution route`, "Preview through this registered plugin so its door owns the plan and commit."));
+    }
+    const resolved2 = environment.accounts.length === 0 ? { ok: true, alias: storedAccount } : resolveAccount(environment.accounts, { account: storedAccount });
+    if (!resolved2.ok) throw new RegisterError(refusal(resolved2.code, resolved2.what, resolved2.next));
+    const host2 = await resolveHostExecutionGrant(environment, entry, resolved2.alias, authorization, { input: executionInput, planId });
+    const binding = bindingFor(environment, entry, resolved2.alias, authorization, host2);
+    const plan2 = environment.execution.reserve(planId, binding);
+    if (!plan2.ok) throw new RegisterError(refusedFromExecution(plan2));
+    return {
+      input,
+      executionInput,
+      account: resolved2.alias,
+      reservation: plan2.reservation,
+      plan: plan2.reservation.plan,
+      planId,
+      executionBinding: binding,
+      ...plan2.reservation.replay ? { replay: true } : {}
+    };
   }
-  const resolved = entry.item.accounts === "optional" ? resolveAccount(accounts, { account }) : { ok: true, alias: DEFAULT_ALIAS };
+  const resolved = entry.item.accounts === "optional" ? resolveAccount(environment.accounts, { account }) : { ok: true, alias: DEFAULT_ALIAS };
   if (!resolved.ok) throw new RegisterError(refusal(resolved.code, resolved.what, resolved.next));
-  return { input, account: resolved.alias, ...intent === void 0 ? {} : { intent } };
+  let executionBinding;
+  if (forceExecutionBinding || entry.item.plans === true || entry.item.class !== "read") {
+    const host2 = await resolveHostExecutionGrant(environment, entry, resolved.alias, authorization, { input: executionInput });
+    executionBinding = bindingFor(environment, entry, resolved.alias, authorization, host2);
+  }
+  return { input, executionInput, account: resolved.alias, ...intent === void 0 ? {} : { intent }, ...executionBinding === void 0 ? {} : { executionBinding } };
 }
 function normalizeOutput(entry, value) {
   if (value === void 0) return null;
@@ -22270,8 +25799,14 @@ function normalizeOutput(entry, value) {
     if (text4 === void 0) throw new Error("not JSON");
     return JSON.parse(text4);
   } catch {
-    throw new RegisterError(refusal("SCHEMA_VIOLATION", `${entry.name} answered a value JSON cannot carry`, "Report it to the plugin's maintainers."));
+    throw schemaViolationRefusal(`${entry.name} answered a value JSON cannot carry`);
   }
+}
+var validationRefusals = /* @__PURE__ */ new WeakSet();
+function schemaViolationRefusal(what) {
+  const error3 = new RegisterError(refusal("SCHEMA_VIOLATION", what, "Report it to the plugin's maintainers."));
+  validationRefusals.add(error3);
+  return error3;
 }
 function checkedOutput(entry, value) {
   const normalized = normalizeOutput(entry, value);
@@ -22289,7 +25824,7 @@ function checkedOutput(entry, value) {
     return plan2.value;
   }
   const checked = validate2(entry.output, normalized);
-  if (!checked.ok) throw new RegisterError(refusal("SCHEMA_VIOLATION", `${entry.name} answered something its schema does not describe: ${checked.problems.join("; ")}`, "Report it to the plugin's maintainers."));
+  if (!checked.ok) throw schemaViolationRefusal(`${entry.name} answered something its schema does not describe: ${checked.problems.join("; ")}`);
   return checked.value;
 }
 var PLAN_FIELDS = ["output", "reaches", "changes", "cost", "trust"];
@@ -22301,15 +25836,62 @@ function publicPlan(planId, answer) {
 function failureOf(entry, error3, secret) {
   const own3 = refusalOf(error3);
   if (own3 !== void 0) {
-    if (secret !== void 0 && secret !== "" && own3.message.includes(secret)) {
+    if (secret !== void 0 && secret !== "" && (own3.message.includes(secret) || own3.what.includes(secret) || own3.next.includes(secret))) {
       const safeWhat = own3.what.split(secret).join("redacted");
-      return refusal(own3.code, safeWhat, own3.next, own3.account === void 0 && own3.shortfall === void 0 ? void 0 : { account: own3.account, shortfall: own3.shortfall });
+      const safeNext = own3.next.split(secret).join("redacted");
+      return refusal(own3.code, safeWhat, safeNext, own3.account === void 0 && own3.shortfall === void 0 ? void 0 : { account: own3.account, shortfall: own3.shortfall });
     }
     return own3;
   }
   let reason = reasonOf2(error3);
   if (secret !== void 0 && secret !== "" && reason.includes(secret)) reason = reason.split(secret).join("redacted");
   return refusal("UNAVAILABLE", `${entry.name} failed: ${reason}`, "Try again; if it keeps failing, check the plugin's status.");
+}
+function boundedPostDispatchText(value, secret) {
+  let what = value;
+  if (secret !== void 0 && secret !== "") what = what.split(secret).join("redacted");
+  return what.replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, 160);
+}
+function postDispatchFailure(entry, error3, secret, completed) {
+  if (completed !== void 0) {
+    if (completed.code === "TOO_LARGE") {
+      const what = boundedPostDispatchText(completed.what, secret);
+      const safeWhat = what === "" || /try again|retry/i.test(what) ? `${entry.name} answered over the execution result bound` : what;
+      return refusal("TOO_LARGE", safeWhat, RECONCILIATION_NEXT);
+    }
+    if (completed.code !== "UNAVAILABLE") {
+      const what = boundedPostDispatchText(completed.what, secret);
+      const safeWhat = what === "" || /try again|retry/i.test(what) ? `${entry.name} was dispatched, but its outcome could not be confirmed` : what;
+      return refusal(completed.code, safeWhat, RECONCILIATION_NEXT);
+    }
+  }
+  if (completed === void 0 && error3 instanceof RegisterError && validationRefusals.has(error3)) {
+    const what = boundedPostDispatchText(error3.refusal.what, secret);
+    return refusal(error3.refusal.code, what === "" ? `${entry.name} answered a value its output schema does not describe` : what, RECONCILIATION_NEXT);
+  }
+  if (completed === void 0 && error3 !== void 0) {
+    const own3 = refusalOf(error3);
+    if (own3 !== void 0 && own3.code !== "UNAVAILABLE") {
+      const safeWhat = redactReason(secret !== void 0 && secret !== "" ? own3.what.split(secret).join("redacted") : own3.what);
+      const safeNext = redactReason(secret !== void 0 && secret !== "" ? own3.next.split(secret).join("redacted") : own3.next);
+      return refusal(
+        own3.code,
+        safeWhat,
+        safeNext,
+        own3.account === void 0 && own3.shortfall === void 0 ? void 0 : { account: own3.account, shortfall: own3.shortfall }
+      );
+    }
+    const rawReason = own3 !== void 0 ? own3.what : reasonOf2(error3);
+    const scrubbed = secret !== void 0 && secret !== "" ? rawReason.split(secret).join("redacted") : rawReason;
+    const safeReason = redactReason(scrubbed);
+    const suffix = safeReason === "" || safeReason === "No reason was given." ? "" : `: ${safeReason}`;
+    return refusal("UNAVAILABLE", `${entry.name} was dispatched, but its outcome could not be confirmed${suffix}`, RECONCILIATION_NEXT);
+  }
+  return refusal(
+    "UNAVAILABLE",
+    `${entry.name} was dispatched, but its outcome could not be confirmed`,
+    RECONCILIATION_NEXT
+  );
 }
 function containsSecretValue(value, secret) {
   if (secret === "") return false;
@@ -22331,7 +25913,42 @@ function credentialRefusal(problem) {
   const next = nextMatch?.[1] ?? "Supply the account credential and try again.";
   return refusal("NEEDS_SIGN_IN", what, next);
 }
-async function execute(environment, entry, prepared, call, bus, hostPrincipal) {
+async function execute(environment, entry, prepared, call, bus, hostPrincipal, authorization, grantClaims, options) {
+  if (prepared.executionBinding !== void 0 && prepared.executionBinding.authoritySource !== "plugin-local") {
+    try {
+      const freshHost = await resolveHostExecutionGrant(environment, entry, prepared.account, authorization, {
+        input: prepared.executionInput ?? immutableHostInput(prepared.input),
+        ...prepared.planId === void 0 ? {} : { planId: prepared.planId }
+      });
+      const freshBinding = bindingFor(environment, entry, prepared.account, authorization, freshHost);
+      if (canonicalJson(freshBinding) !== canonicalJson(prepared.executionBinding)) {
+        throw new RegisterError(
+          refusal(
+            "PLAN_INVALID",
+            `${environment.name}.${entry.name}'s host execution authority changed after approval; a new review is required`,
+            "Preview the action again and ask the person to confirm the new authority."
+          )
+        );
+      }
+    } catch (error3) {
+      if (prepared.reservation !== void 0) {
+        try {
+          environment.execution.release(prepared.reservation);
+        } catch {
+        }
+      }
+      throw error3;
+    }
+  }
+  if (prepared.reservation === void 0 && grantClaims !== void 0 && prepared.executionBinding?.effects.includes("spend")) {
+    throw new RegisterError(
+      refusal(
+        "PERMISSION_DENIED",
+        `${environment.name}.${entry.name} is linked to a spending action and cannot be dispatched directly`,
+        "Preview the action, show its bounded cost and commit the planId the preview answers."
+      )
+    );
+  }
   let resolvedCredential;
   const accountProfile = environment.accounts.find((profile) => profile.alias === prepared.account);
   if (accountProfile !== void 0) {
@@ -22341,82 +25958,193 @@ async function execute(environment, entry, prepared, call, bus, hostPrincipal) {
     }
     resolvedCredential = cred.value;
   }
-  if (environment.manifest.accounts?.attribution?.kind === "on_behalf_of" && entry.item.class !== "read" && !attributionSatisfied(hostPrincipal)) {
+  if (environment.manifest.accounts?.attribution?.kind === "on_behalf_of" && isMutatingMethod(entry.item) && !attributionSatisfied(hostPrincipal)) {
     throw new RegisterError(
       refusal("NEEDS_SIGN_IN", `${environment.name}.${entry.name} requires a host-asserted on_behalf_of principal`, "Sign in through the host so the call carries an attributed principal.")
     );
   }
-  let replayedResult = void 0;
+  let claim3;
+  let statusHandle = prepared.planId;
+  const publicResult = (candidate) => entry.item.plans === true ? candidate : stripReportedUsage(candidate);
   if (prepared.reservation !== void 0) {
-    const taken = environment.plans.consume(prepared.reservation);
-    if (!taken.ok) throw new RegisterError(refusal(taken.code, taken.problems.join("; "), "Plan again, then commit with the new planId it answers."));
-    replayedResult = taken.replayedResult;
+    const taken = environment.execution.claim(prepared.reservation, grantClaims === void 0 ? {} : { grant: grantClaims });
+    if (!taken.ok) throw new RegisterError(refusedFromExecution(taken));
+    if (taken.kind === "replayed") {
+      return { value: publicResult(normalizeOutput(entry, structuredClone(taken.result))), replayed: true, statusHandle: taken.planId };
+    }
+    claim3 = taken.claim;
+  } else if (grantClaims !== void 0) {
+    const binding = prepared.executionBinding;
+    if (binding === void 0) throw new RegisterError(refusal("PERMISSION_DENIED", `${environment.name}.${entry.name} has no host execution binding`, "Install the host execution provider before running actions."));
+    if (binding.operationId === void 0) throw new RegisterError(refusal("PERMISSION_DENIED", `${environment.name}.${entry.name} has no authenticated stable operation id`, "Have the trusted host return an operation id distinct from the grant and session."));
+    const begun = environment.execution.beginDirect({ ...binding, operationId: binding.operationId, input: prepared.executionInput ?? prepared.input, grant: grantClaims });
+    if (!begun.ok) throw new RegisterError(refusedFromExecution(begun));
+    if (begun.kind === "replayed") {
+      return { value: publicResult(normalizeOutput(entry, structuredClone(begun.result))), replayed: true, statusHandle: begun.planId };
+    }
+    claim3 = begun.claim;
+    statusHandle = begun.claim.planId;
+  } else if (entry.item.commits === void 0 && entry.item.plans !== true && entry.item.class !== "read") {
+    const binding = prepared.executionBinding;
+    if (binding === void 0) throw new RegisterError(refusal("PERMISSION_DENIED", `${environment.name}.${entry.name} has no execution binding`, "Run the call through the plugin's registered door."));
+    const begun = environment.execution.beginDirect({ ...binding, input: prepared.executionInput ?? prepared.input });
+    if (!begun.ok) throw new RegisterError(refusedFromExecution(begun));
+    if (begun.kind === "replayed") {
+      return { value: publicResult(normalizeOutput(entry, structuredClone(begun.result))), replayed: true, statusHandle: begun.planId };
+    }
+    claim3 = begun.claim;
+    statusHandle = begun.claim.planId;
   }
-  if (replayedResult !== void 0) {
-    return { value: normalizeOutput(entry, structuredClone(replayedResult)), replayed: true };
+  if (claim3 !== void 0) {
+    let began;
+    try {
+      let measurementAvailable;
+      if (prepared.executionBinding?.effects.includes("spend") && prepared.executionBinding.authoritySource !== "plugin-local") {
+        const request3 = environment.execution.measurementRequest(claim3, "preflight");
+        measurementAvailable = request3.ok ? (await checkHostMeasurementAvailable(environment.hostExecution, request3.request)).ok : false;
+      }
+      began = environment.execution.beginDispatch(claim3, measurementAvailable === void 0 ? {} : { measurementAvailable });
+    } catch {
+      const failedClaim = claim3;
+      claim3 = void 0;
+      const persistence = guardedExecutionFail(environment.execution, failedClaim, { code: "UNAVAILABLE", what: "the action dispatch could not begin; nothing ran", next: "Preview again and ask the person to confirm the new plan." }, false);
+      throw new RegisterError(persistence ?? refusal("UNAVAILABLE", "the action dispatch could not begin; nothing ran", "Preview again and ask the person to confirm the new plan."));
+    }
+    if (!began.ok) {
+      const failedClaim = claim3;
+      claim3 = void 0;
+      const persistence = guardedExecutionFail(environment.execution, failedClaim, { code: began.code, what: began.what, next: began.next }, false);
+      throw new RegisterError(persistence ?? refusedFromExecution(began));
+    }
   }
+  const completeWithTrustedMeasurement = async (completedClaim, value) => {
+    if (!prepared.executionBinding?.effects.includes("spend") || prepared.executionBinding.authoritySource === "plugin-local") return environment.execution.complete(completedClaim, value);
+    const request3 = environment.execution.measurementRequest(completedClaim, "result");
+    let measurement;
+    if (request3.ok) {
+      const measured = await measureHostExecution(environment.hostExecution, request3.request);
+      if (measured.ok) measurement = measured.measurement;
+    }
+    return environment.execution.complete(completedClaim, value, { measurement });
+  };
   try {
-    const value = checkedOutput(
-      entry,
-      await entry.handler.run(prepared.input, {
-        ...call,
-        account: prepared.account,
-        ...prepared.plan === void 0 ? {} : { plan: prepared.plan },
-        ...hostPrincipal === void 0 ? {} : { principal: hostPrincipal },
-        ...resolvedCredential === void 0 ? {} : { credential: resolvedCredential },
-        bus: bus(),
-        unguardedAgents: async () => {
-          try {
-            return { ok: true, agents: unguardedAgents(await environment.agents(), environment.access.rules) };
-          } catch (error3) {
-            return { ok: false, error: reasonOf2(error3) };
-          }
-        },
-        resourceToken: (audience, tokenOptions) => resourceToken(audience, {
-          manifest: environment.manifest,
-          options: environment.options,
-          integration: environment.integration,
-          sessionID: tokenOptions?.sessionID ?? call.sessionID,
-          account: tokenOptions?.account ?? prepared.account,
-          ...tokenOptions?.project === void 0 ? {} : { project: tokenOptions.project },
-          traceparent: tokenOptions?.traceparent ?? call.traceparent,
-          ...tokenOptions?.tracestate !== void 0 ? { tracestate: tokenOptions.tracestate } : call.tracestate === void 0 ? {} : { tracestate: call.tracestate },
-          ...tokenOptions?.signal === void 0 ? {} : { signal: tokenOptions.signal }
-        }),
-        connectorToken: (kind, tokenOptions) => connectorToken(kind, {
-          manifest: environment.manifest,
-          options: environment.options,
-          integration: environment.integration,
-          sessionID: tokenOptions?.sessionID ?? call.sessionID,
-          account: tokenOptions?.account ?? prepared.account,
-          ...tokenOptions?.orgId === void 0 ? {} : { orgId: tokenOptions.orgId },
-          ...tokenOptions?.scope === void 0 ? {} : { scope: tokenOptions.scope },
-          ...tokenOptions?.scopes === void 0 ? {} : { scopes: tokenOptions.scopes },
-          ...tokenOptions?.forceRefresh === void 0 ? {} : { forceRefresh: tokenOptions.forceRefresh },
-          traceparent: tokenOptions?.traceparent ?? call.traceparent,
-          ...tokenOptions?.tracestate !== void 0 ? { tracestate: tokenOptions.tracestate } : call.tracestate === void 0 ? {} : { tracestate: call.tracestate },
-          ...tokenOptions?.signal === void 0 ? {} : { signal: tokenOptions.signal }
-        })
+    const handlerCall = {
+      ...call,
+      account: prepared.account,
+      ...prepared.plan === void 0 ? {} : { plan: prepared.plan },
+      ...hostPrincipal === void 0 ? {} : { principal: hostPrincipal },
+      ...resolvedCredential === void 0 ? {} : { credential: resolvedCredential },
+      bus: bus(),
+      unguardedAgents: async () => {
+        try {
+          return { ok: true, agents: unguardedAgents(await environment.agents(), environment.access.rules) };
+        } catch (error3) {
+          return { ok: false, error: reasonOf2(error3) };
+        }
+      },
+      resourceToken: (audience, tokenOptions) => resourceToken(audience, {
+        manifest: environment.manifest,
+        options: environment.options,
+        integration: environment.integration,
+        sessionID: tokenOptions?.sessionID ?? call.sessionID,
+        account: tokenOptions?.account ?? prepared.account,
+        ...tokenOptions?.project === void 0 ? {} : { project: tokenOptions.project },
+        traceparent: tokenOptions?.traceparent ?? call.traceparent,
+        ...tokenOptions?.tracestate !== void 0 ? { tracestate: tokenOptions.tracestate } : call.tracestate === void 0 ? {} : { tracestate: call.tracestate },
+        ...tokenOptions?.signal === void 0 ? {} : { signal: tokenOptions.signal }
+      }),
+      connectorToken: (kind, tokenOptions) => connectorToken(kind, {
+        manifest: environment.manifest,
+        options: environment.options,
+        integration: environment.integration,
+        sessionID: tokenOptions?.sessionID ?? call.sessionID,
+        account: tokenOptions?.account ?? prepared.account,
+        ...tokenOptions?.orgId === void 0 ? {} : { orgId: tokenOptions.orgId },
+        ...tokenOptions?.scope === void 0 ? {} : { scope: tokenOptions.scope },
+        ...tokenOptions?.scopes === void 0 ? {} : { scopes: tokenOptions.scopes },
+        ...tokenOptions?.forceRefresh === void 0 ? {} : { forceRefresh: tokenOptions.forceRefresh },
+        traceparent: tokenOptions?.traceparent ?? call.traceparent,
+        ...tokenOptions?.tracestate !== void 0 ? { tracestate: tokenOptions.tracestate } : call.tracestate === void 0 ? {} : { tracestate: call.tracestate },
+        ...tokenOptions?.signal === void 0 ? {} : { signal: tokenOptions.signal }
       })
+    };
+    const checkedValue = checkedOutput(
+      entry,
+      await runWithMethodAllowance(
+        {
+          plugin: environment.name,
+          method: entry.name,
+          methodClass: entry.item.class,
+          asked: options?.asked === true,
+          sessionID: call.sessionID,
+          agent: call.agent,
+          messageID: call.messageID
+        },
+        () => entry.handler.run(prepared.input, handlerCall)
+      )
     );
+    const value = publicResult(checkedValue);
     if (resolvedCredential !== void 0 && containsSecretValue(value, resolvedCredential.secret)) {
-      throw new RegisterError(refusal("SCHEMA_VIOLATION", `${environment.name}.${entry.name} returned an answer containing an account credential`, "Report it to the plugin's maintainers."));
+      throw schemaViolationRefusal(`${environment.name}.${entry.name} returned an answer containing an account credential`);
     }
     if (entry.item.plans === true) {
       const answer = value;
-      const recorded = environment.plans.record(answer, prepared.account, entry.commit ?? entry.name);
+      const binding = prepared.executionBinding;
+      if (binding === void 0) throw new RegisterError(refusal("PERMISSION_DENIED", `${environment.name}.${entry.name} has no host execution binding`, "Install the host execution provider before running previews."));
+      const recorded = environment.execution.recordPlan({ ...binding, input: prepared.input, plan: answer });
       if (!recorded.ok) {
-        throw new RegisterError(refusal(recorded.code, recorded.problems.join("; "), "Answer a plan a copy can carry, at most 64 KB of JSON; preview everything the commit writes."));
+        throw new RegisterError(refusedFromExecution(recorded));
       }
-      return { value: publicPlan(recorded.planId, answer), replayed: false };
+      if (claim3 !== void 0) {
+        const completedClaim = claim3;
+        let completed;
+        try {
+          completed = await completeWithTrustedMeasurement(completedClaim, value);
+        } catch {
+          claim3 = void 0;
+          const uncertain = postDispatchFailure(entry);
+          const persistence = guardedExecutionFail(environment.execution, completedClaim, { code: uncertain.code, what: uncertain.what, next: uncertain.next }, true);
+          throw new RegisterError(persistence ?? uncertain);
+        }
+        claim3 = void 0;
+        if (!completed.ok) {
+          const uncertain = postDispatchFailure(entry, void 0, resolvedCredential?.secret, completed);
+          const persistence = guardedExecutionFail(environment.execution, completedClaim, { code: uncertain.code, what: uncertain.what, next: uncertain.next }, true);
+          throw new RegisterError(persistence ?? uncertain);
+        }
+      }
+      return { value: publicPlan(recorded.planId, answer), replayed: false, statusHandle: recorded.planId };
     }
-    if (prepared.reservation !== void 0) {
-      environment.plans.complete(prepared.reservation, value);
+    if (claim3 !== void 0) {
+      const completedClaim = claim3;
+      let completed;
+      try {
+        completed = await completeWithTrustedMeasurement(completedClaim, value);
+      } catch {
+        claim3 = void 0;
+        const uncertain = postDispatchFailure(entry);
+        const persistence = guardedExecutionFail(environment.execution, completedClaim, { code: uncertain.code, what: uncertain.what, next: uncertain.next }, true);
+        throw new RegisterError(persistence ?? uncertain);
+      }
+      claim3 = void 0;
+      if (!completed.ok) {
+        const uncertain = postDispatchFailure(entry, void 0, resolvedCredential?.secret, completed);
+        const persistence = guardedExecutionFail(environment.execution, completedClaim, { code: uncertain.code, what: uncertain.what, next: uncertain.next }, true);
+        throw new RegisterError(persistence ?? uncertain);
+      }
     }
-    return { value, replayed: false };
+    return { value, replayed: false, ...statusHandle === void 0 ? {} : { statusHandle } };
   } catch (error3) {
+    if (claim3 !== void 0) {
+      const failedClaim = claim3;
+      claim3 = void 0;
+      const uncertain = postDispatchFailure(entry, error3, resolvedCredential?.secret);
+      const persistence = guardedExecutionFail(environment.execution, failedClaim, { code: uncertain.code, what: uncertain.what, next: uncertain.next }, true);
+      throw new RegisterError(persistence ?? uncertain);
+    }
+    const safeFailure = failureOf(entry, error3, resolvedCredential?.secret);
     if (error3 instanceof RegisterError && resolvedCredential === void 0) throw error3;
-    throw new RegisterError(failureOf(entry, error3, resolvedCredential?.secret));
+    throw new RegisterError(safeFailure);
   }
 }
 function toolCall(context, door, trace) {
@@ -22451,13 +26179,13 @@ function safeIntent(value) {
   if (plainText === "") return void 0;
   return plainText.length > INTENT_MAX ? plainText.slice(0, INTENT_MAX) : plainText;
 }
-function nonEmpty2(value) {
+function nonEmpty3(value) {
   if (typeof value !== "string") return void 0;
   const trimmed = value.trim();
   return trimmed === "" ? void 0 : trimmed;
 }
 function nonUnknown(value) {
-  const text4 = nonEmpty2(value);
+  const text4 = nonEmpty3(value);
   return text4 === void 0 || text4 === "unknown" ? void 0 : text4;
 }
 function finiteNumber(value) {
@@ -22470,11 +26198,11 @@ function readHeader(container, name) {
   if (container === void 0 || container === null) return void 0;
   if (typeof container.get === "function") {
     const val = container.get(name);
-    return nonEmpty2(val);
+    return nonEmpty3(val);
   }
   if (plain42(container)) {
     for (const [key, val] of Object.entries(container)) {
-      if (key.toLowerCase() === name.toLowerCase()) return nonEmpty2(val);
+      if (key.toLowerCase() === name.toLowerCase()) return nonEmpty3(val);
     }
   }
   return void 0;
@@ -22489,9 +26217,9 @@ function extractTraceFields(carriers) {
     if (plain42(carrier["_meta"])) pairs.push([carrier["_meta"]["traceparent"], carrier["_meta"]["tracestate"]]);
     if (plain42(carrier["metadata"])) pairs.push([carrier["metadata"]["traceparent"], carrier["metadata"]["tracestate"]]);
     for (const [tpRaw, tsRaw] of pairs) {
-      const rawTraceparent = nonEmpty2(tpRaw);
+      const rawTraceparent = nonEmpty3(tpRaw);
       if (rawTraceparent === void 0 || !isTraceparent(rawTraceparent)) continue;
-      const rawTracestate = nonEmpty2(tsRaw);
+      const rawTracestate = nonEmpty3(tsRaw);
       return {
         traceparent: continueTraceparent(rawTraceparent),
         ...rawTracestate !== void 0 && isTracestate(rawTracestate) ? { tracestate: rawTracestate } : {}
@@ -22503,14 +26231,14 @@ function extractTraceFields(carriers) {
 function requestIdFrom(carriers, fallbackId) {
   for (const carrier of carriers) {
     if (!plain42(carrier)) continue;
-    const candidate = nonEmpty2(carrier["requestId"]) ?? nonEmpty2(carrier["request_id"]) ?? readHeader(carrier["headers"], "x-request-id");
+    const candidate = nonEmpty3(carrier["requestId"]) ?? nonEmpty3(carrier["request_id"]) ?? readHeader(carrier["headers"], "x-request-id");
     if (candidate !== void 0 && REQUEST_ID_RE.test(candidate) && secretKinds(candidate).length === 0) return candidate;
   }
   if (fallbackId !== void 0) {
     const normalized = fallbackId.replace(/[^A-Za-z0-9_-]/g, "_");
     if (REQUEST_ID_RE.test(normalized) && secretKinds(normalized).length === 0) return normalized;
   }
-  return `req_${randomUUID22().replaceAll("-", "")}`;
+  return `req_${randomUUID4().replaceAll("-", "")}`;
 }
 function resolveCallTrace(defaults, _wiring, carriers, fallbackCallId) {
   const { traceparent, tracestate } = extractTraceFields(carriers);
@@ -22526,7 +26254,7 @@ function resolveCallTrace(defaults, _wiring, carriers, fallbackCallId) {
     requestId
   };
 }
-var ACTOR_KINDS2 = /* @__PURE__ */ new Set(["person", "agent", "service", "operator"]);
+var ACTOR_KINDS3 = /* @__PURE__ */ new Set(["person", "agent", "service", "operator"]);
 function malformedPrincipal(problem) {
   throw new RegisterError(
     refusal("OPTIONS_INVALID", `the host-asserted principal is malformed: ${problem}`, "Fix the host principal assertion; a plugin cannot set or widen it.")
@@ -22547,7 +26275,7 @@ function hostGrantBindings(principal) {
     });
   }
   if (hasSingular) {
-    const id = nonEmpty2(principal.grantId);
+    const id = nonEmpty3(principal.grantId);
     const rev = principal.grantRev;
     if (id === void 0 || typeof rev !== "number" || !Number.isInteger(rev) || rev < 0) {
       malformedPrincipal("grantId and grantRev must be supplied together, with a non-negative integer revision");
@@ -22557,14 +26285,14 @@ function hostGrantBindings(principal) {
   return void 0;
 }
 function validateHostPrincipal(principal) {
-  if (!plain42(principal.actor) || typeof principal.actor.kind !== "string" || !ACTOR_KINDS2.has(principal.actor.kind)) {
+  if (!plain42(principal.actor) || typeof principal.actor.kind !== "string" || !ACTOR_KINDS3.has(principal.actor.kind)) {
     malformedPrincipal("actor must have kind person, agent, service or operator");
   }
   if (principal.agent !== void 0 && principal.agent !== null) {
-    if (!plain42(principal.agent) || principal.agent.kind !== "agent" || nonEmpty2(principal.agent.id) === void 0) {
+    if (!plain42(principal.agent) || principal.agent.kind !== "agent" || nonEmpty3(principal.agent.id) === void 0) {
       malformedPrincipal('agent must be { kind: "agent", id }');
     }
-    if (principal.actor.kind === "agent" && nonEmpty2(principal.actor.id) !== principal.agent.id.trim()) {
+    if (principal.actor.kind === "agent" && nonEmpty3(principal.actor.id) !== principal.agent.id.trim()) {
       malformedPrincipal("agent.id does not match the acting agent actor");
     }
   }
@@ -22572,12 +26300,12 @@ function validateHostPrincipal(principal) {
     if (!plain42(principal.onBehalfOf) || principal.onBehalfOf.kind !== "person") {
       malformedPrincipal('onBehalfOf must be { kind: "person", id } or null');
     }
-    if (principal.actor.kind === "person" && nonEmpty2(principal.onBehalfOf.id) !== void 0) {
+    if (principal.actor.kind === "person" && nonEmpty3(principal.onBehalfOf.id) !== void 0) {
       malformedPrincipal("a person principal cannot carry onBehalfOf");
     }
   }
   if (principal.owner !== void 0 && principal.owner !== null) {
-    if (!plain42(principal.owner) || principal.owner.kind !== "account" && principal.owner.kind !== "org" || nonEmpty2(principal.owner.id) === void 0) {
+    if (!plain42(principal.owner) || principal.owner.kind !== "account" && principal.owner.kind !== "org" || nonEmpty3(principal.owner.id) === void 0) {
       malformedPrincipal('owner must be { kind: "account" | "org", id }');
     }
   }
@@ -22585,7 +26313,7 @@ function validateHostPrincipal(principal) {
   const hasProjectRole = principal.projectRole !== void 0 && principal.projectRole !== null;
   if (hasProject !== hasProjectRole) malformedPrincipal("project and projectRole must be supplied together");
   if (hasProject) {
-    if (nonEmpty2(principal.project) === void 0) malformedPrincipal("project must be a non-empty project id");
+    if (nonEmpty3(principal.project) === void 0) malformedPrincipal("project must be a non-empty project id");
     if (!PROJECT_ROLES.includes(principal.projectRole)) malformedPrincipal(`projectRole must be one of ${PROJECT_ROLES.join(", ")}`);
   }
   if (principal.claimsVersion !== void 0 && principal.claimsVersion !== null) {
@@ -22596,17 +26324,17 @@ function validateHostPrincipal(principal) {
 function applyHostPrincipal(trace, principal) {
   if (principal === void 0) return;
   validateHostPrincipal(principal);
-  if (nonEmpty2(principal.actor?.id) !== void 0) {
+  if (nonEmpty3(principal.actor?.id) !== void 0) {
     trace.actor = { kind: principal.actor.kind, id: safeText2(principal.actor.id, "unknown") };
   }
-  const agentId = nonEmpty2(principal.agent?.id) ?? (principal.actor.kind === "agent" ? nonEmpty2(principal.actor.id) : void 0);
+  const agentId = nonEmpty3(principal.agent?.id) ?? (principal.actor.kind === "agent" ? nonEmpty3(principal.actor.id) : void 0);
   if (agentId !== void 0) trace.agentPrincipal = safeText2(agentId, "unknown");
   if (principal.onBehalfOf !== void 0) {
-    trace.onBehalfOf = principal.onBehalfOf !== null && nonEmpty2(principal.onBehalfOf.id) !== void 0 ? { kind: "person", id: principal.onBehalfOf.id.trim() } : null;
+    trace.onBehalfOf = principal.onBehalfOf !== null && nonEmpty3(principal.onBehalfOf.id) !== void 0 ? { kind: "person", id: principal.onBehalfOf.id.trim() } : null;
   }
-  const owner = principal.owner !== void 0 && principal.owner !== null && nonEmpty2(principal.owner.id) !== void 0 ? { kind: principal.owner.kind, id: principal.owner.id.trim() } : void 0;
+  const owner = principal.owner !== void 0 && principal.owner !== null && nonEmpty3(principal.owner.id) !== void 0 ? { kind: principal.owner.kind, id: principal.owner.id.trim() } : void 0;
   if (owner !== void 0) trace.owner = owner;
-  const payer = trace.onBehalfOf !== null && trace.onBehalfOf !== void 0 && nonEmpty2(trace.onBehalfOf.id) !== void 0 ? trace.onBehalfOf.id.trim() : principal.actor?.kind === "person" && nonEmpty2(principal.actor.id) !== void 0 ? principal.actor.id.trim() : owner?.id;
+  const payer = trace.onBehalfOf !== null && trace.onBehalfOf !== void 0 && nonEmpty3(trace.onBehalfOf.id) !== void 0 ? trace.onBehalfOf.id.trim() : principal.actor?.kind === "person" && nonEmpty3(principal.actor.id) !== void 0 ? principal.actor.id.trim() : owner?.id;
   if (payer !== void 0) trace.payer = payer;
   if (principal.project !== void 0 && principal.project !== null) {
     trace.project = principal.project.trim();
@@ -22615,18 +26343,18 @@ function applyHostPrincipal(trace, principal) {
   const grants = hostGrantBindings(principal);
   if (grants !== void 0) trace.grants = grants;
   if (principal.claimsVersion !== void 0 && principal.claimsVersion !== null) trace.claimsVersion = principal.claimsVersion;
-  if (principal.session !== void 0 && principal.session !== null && nonEmpty2(principal.session) !== void 0) {
+  if (principal.session !== void 0 && principal.session !== null && nonEmpty3(principal.session) !== void 0) {
     trace.sessionID = safeText2(principal.session, trace.sessionID);
   }
-  if (principal.turn !== void 0 && principal.turn !== null && nonEmpty2(principal.turn) !== void 0) trace.turn = safeText2(principal.turn, "unknown");
-  if (principal.ask !== void 0 && principal.ask !== null && nonEmpty2(principal.ask) !== void 0) trace.ask = safeText2(principal.ask, "unknown");
-  const org = nonEmpty2(principal.org) ?? (owner?.kind === "org" ? owner.id : void 0);
+  if (principal.turn !== void 0 && principal.turn !== null && nonEmpty3(principal.turn) !== void 0) trace.turn = safeText2(principal.turn, "unknown");
+  if (principal.ask !== void 0 && principal.ask !== null && nonEmpty3(principal.ask) !== void 0) trace.ask = safeText2(principal.ask, "unknown");
+  const org = nonEmpty3(principal.org) ?? (owner?.kind === "org" ? owner.id : void 0);
   if (org !== void 0) trace.org = org;
-  const plan2 = nonEmpty2(principal.plan);
+  const plan2 = nonEmpty3(principal.plan);
   if (plan2 !== void 0) trace.plan = plan2;
-  const app = nonEmpty2(principal.app);
+  const app = nonEmpty3(principal.app);
   if (app !== void 0) trace.app = app;
-  const host2 = nonEmpty2(principal.host);
+  const host2 = nonEmpty3(principal.host);
   if (host2 !== void 0) trace.host = host2;
 }
 function countOf(value) {
@@ -22634,31 +26362,31 @@ function countOf(value) {
 }
 function successType(entry) {
   if (entry.item.plans === true) return "plugin.plan";
-  return entry.item.class === "read" ? "plugin.read" : "plugin.commit";
+  return isMutatingMethod(entry.item) ? "plugin.commit" : "plugin.read";
 }
 function extractCostLines(value, pluginName, vendorId, defaultPriceVersion, trace) {
   if (!plain42(value) || !plain42(value["cost"])) return [];
   const rawCost = value["cost"];
   const baseContext = {
-    payer: nonEmpty2(trace.payer) ?? null,
-    org: nonEmpty2(trace.org) ?? null,
-    plan: nonEmpty2(trace.plan) ?? null,
-    app: nonEmpty2(trace.app) ?? null,
-    host: nonEmpty2(trace.host) ?? null,
+    payer: nonEmpty3(trace.payer) ?? null,
+    org: nonEmpty3(trace.org) ?? null,
+    plan: nonEmpty3(trace.plan) ?? null,
+    app: nonEmpty3(trace.app) ?? null,
+    host: nonEmpty3(trace.host) ?? null,
     agent: nonUnknown(trace.agentPrincipal) ?? nonUnknown(trace.agent) ?? null,
     session: nonUnknown(trace.sessionID) ?? null,
-    request_id: nonEmpty2(rawCost["request_id"]) ?? nonEmpty2(trace.requestId) ?? null
+    request_id: nonEmpty3(rawCost["request_id"]) ?? nonEmpty3(trace.requestId) ?? null
   };
-  const defaultProvider = nonEmpty2(rawCost["provider"]) ?? (nonEmpty2(vendorId) ?? null);
+  const defaultProvider = nonEmpty3(rawCost["provider"]) ?? (nonEmpty3(vendorId) ?? null);
   const defaultCurrency = typeof rawCost["currency"] === "string" && CURRENCY_RE.test(rawCost["currency"]) ? rawCost["currency"] : "usd";
-  const defaultVersion = nonEmpty2(rawCost["price_version"]) ?? defaultPriceVersion;
+  const defaultVersion = nonEmpty3(rawCost["price_version"]) ?? defaultPriceVersion;
   if (Array.isArray(rawCost["lines"]) && rawCost["lines"].length > 0) {
     const out = [];
     for (const item2 of rawCost["lines"]) {
       if (!plain42(item2)) continue;
       const amount = nonNegFinite(item2["cost"]) ?? nonNegFinite(item2["usd"]);
       const quantity2 = finiteNumber(item2["quantity"]);
-      const meter2 = nonEmpty2(item2["meter"]);
+      const meter2 = nonEmpty3(item2["meter"]);
       if (amount === void 0 || quantity2 === void 0 || meter2 === void 0) continue;
       const unitPrice2 = item2["unit_price"] === null ? null : finiteNumber(item2["unit_price"]) ?? (quantity2 > 0 ? amount / quantity2 : null);
       out.push({
@@ -22666,17 +26394,17 @@ function extractCostLines(value, pluginName, vendorId, defaultPriceVersion, trac
         org: baseContext.org,
         plan: baseContext.plan,
         app: baseContext.app,
-        service: nonEmpty2(item2["service"]) ?? pluginName,
+        service: nonEmpty3(item2["service"]) ?? pluginName,
         meter: meter2,
         quantity: quantity2,
         unit_price: unitPrice2,
         cost: amount,
         currency: typeof item2["currency"] === "string" && CURRENCY_RE.test(item2["currency"]) ? item2["currency"] : defaultCurrency,
-        provider: nonEmpty2(item2["provider"]) ?? defaultProvider,
-        sub_provider: nonEmpty2(item2["sub_provider"]) ?? nonEmpty2(rawCost["sub_provider"]) ?? null,
-        model: nonEmpty2(item2["model"]) ?? nonEmpty2(rawCost["model"]) ?? null,
-        price_version: nonEmpty2(item2["price_version"]) ?? defaultVersion,
-        request_id: nonEmpty2(item2["request_id"]) ?? baseContext.request_id,
+        provider: nonEmpty3(item2["provider"]) ?? defaultProvider,
+        sub_provider: nonEmpty3(item2["sub_provider"]) ?? nonEmpty3(rawCost["sub_provider"]) ?? null,
+        model: nonEmpty3(item2["model"]) ?? nonEmpty3(rawCost["model"]) ?? null,
+        price_version: nonEmpty3(item2["price_version"]) ?? defaultVersion,
+        request_id: nonEmpty3(item2["request_id"]) ?? baseContext.request_id,
         host: baseContext.host,
         agent: baseContext.agent,
         session: baseContext.session
@@ -22689,19 +26417,19 @@ function extractCostLines(value, pluginName, vendorId, defaultPriceVersion, trac
     return units2.map((unit) => {
       const amount = nonNegFinite(unit["cost"]) ?? nonNegFinite(unit["usd"]);
       const quantity2 = finiteNumber(unit["quantity"]) ?? finiteNumber(unit["count"]) ?? 1;
-      const per = nonEmpty2(unit["meter"]) ?? nonEmpty2(unit["per"]) ?? "provider.charge";
+      const per = nonEmpty3(unit["meter"]) ?? nonEmpty3(unit["per"]) ?? "provider.charge";
       const unitPrice2 = unit["unit_price"] === null ? null : finiteNumber(unit["unit_price"]) ?? (quantity2 > 0 ? amount / quantity2 : null);
       return {
         ...baseContext,
-        service: nonEmpty2(rawCost["service"]) ?? pluginName,
+        service: nonEmpty3(rawCost["service"]) ?? pluginName,
         meter: per.includes(".") ? per : `api.${per}`,
         quantity: quantity2,
         unit_price: unitPrice2,
         cost: amount,
         currency: defaultCurrency,
         provider: defaultProvider,
-        sub_provider: nonEmpty2(rawCost["sub_provider"]) ?? null,
-        model: nonEmpty2(rawCost["model"]) ?? null,
+        sub_provider: nonEmpty3(rawCost["sub_provider"]) ?? null,
+        model: nonEmpty3(rawCost["model"]) ?? null,
         price_version: defaultVersion
       };
     });
@@ -22709,21 +26437,21 @@ function extractCostLines(value, pluginName, vendorId, defaultPriceVersion, trac
   const usd = nonNegFinite(rawCost["usd"]) ?? nonNegFinite(rawCost["cost"]);
   if (usd === void 0) return [];
   const quantity = finiteNumber(rawCost["quantity"]) ?? (units2.length > 0 ? units2.reduce((sum2, unit) => sum2 + (finiteNumber(unit["count"]) ?? finiteNumber(unit["quantity"]) ?? 0), 0) : 1);
-  const firstPer = units2.length === 1 ? nonEmpty2(units2[0]["per"]) : void 0;
-  const meter = nonEmpty2(rawCost["meter"]) ?? (firstPer !== void 0 ? `api.${firstPer}` : "provider.charge");
+  const firstPer = units2.length === 1 ? nonEmpty3(units2[0]["per"]) : void 0;
+  const meter = nonEmpty3(rawCost["meter"]) ?? (firstPer !== void 0 ? `api.${firstPer}` : "provider.charge");
   const unitPrice = rawCost["unit_price"] === null ? null : finiteNumber(rawCost["unit_price"]) ?? (quantity > 0 ? usd / quantity : null);
   return [
     {
       ...baseContext,
-      service: nonEmpty2(rawCost["service"]) ?? pluginName,
+      service: nonEmpty3(rawCost["service"]) ?? pluginName,
       meter,
       quantity,
       unit_price: unitPrice,
       cost: usd,
       currency: defaultCurrency,
       provider: defaultProvider,
-      sub_provider: nonEmpty2(rawCost["sub_provider"]) ?? null,
-      model: nonEmpty2(rawCost["model"]) ?? null,
+      sub_provider: nonEmpty3(rawCost["sub_provider"]) ?? null,
+      model: nonEmpty3(rawCost["model"]) ?? null,
       price_version: defaultVersion
     }
   ];
@@ -22732,9 +26460,9 @@ function subjectsOf(trace) {
   const out = {};
   if (nonUnknown(trace.agent) !== void 0) out["agent"] = safeText2(trace.agent, "agent");
   if (nonUnknown(trace.sessionID) !== void 0) out["session"] = safeText2(trace.sessionID, "session");
-  if (nonEmpty2(trace.payer) !== void 0) out["acct"] = trace.payer.trim();
-  if (nonEmpty2(trace.org) !== void 0) out["org"] = trace.org.trim();
-  if (nonEmpty2(trace.host) !== void 0) out["host"] = trace.host.trim();
+  if (nonEmpty3(trace.payer) !== void 0) out["acct"] = trace.payer.trim();
+  if (nonEmpty3(trace.org) !== void 0) out["org"] = trace.org.trim();
+  if (nonEmpty3(trace.host) !== void 0) out["host"] = trace.host.trim();
   if (nonUnknown(trace.turn) !== void 0) out["turn"] = safeText2(trace.turn, "turn");
   return Object.keys(out).length === 0 ? void 0 : out;
 }
@@ -22757,7 +26485,7 @@ function createRegisterTelemetry(manifest2, wiring) {
   }
   return {
     requireWritable(entry) {
-      const mustWrite = entry.item.class !== "read" || failClosed === "all";
+      const mustWrite = isMutatingMethod(entry.item) || failClosed === "all";
       if (!mustWrite) return;
       if (log === void 0 || !log.checkWritable()) {
         throw new RegisterError(
@@ -22766,7 +26494,7 @@ function createRegisterTelemetry(manifest2, wiring) {
       }
     },
     record(call) {
-      const isAct = call.entry.item.class !== "read";
+      const isAct = isMutatingMethod(call.entry.item);
       const isRefusal = call.outcome !== "ok";
       const mustPersist = isAct && !isRefusal || failClosed === "all";
       if (log === void 0) {
@@ -22797,7 +26525,7 @@ function createRegisterTelemetry(manifest2, wiring) {
         const intent = safeIntent(call.trace.intent);
         if (intent !== void 0) fields["intent"] = intent;
         if (nonUnknown(call.trace.agentPrincipal) !== void 0) fields["agent_id"] = safeText2(call.trace.agentPrincipal, "unknown");
-        if (nonEmpty2(call.trace.project) !== void 0) fields["project_id"] = safeText2(call.trace.project, "project");
+        if (nonEmpty3(call.trace.project) !== void 0) fields["project_id"] = safeText2(call.trace.project, "project");
         if (call.trace.projectRole !== void 0) fields["project_role"] = call.trace.projectRole;
         if (type === "plugin.read") fields["count"] = countOf(call.value);
         if (isRefusal && call.problem !== void 0) {
@@ -22855,11 +26583,11 @@ function createRegisterTelemetry(manifest2, wiring) {
             actor: call.trace.actor ?? { kind: "agent", id: safeText2(call.trace.agent, "unknown") },
             on_behalf_of: call.trace.onBehalfOf ?? null,
             agent_id: nonUnknown(call.trace.agentPrincipal) ?? null,
-            project_id: nonEmpty2(call.trace.project) ?? null,
+            project_id: nonEmpty3(call.trace.project) ?? null,
             project_role: call.trace.projectRole ?? null,
             session_id: nonUnknown(call.trace.sessionID) ?? null,
             turn_id: nonUnknown(call.trace.turn) ?? null,
-            ask_id: nonEmpty2(call.trace.ask) ?? null,
+            ask_id: nonEmpty3(call.trace.ask) ?? null,
             grants: call.trace.grants === void 0 || call.trace.grants.length === 0 ? null : call.trace.grants.map((grant) => ({ grant_id: grant.grantId, grant_rev: grant.grantRev })),
             claims_version: call.trace.claimsVersion ?? null,
             action: `plugin.${name}.${call.entry.name}`,
@@ -22899,7 +26627,7 @@ var FAILED = {
   required: ["code", "next"],
   additionalProperties: false
 };
-var plain5 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var plain52 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 function trustedSchema(source2) {
   const schema = { ...source2 };
   Object.defineProperty(schema, "~standard", {
@@ -22931,11 +26659,25 @@ function strictEnvelope(input) {
   });
 }
 function grantAct(environment, entry) {
-  return environment.manifest.actions.find((action2) => action2.commit === entry.name)?.id ?? methodAction(environment.name, entry.name);
+  const owners = environment.manifest.actions.filter((action2) => action2.commit === entry.name);
+  if (owners.length > 1) {
+    throw new RegisterError(
+      refusal("OPTIONS_INVALID", `${environment.name} declares more than one action for the commit ${entry.name}`, "Give each action one unambiguous commit method.")
+    );
+  }
+  return owners[0]?.id ?? methodAction(environment.name, entry.name);
+}
+function requiresExplicitConfirmation(environment, entry) {
+  if (entry.item.effect === "ask" || entry.item.effect === "deny") return true;
+  const source2 = environment.manifest.sources.find((candidate) => candidate.method === entry.name);
+  return source2 !== void 0 && (source2.cost.class === "metered" || source2.cost.class === "billed");
 }
 function grantActions(environment) {
   const actions = {};
-  for (const entry of environment.entries) if (entry.item.class !== "read") actions[grantAct(environment, entry)] = "required";
+  for (const entry of environment.entries) {
+    const rule = requiresExplicitConfirmation(environment, entry) ? "required" : confirmationRule(environment.manifest, entry.name);
+    actions[grantAct(environment, entry)] = rule;
+  }
   return actions;
 }
 async function rulesOf(context, sessionID) {
@@ -22956,12 +26698,11 @@ async function rulesOf(context, sessionID) {
   }
   return { agent: info.agent, rules: [...agent.data.permissions, ...info.permissions ?? []] };
 }
-async function verify(environment, wiring, request3, entry, account) {
+async function verify2(environment, wiring, request3, entry, account, consumer) {
   const token = request3["grant"];
   if (typeof token !== "string" || token === "") return { ok: false, refusal: refusal("GRANT_INVALID", "the grant is not a token", "Pass the grant the host signed, or use a permission ask."), code: "GRANT_MALFORMED" };
-  const consumer = request3["consumer"];
-  if (typeof consumer !== "string" || consumer === "") return { ok: false, refusal: refusal("GRANT_INVALID", "the grant names no consumer", "Pass the consumer the grant was issued to."), code: "GRANT_CLAIMS_INVALID" };
-  const checked = await verifyGrant({
+  if (consumer.trim() === "") return { ok: false, refusal: refusal("GRANT_INVALID", "the grant names no consumer", "Pass the consumer the grant was issued to."), code: "GRANT_CLAIMS_INVALID" };
+  const checked = await verifyGrantProof({
     grant: token,
     input: request3["input"],
     act: grantAct(environment, entry),
@@ -22973,28 +26714,27 @@ async function verify(environment, wiring, request3, entry, account) {
     account,
     ...wiring.scope === void 0 ? {} : { scope: wiring.scope },
     manifest: environment.hash,
-    now: wiring.now?.() ?? Math.floor(Date.now() / 1e3),
-    store: wiring.store
+    now: wiring.now?.() ?? Math.floor(Date.now() / 1e3)
   });
-  return checked.ok ? { ok: true, account: checked.claims.account } : { ok: false, refusal: refusal("GRANT_INVALID", checked.reason, "Ask the host to issue a fresh grant for this action and input."), code: checked.code };
+  return checked.ok ? { ok: true, account: checked.claims.account, claims: checked.claims } : { ok: false, refusal: refusal("GRANT_INVALID", checked.reason, "Ask the host to issue a fresh grant for this action and input."), code: checked.code };
 }
 async function invoke(context, environment, level, entry, wiring, raw, rpc, freshAsks, grantedCalls, bus) {
   let prepared;
-  const callUUID = randomUUID3();
+  const callUUID = randomUUID22();
   const callID = `rpc:${callUUID}`;
   const trace = resolveCallTrace(
     { sessionID: "unknown", agent: "unknown", consumer: "unknown" },
     environment.telemetryWiring,
     [
       rpc,
-      plain5(raw) ? { traceparent: raw["traceparent"], tracestate: raw["tracestate"] } : void 0
+      plain52(raw) ? { traceparent: raw["traceparent"], tracestate: raw["tracestate"] } : void 0
     ],
     `rpc_${callUUID}`
   );
   const started = performance.now();
   let recorded = false;
   try {
-    if (!plain5(raw)) {
+    if (!plain52(raw)) {
       throw new RegisterError(
         attachInputProblem(refusal("INPUT_INVALID", "the RPC envelope must be an object", `Pass {"sessionID":"<session>","input":<the method's input>}.`), {
           code: "invalid_type",
@@ -23003,19 +26743,18 @@ async function invoke(context, environment, level, entry, wiring, raw, rpc, fres
         })
       );
     }
-    const sessionID = raw["sessionID"];
-    if (typeof sessionID !== "string" || sessionID === "") {
+    const claimedSessionID = raw["sessionID"];
+    if (typeof claimedSessionID !== "string" || claimedSessionID === "") {
       throw new RegisterError(
         attachInputProblem(refusal("INPUT_INVALID", "the RPC envelope needs a sessionID", "Pass the session the call runs as."), {
-          code: typeof sessionID !== "string" ? "invalid_type" : "too_small",
+          code: typeof claimedSessionID !== "string" ? "invalid_type" : "too_small",
           path: "/sessionID",
           count: 1
         })
       );
     }
-    trace.sessionID = sessionID;
     const input = raw["input"];
-    if (!plain5(input)) {
+    if (!plain52(input)) {
       throw new RegisterError(
         attachInputProblem(refusal("INPUT_INVALID", "the RPC envelope needs an input object", "Pass the method's input as the envelope's input."), {
           code: "invalid_type",
@@ -23024,74 +26763,148 @@ async function invoke(context, environment, level, entry, wiring, raw, rpc, fres
         })
       );
     }
-    const resolved = await rulesOf(context, sessionID);
+    const authenticateInvocation = environment.authenticateInvocation;
+    const claimedConsumer = typeof raw["consumer"] === "string" && raw["consumer"] !== "" ? raw["consumer"] : void 0;
+    let sessionID;
+    let resolved;
+    let consumer;
+    let messageID;
+    if (authenticateInvocation !== void 0) {
+      let authenticated;
+      try {
+        authenticated = await authenticateInvocation({
+          package: environment.executionPackage,
+          plugin: environment.name,
+          manifest: environment.hash,
+          method: entry.name,
+          door: "rpc",
+          claimedSessionID,
+          ...claimedConsumer === void 0 ? {} : { claimedConsumer }
+        });
+      } catch {
+        authenticated = void 0;
+      }
+      if (authenticated === void 0 || typeof authenticated !== "object" || authenticated === null || typeof authenticated.sessionID !== "string" || authenticated.sessionID.trim() === "" || typeof authenticated.agent !== "string" || authenticated.agent.trim() === "" || typeof authenticated.consumer !== "string" || authenticated.consumer.trim() === "") {
+        throw new RegisterError(
+          refusal(
+            "PERMISSION_DENIED",
+            `${environment.name}.${entry.name} has no authenticated RPC invocation`,
+            "Authenticate the session, agent and consumer in the trusted host loader before the call."
+          )
+        );
+      }
+      if (claimedConsumer !== void 0 && claimedConsumer !== authenticated.consumer) {
+        throw new RegisterError(refusal("PERMISSION_DENIED", `${environment.name}.${entry.name} RPC consumer does not match the authenticated invocation`, "Use the consumer the host authenticated."));
+      }
+      sessionID = authenticated.sessionID;
+      resolved = await rulesOf(context, sessionID);
+      if (resolved.agent !== authenticated.agent) {
+        throw new RegisterError(refusal("PERMISSION_DENIED", `${environment.name}.${entry.name} authenticated agent does not match the session agent`, "Authenticate the session and agent together in the host loader."));
+      }
+      consumer = authenticated.consumer;
+      messageID = typeof authenticated.messageID === "string" && authenticated.messageID.trim() !== "" ? authenticated.messageID : "msg_rpc";
+    } else {
+      sessionID = claimedSessionID;
+      resolved = await rulesOf(context, sessionID);
+      consumer = claimedConsumer ?? resolved.agent;
+      messageID = "msg_rpc";
+    }
+    trace.sessionID = sessionID;
     trace.agent = resolved.agent;
-    trace.consumer = typeof raw["consumer"] === "string" && raw["consumer"] !== "" ? raw["consumer"] : resolved.agent;
-    const messageID = "msg_rpc";
+    trace.consumer = consumer;
     const hostPrincipal = await resolveHostPrincipal(environment, { sessionID, agent: resolved.agent, messageID });
     applyHostPrincipal(trace, hostPrincipal);
-    const nonRead = entry.item.class !== "read";
     if (entry.item.effect === "deny") {
       throw new RegisterError(declined(`${environment.name}.${entry.name} is off under the plugin's access setting`));
     }
+    const authorization = {
+      consumer,
+      ...hostPrincipal === void 0 ? {} : { principal: hostPrincipal },
+      sessionID,
+      agent: resolved.agent,
+      messageID,
+      door: "rpc"
+    };
+    const mutating = isMutatingMethod(entry.item);
+    const effectAsk = entry.item.effect === "ask";
+    const kind = entry.item.commits !== void 0 ? "a commit" : `a ${entry.item.class}`;
+    const actionCommit = environment.manifest.actions.some((action2) => action2.commit === entry.name);
+    const rule = confirmationRule(environment.manifest, entry.name);
+    const sensitiveRead = !mutating && (actionCommit || rule === "required" || requiresExplicitConfirmation(environment, entry));
+    const needsConfirmation = mutating || sensitiveRead || raw["grant"] !== void 0 || actionCommit;
     let gated = false;
     let fresh = false;
     let granted = false;
+    let grantClaims;
     let readAllowedBy = "rule";
-    if (nonRead) {
-      if (level === "read-only") {
-        throw new RegisterError(declined(`${environment.name}.${entry.name} is a ${entry.item.class} and the plugin's access is read-only`));
+    if (needsConfirmation) {
+      if (mutating && level === "read-only") {
+        throw new RegisterError(declined(`${environment.name}.${entry.name} is ${kind} and the plugin's access is read-only`));
       }
       if (raw["grant"] !== void 0) {
         if (wiring === void 0) throw new RegisterError(refusal("GRANT_INVALID", "this plugin has no grant verifier, so it cannot accept a grant", "Use a permission ask in a session, or configure the plugin's grant verifier."));
-        prepared = prepareCall(entry, input, environment.accounts, environment.plans);
+        prepared = await prepareCall(environment, entry, input, authorization, true);
         trace.account = prepared.account;
         if (prepared.intent !== void 0) trace.intent = prepared.intent;
-        const checked = await verify(environment, wiring, raw, entry, prepared.account);
+        const checked = await verify2(environment, wiring, raw, entry, prepared.account, authorization.consumer);
         if (!checked.ok) {
-          const failure4 = entry.item.commits !== void 0 && checked.code === "GRANT_ACCOUNT_MISMATCH" ? refusal("ACCOUNT_MISMATCH", "the grant names another account than the plan", "Issue the grant for the account the plan was made for.") : checked.refusal;
-          throw new RegisterError(failure4);
+          const failure5 = entry.item.commits !== void 0 && checked.code === "GRANT_ACCOUNT_MISMATCH" ? refusal("ACCOUNT_MISMATCH", "the grant names another account than the plan", "Issue the grant for the account the plan was made for.") : checked.refusal;
+          throw new RegisterError(failure5);
         }
+        grantClaims = checked.claims;
         if (callEffect(environment.name, entry, prepared.account, resolved.rules) === "deny") {
           throw new RegisterError(declined(`${environment.name}.${entry.name} is denied for this session's agent`));
         }
         trace.allowedBy = "grant";
         granted = true;
       } else {
-        prepared = prepareCall(entry, input, environment.accounts, environment.plans);
+        prepared = await prepareCall(environment, entry, input, authorization);
         trace.account = prepared.account;
         if (prepared.intent !== void 0) trace.intent = prepared.intent;
         const effect = callEffect(environment.name, entry, prepared.account, resolved.rules);
-        if (effect === "allow") {
-          await gate(context, environment.name, entry, { sessionID, agent: resolved.agent, messageID: "msg_rpc", id: callID, signal: rpc.signal }, prepared.account, { save: false });
-          gated = true;
-          throw new RegisterError(declined(`${environment.name}.${entry.name} is a ${entry.item.class} and an allow rule is not a confirmation for RPC`));
-        }
-        fresh = effect === "ask";
+        if (effect === "deny") throw new RegisterError(declined(`${environment.name}.${entry.name} is denied for this session's agent`));
+        fresh = mutating || sensitiveRead || effect === "ask" || effectAsk;
       }
     } else {
-      prepared = prepareCall(entry, input, environment.accounts, environment.plans);
+      prepared = await prepareCall(environment, entry, input, authorization);
       trace.account = prepared.account;
       if (prepared.intent !== void 0) trace.intent = prepared.intent;
-      readAllowedBy = callEffect(environment.name, entry, prepared.account, resolved.rules) === "ask" ? "ask" : "rule";
+      const effect = callEffect(environment.name, entry, prepared.account, resolved.rules);
+      readAllowedBy = effect === "ask" || effectAsk ? "ask" : "rule";
+      fresh = effectAsk;
     }
     if (prepared === void 0) throw new RegisterError(refusal("UNAVAILABLE", "the RPC call prepared no input", "Try again; if it keeps failing, check the plugin's status."));
     if (!gated) {
-      const source2 = { type: "tool", messageID: "msg_rpc", id: callID };
-      if (fresh) freshAsks.add(callID);
+      const source2 = { type: "tool", messageID, id: callID };
+      const freshKey = freshAskScopeKey(sessionID, methodAction(environment.name, entry.name), resourcesFor(entry, prepared.account));
+      if (fresh) {
+        freshAsks.add(callID);
+        holdFreshAskScope(environment, freshKey);
+      }
       if (granted) grantedCalls.add(callID);
       try {
-        await gate(context, environment.name, entry, { sessionID, agent: resolved.agent, messageID: "msg_rpc", id: callID, signal: rpc.signal }, prepared.account, { save: false, source: source2 });
-        if (!granted) trace.allowedBy = nonRead ? "ask" : readAllowedBy;
+        await gate(context, environment.name, entry, { sessionID, agent: resolved.agent, messageID, id: callID, signal: rpc.signal }, prepared.account, {
+          save: false,
+          forced: fresh,
+          input: permissionInputSummary(prepared.input, {
+            ...prepared.account === "" ? {} : { account: prepared.account },
+            ...prepared.plan === void 0 ? {} : { plan: prepared.plan }
+          }),
+          source: source2
+        });
+        if (!granted) trace.allowedBy = needsConfirmation || effectAsk ? fresh ? "ask" : readAllowedBy : readAllowedBy;
       } catch (error3) {
         throw new RegisterError(permissionRefusal(error3, `${environment.name}.${entry.name}`));
       } finally {
-        if (fresh) freshAsks.delete(callID);
+        if (fresh) {
+          freshAsks.delete(callID);
+          releaseFreshAskScope(environment, freshKey);
+        }
         if (granted) grantedCalls.delete(callID);
       }
     }
     environment.telemetry.requireWritable(entry);
-    const id = `rpc:${randomUUID3()}`;
+    const id = `rpc:${randomUUID22()}`;
     const { value, replayed } = await execute(
       environment,
       entry,
@@ -23109,7 +26922,10 @@ async function invoke(context, environment, level, entry, wiring, raw, rpc, fres
         ...trace.tracestate === void 0 ? {} : { tracestate: trace.tracestate }
       },
       bus,
-      hostPrincipal
+      hostPrincipal,
+      authorization,
+      grantClaims,
+      { asked: fresh }
     );
     const answer = value === void 0 ? null : JSON.parse(JSON.stringify(value));
     recorded = true;
@@ -23117,37 +26933,43 @@ async function invoke(context, environment, level, entry, wiring, raw, rpc, fres
     environment.telemetry.record({ entry, door: "rpc", trace, outcome: "ok", durationMs: performance.now() - started, value: answer, replayed });
     return answer;
   } catch (error3) {
-    if (prepared?.reservation !== void 0) environment.plans.release(prepared.reservation);
+    if (prepared?.reservation !== void 0) {
+      try {
+        environment.execution.release(prepared.reservation);
+      } catch {
+      }
+    }
     const own3 = refusalOf(error3);
-    const rawFailure = own3 ?? refusal("UNAVAILABLE", "the RPC call failed", "Try again; if it keeps failing, check the plugin's status.");
+    const rawFailure = own3 ?? refusal("UNAVAILABLE", "the RPC call failed", RECONCILIATION_NEXT);
     const problem = inputProblemOf(rawFailure);
-    const failure4 = await recordCallOutcome(environment, trace.sessionID, entry.name, rawFailure);
+    const failure5 = await recordCallOutcome(environment, trace.sessionID, entry.name, rawFailure);
     if (!recorded) {
       try {
         environment.telemetry.record({
           entry,
           door: "rpc",
           trace,
-          outcome: failure4.code,
+          outcome: failure5.code,
           durationMs: performance.now() - started,
           ...problem === void 0 ? {} : { problem }
         });
       } catch {
       }
     }
-    return rpc.error("failed", failure4.message, {
-      code: failure4.code,
-      next: failure4.next,
-      ...failure4.account === void 0 ? {} : { account: failure4.account },
-      ...failure4.shortfall === void 0 ? {} : { shortfall: failure4.shortfall }
+    return rpc.error("failed", failure5.message, {
+      code: failure5.code,
+      next: failure5.next,
+      ...failure5.account === void 0 ? {} : { account: failure5.account },
+      ...failure5.shortfall === void 0 ? {} : { shortfall: failure5.shortfall }
     });
   }
 }
 async function installRpc(context, environment, level, wiring, bus) {
   const methods = {};
   const handlers = {};
-  const freshAsks = /* @__PURE__ */ new Set();
-  const grantedCalls = /* @__PURE__ */ new Set();
+  const freshAsks = environment.freshAsks;
+  const freshAskScopes = environment.freshAskScopes;
+  const grantedCalls = environment.grantedCalls;
   for (const entry of environment.entries) {
     methods[entry.name] = { input: strictEnvelope(entry.input), output: trustedSchema(entry.output), errors: { failed: FAILED } };
     handlers[entry.name] = (raw, call) => invoke(context, environment, level, entry, wiring, raw, call, freshAsks, grantedCalls, bus);
@@ -23155,9 +26977,14 @@ async function installRpc(context, environment, level, wiring, bus) {
   const events2 = Object.fromEntries(Object.entries(busEvents(environment.name)).filter(([event]) => Object.hasOwn(environment.manifest.events, event)));
   const definition = { id: environment.name, methods, events: events2 };
   const hook = await context.permission.hook("evaluate", (event) => {
-    if (event.source === void 0) return;
-    if (freshAsks.has(event.source.id) && event.effect !== "deny") event.effect = "ask";
-    else if (grantedCalls.has(event.source.id) && event.effect !== "deny") event.effect = "allow";
+    if (event.effect === "deny") return;
+    const scopeKey2 = typeof event.sessionID === "string" && typeof event.action === "string" && event.resources !== void 0 ? freshAskScopeKey(event.sessionID, event.action, event.resources) : void 0;
+    const fresh = event.source !== void 0 && freshAsks.has(event.source.id) || (scopeKey2 !== void 0 ? freshAskScopes.has(scopeKey2) : freshAskScopes.size > 0);
+    if (fresh) {
+      event.effect = "ask";
+    } else if (event.source !== void 0 && grantedCalls.has(event.source.id)) {
+      event.effect = "allow";
+    }
   });
   let registration;
   try {
@@ -23228,7 +27055,23 @@ function toolRegistrations(environment, context, bus) {
           messageID: callContext.messageID
         });
         applyHostPrincipal(trace, hostPrincipal);
-        prepared = prepareCall(entry, raw, environment.accounts, environment.plans);
+        if (entry.item.effect === "deny") {
+          throw new RegisterError(declined(`${environment.name}.${entry.name} is off under the plugin's access setting`));
+        }
+        const mutatingEntry = isMutatingMethod(entry.item);
+        if (environment.access.level === "read-only" && mutatingEntry) {
+          const kind = entry.item.commits !== void 0 ? "a commit" : `a ${entry.item.class}`;
+          throw new RegisterError(declined(`${environment.name}.${entry.name} is ${kind} and the plugin's access is read-only`));
+        }
+        const authorization = {
+          consumer: trace.consumer,
+          ...hostPrincipal === void 0 ? {} : { principal: hostPrincipal },
+          sessionID: callContext.sessionID,
+          agent: callContext.agent,
+          messageID: callContext.messageID,
+          door
+        };
+        prepared = await prepareCall(environment, entry, raw, authorization);
         trace.account = prepared.account;
         if (prepared.intent !== void 0) trace.intent = prepared.intent;
         try {
@@ -23236,37 +27079,67 @@ function toolRegistrations(environment, context, bus) {
           effect = callEffect(environment.name, entry, prepared.account, resolved.rules);
         } catch {
         }
-        await gate(context, environment.name, entry, callContext, prepared.account, {
-          save: true,
-          source: { type: "tool", messageID: callContext.messageID, id: callContext.id }
-        });
-        trace.allowedBy = effect === "ask" ? "ask" : "rule";
+        const sourceIsMetered = environment.manifest.sources.some((source2) => source2.method === entry.name && (source2.cost.class === "metered" || source2.cost.class === "billed"));
+        const spending = methodSpends(environment.manifest, entry.name, entry.item) || entry.item.class === "read" && entry.item.commits === void 0 && sourceIsMetered;
+        const isMcp = entry.name.startsWith("mcp:");
+        const strictForced = environment.localMachine ? entry.item.class === "send" || entry.item.class === "share" : entry.item.class === "send" || entry.item.class === "share" || entry.item.class === "delete" || entry.item.class === "admin" || entry.item.class === "export";
+        const explicitAskForced = !environment.localMachine && entry.item.effect === "ask" && (entry.item.class !== "write" || !isMcp);
+        const declaredAskForced = !environment.localMachine && !isMcp && methodRequiresAsk(environment.manifest, entry.name, entry.item);
+        const accessForced = environment.access.level === "ask-changes" && mutatingEntry;
+        const forceFreshAsk = accessForced || strictForced || spending || explicitAskForced || declaredAskForced;
+        const freshKey = freshAskScopeKey(callContext.sessionID, methodAction(environment.name, entry.name), resourcesFor(entry, prepared.account));
+        if (forceFreshAsk) {
+          environment.freshAsks.add(callContext.id);
+          holdFreshAskScope(environment, freshKey);
+        }
+        try {
+          await gate(context, environment.name, entry, callContext, prepared.account, {
+            save: !forceFreshAsk,
+            forced: forceFreshAsk,
+            input: permissionInputSummary(prepared.input, {
+              ...prepared.account === "" ? {} : { account: prepared.account },
+              ...prepared.plan === void 0 ? {} : { plan: prepared.plan }
+            }),
+            source: { type: "tool", messageID: callContext.messageID, id: callContext.id }
+          });
+        } finally {
+          if (forceFreshAsk) {
+            environment.freshAsks.delete(callContext.id);
+            releaseFreshAskScope(environment, freshKey);
+          }
+        }
+        trace.allowedBy = effect === "ask" || forceFreshAsk ? "ask" : "rule";
         environment.telemetry.requireWritable(entry);
-        const { value, replayed } = await execute(environment, entry, prepared, toolCall(callContext, door, trace), bus, hostPrincipal);
+        const { value, replayed } = await execute(environment, entry, prepared, toolCall(callContext, door, trace), bus, hostPrincipal, authorization, void 0, { asked: forceFreshAsk });
         recorded = true;
         await recordCallOutcome(environment, callContext.sessionID, entry.name, void 0);
         environment.telemetry.record({ entry, door, trace, outcome: "ok", durationMs: performance.now() - started, value, replayed });
         const text4 = textAnswerOf(value);
         return text4 === void 0 ? { output: value, content: textOf(value) } : { output: value, content: text4.content, ...text4.metadata === void 0 ? {} : { metadata: text4.metadata } };
       } catch (error3) {
-        if (prepared?.reservation !== void 0) environment.plans.release(prepared.reservation);
+        if (prepared?.reservation !== void 0) {
+          try {
+            environment.execution.release(prepared.reservation);
+          } catch {
+          }
+        }
         const rawFailure = error3 instanceof RegisterError ? error3.refusal : permissionRefusal(error3, `${environment.name}.${entry.name}`);
         const problem = inputProblemOf(rawFailure);
-        const failure4 = await recordCallOutcome(environment, callContext.sessionID, entry.name, rawFailure);
+        const failure5 = await recordCallOutcome(environment, callContext.sessionID, entry.name, rawFailure);
         if (!recorded) {
           try {
             environment.telemetry.record({
               entry,
               door,
               trace,
-              outcome: failure4.code,
+              outcome: failure5.code,
               durationMs: performance.now() - started,
               ...problem === void 0 ? {} : { problem }
             });
           } catch {
           }
         }
-        throw new Error(failure4.message);
+        throw new Error(failure5.message);
       }
     }
   }));
@@ -23278,6 +27151,421 @@ async function installTools(context, environment, bus) {
     editor.namespace({ name: environment.name, description: environment.manifest.plugin.summary });
     for (const tool of tools) editor.add(tool);
   });
+}
+var STRICT_CLASSES = /* @__PURE__ */ new Set(["send", "share", "delete", "admin", "export"]);
+var RESOURCES = ["*"];
+var UNDECLARED_ITEM = { class: "write", accounts: "none" };
+var isRecord2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var stripMcp = (operation) => operation.startsWith("mcp:") ? operation.slice("mcp:".length) : operation;
+var cleanSentence = (value) => value.trim().replace(/[.\s]+$/, "");
+function forcedScopeOf(sessionID, action2, resources = RESOURCES) {
+  return `${sessionID ?? ""}\0${action2}\0${[...resources].sort().join("\0")}`;
+}
+function resolveRoute(value, manifest2) {
+  if (typeof value !== "string") return value;
+  if (manifest2 !== void 0) {
+    const action2 = manifest2.actions.find((candidate) => candidate.id === value);
+    if (action2 !== void 0) return { plan: action2.preview, commit: action2.commit };
+  }
+  return { guidance: cleanSentence(value) };
+}
+var SHARED_ALLOWANCES = /* @__PURE__ */ Symbol.for("opencode.plugin-contract.mcp-allowances");
+function sharedAllowanceRegistry() {
+  const host2 = globalThis;
+  const existing = host2[SHARED_ALLOWANCES];
+  if (existing !== void 0) return existing;
+  const created = { calls: /* @__PURE__ */ new Map() };
+  try {
+    Object.defineProperty(globalThis, SHARED_ALLOWANCES, { value: created, configurable: true });
+  } catch {
+    host2[SHARED_ALLOWANCES] = created;
+  }
+  return created;
+}
+function sharedAllow(callId, action2) {
+  const calls = sharedAllowanceRegistry().calls;
+  const held = calls.get(callId) ?? /* @__PURE__ */ new Map();
+  held.set(action2, (held.get(action2) ?? 0) + 1);
+  calls.set(callId, held);
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    const current = calls.get(callId);
+    const count2 = current?.get(action2);
+    if (current === void 0 || count2 === void 0) return;
+    if (count2 > 1) {
+      current.set(action2, count2 - 1);
+      return;
+    }
+    current.delete(action2);
+    if (current.size === 0) calls.delete(callId);
+  };
+}
+function sharedAllows(callId, action2) {
+  if (callId === void 0 || callId === "") return false;
+  return sharedAllowanceRegistry().calls.get(callId)?.has(action2) === true;
+}
+function createMcpActionAllowance(options) {
+  const aliases = options.aliases === void 0 || options.aliases.length === 0 ? ["default"] : [...options.aliases];
+  const routesByAction = /* @__PURE__ */ new Map();
+  const routesByTool = /* @__PURE__ */ new Map();
+  const servers = aliases.map((alias) => serverOf(options.plugin, alias, aliases)).filter((server) => server.ok);
+  for (const [key, value] of Object.entries(options.routes)) {
+    const route = resolveRoute(value, options.manifest);
+    routesByTool.set(key, route);
+    const isFullAction = servers.some((server) => key.startsWith(`${server.value.replaceAll(".", "_")}_`));
+    if (isFullAction) {
+      routesByAction.set(key, route);
+      continue;
+    }
+    for (const server of servers) routesByAction.set(toolAction(server.value, key), route);
+  }
+  return {
+    dispatch(callId, action2) {
+      if (callId === "" || !routesByAction.has(action2)) return () => void 0;
+      return sharedAllow(callId, action2);
+    },
+    allows(callId, action2) {
+      return sharedAllows(callId, action2);
+    },
+    routeFor(actionOrTool) {
+      return routesByAction.get(actionOrTool) ?? routesByTool.get(actionOrTool);
+    },
+    actions: [...routesByAction.keys()]
+  };
+}
+var isAllowance = (value) => typeof value === "object" && value !== null && typeof value.allows === "function" && typeof value.dispatch === "function";
+function normalizeWiring(wiring) {
+  if (wiring === void 0) return {};
+  if (isAllowance(wiring)) return { allowance: wiring };
+  const held = wiring;
+  const allowance = held.actions === void 0 ? void 0 : isAllowance(held.actions) ? held.actions : createMcpActionAllowance(held.actions);
+  const localMachine = held.localMachine ?? held.localMachineMcp;
+  return {
+    ...allowance === void 0 ? {} : { allowance },
+    ...localMachine === void 0 ? {} : { localMachine },
+    ...held.classifyMcpCall === void 0 ? {} : { classifyMcpCall: held.classifyMcpCall }
+  };
+}
+function guardInstanceWiring(wiring) {
+  return wiring?.mcpGuard ?? wiring?.mcpAllowance;
+}
+function localMachineOf(manifest2, wiring) {
+  if (typeof wiring?.localMachine === "boolean") return wiring.localMachine;
+  const inner = normalizeWiring(guardInstanceWiring(wiring));
+  if (typeof inner.localMachine === "boolean") return inner.localMachine;
+  return manifest2.plugin.localMachine === true;
+}
+function classifyMcpCallOf(wiring) {
+  if (wiring?.classifyMcpCall !== void 0) return wiring.classifyMcpCall;
+  return normalizeWiring(guardInstanceWiring(wiring)).classifyMcpCall;
+}
+function buildModel(manifest2, accounts, options) {
+  const plugin2 = manifest2.plugin.name;
+  const normalized = normalizeWiring(options.wiring);
+  const allowance = normalized.allowance;
+  const localMachine = options.localMachine;
+  const accessLevel2 = options.accessLevel;
+  const classifyMcpCall = options.classifyMcpCall;
+  const aliases = manifest2.accounts === void 0 ? ["default"] : accounts.map((account) => account.alias);
+  const declaredAliases = aliases.length === 0 ? ["default"] : aliases;
+  const serverPlaces = [];
+  for (const alias of declaredAliases) {
+    const server = serverOf(plugin2, alias, declaredAliases);
+    if (server.ok) serverPlaces.push({ alias, server: server.value, prefix: `${server.value.replaceAll(".", "_")}_` });
+  }
+  serverPlaces.sort((left, right) => right.prefix.length - left.prefix.length);
+  const specific = /* @__PURE__ */ new Map();
+  const wildcards = [];
+  for (const [method, item2] of Object.entries(manifest2.methods)) {
+    if (!method.startsWith("mcp:")) continue;
+    const tool = method.slice("mcp:".length);
+    for (const alias of declaredAliases) {
+      const server = serverOf(plugin2, alias, declaredAliases);
+      if (!server.ok) continue;
+      const action2 = toolAction(server.value, tool);
+      const row = { method, tool, item: item2, alias, server: server.value };
+      if (tool === "*") wildcards.push({ prefix: `${server.value.replaceAll(".", "_")}_`, row });
+      else specific.set(action2, row);
+    }
+  }
+  const spendOps = /* @__PURE__ */ new Set();
+  for (const action2 of manifest2.actions) {
+    if (!action2.effects.includes("spend")) continue;
+    const held = manifest2.methods[action2.commit];
+    for (const operation of held?.operations ?? []) spendOps.add(normalizeToolName(stripMcp(String(operation))));
+  }
+  for (const source2 of manifest2.sources) {
+    if (source2.cost.class !== "metered" && source2.cost.class !== "billed") continue;
+    for (const operation of source2.operations ?? []) spendOps.add(normalizeToolName(stripMcp(String(operation))));
+  }
+  const actionPlans = /* @__PURE__ */ new Map();
+  for (const action2 of manifest2.actions) {
+    const plan2 = { preview: action2.preview, commit: action2.commit };
+    for (const methodName2 of [action2.preview, action2.commit]) {
+      const held = manifest2.methods[methodName2];
+      for (const operation of held?.operations ?? []) {
+        const bare = normalizeToolName(stripMcp(String(operation)));
+        const list2 = actionPlans.get(bare) ?? [];
+        if (!list2.some((entry) => entry.preview === plan2.preview && entry.commit === plan2.commit)) list2.push(plan2);
+        actionPlans.set(bare, list2);
+      }
+    }
+  }
+  const spendingFor = (item2, toolName) => {
+    const normalized2 = normalizeToolName(toolName);
+    return item2.class !== "read" && (spendOps.has(normalized2) || (item2.operations ?? []).some((operation) => spendOps.has(normalizeToolName(stripMcp(String(operation))))));
+  };
+  const classifyRow = (row, toolName, action2) => {
+    const normalized2 = normalizeToolName(toolName);
+    const toolActionName = toolAction(row.server, row.tool === "*" ? toolName : row.tool);
+    const routed = allowance?.routeFor(toolName) ?? allowance?.routeFor(normalized2) ?? allowance?.routeFor(toolActionName) ?? allowance?.routeFor(row.tool) ?? allowance?.routeFor(row.method);
+    const plans = actionPlans.get(normalized2) ?? [];
+    const autoActionBacked = row.item.class !== "read" && plans.length > 0;
+    const actionBacked = routed !== void 0 || autoActionBacked;
+    return {
+      row,
+      toolName,
+      undeclared: false,
+      explicitRoute: routed,
+      actionBacked,
+      plans,
+      spending: spendingFor(row.item, toolName)
+    };
+  };
+  const cache2 = /* @__PURE__ */ new Map();
+  const match = (action2) => {
+    if (cache2.has(action2)) return cache2.get(action2) ?? void 0;
+    const exact = specific.get(action2);
+    let found = exact;
+    let toolName = exact?.tool ?? "";
+    if (found === void 0) {
+      for (const wildcard2 of wildcards) {
+        if (action2.startsWith(wildcard2.prefix)) {
+          found = wildcard2.row;
+          toolName = action2.slice(wildcard2.prefix.length);
+          break;
+        }
+      }
+    }
+    if (found !== void 0) {
+      const result = classifyRow(found, toolName, action2);
+      cache2.set(action2, result);
+      return result;
+    }
+    for (const place of serverPlaces) {
+      if (!action2.startsWith(place.prefix)) continue;
+      const name = action2.slice(place.prefix.length);
+      if (name === "") continue;
+      const result = {
+        row: { method: `mcp:${name}`, tool: name, item: UNDECLARED_ITEM, alias: place.alias, server: place.server },
+        toolName: name,
+        undeclared: true,
+        explicitRoute: void 0,
+        actionBacked: false,
+        plans: [],
+        spending: false
+      };
+      cache2.set(action2, result);
+      return result;
+    }
+    cache2.set(action2, null);
+    return void 0;
+  };
+  const decision = (matched, input) => {
+    if (matched.undeclared) {
+      if (accessLevel2 === "read-only") {
+        return { denied: true, forced: false, effectiveClass: "admin", message: `${plugin2} refuses ${matched.toolName} because the plugin's access is read-only.` };
+      }
+      return { denied: false, forced: true, effectiveClass: "admin" };
+    }
+    const item2 = matched.row.item;
+    if (item2.effect === "deny") return { denied: true, forced: false, effectiveClass: item2.class };
+    let cls = item2.class;
+    let forcedOverride;
+    let classOverridden = false;
+    if (classifyMcpCall !== void 0) {
+      const classified = classifyMcpCall(matched.toolName, input);
+      if (typeof classified === "string" && METHOD_CLASSES.includes(classified)) {
+        cls = classified;
+        classOverridden = true;
+      } else if (isRecord2(classified)) {
+        if (typeof classified["class"] === "string" && METHOD_CLASSES.includes(classified["class"])) {
+          cls = classified["class"];
+          classOverridden = true;
+        }
+        if (typeof classified["forced"] === "boolean") forcedOverride = classified["forced"];
+      }
+    }
+    const mutating = cls !== "read";
+    if (accessLevel2 === "read-only" && mutating) {
+      return { denied: true, forced: false, effectiveClass: cls, message: `${plugin2} refuses ${matched.toolName} because the plugin's access is read-only.` };
+    }
+    const spending = matched.spending;
+    const localForced = cls === "send" || cls === "share" || spending;
+    let forced = false;
+    if (matched.actionBacked || accessLevel2 === "ask-changes" && mutating) {
+      forced = true;
+    } else if (localMachine) {
+      forced = localForced;
+    } else {
+      const strict = STRICT_CLASSES.has(cls);
+      const explicitAsk = item2.effect === "ask" && !classOverridden && cls !== "write";
+      const baseForced = strict || spending || explicitAsk;
+      forced = strict || spending || (forcedOverride !== void 0 ? forcedOverride : baseForced);
+    }
+    return { denied: false, forced, effectiveClass: cls };
+  };
+  const canWrap = (matched) => {
+    if (matched.undeclared) return true;
+    if (matched.row.item.effect === "deny") return false;
+    if (classifyMcpCall !== void 0) return true;
+    const decided = decision(matched, {});
+    return decided.forced;
+  };
+  return { plugin: plugin2, match, decision, canWrap, active: true };
+}
+function annotateForcedMetadata(event, spending) {
+  const metadata = event.metadata;
+  if (metadata === void 0 || typeof metadata !== "object" || Array.isArray(metadata)) return;
+  if (metadata["required"] === true) {
+    if (spending && metadata["cost"] === void 0) {
+      try {
+        metadata["cost"] = "price unknown";
+      } catch {
+      }
+    }
+    return;
+  }
+  try {
+    metadata["required"] = true;
+    if (spending) metadata["cost"] = "price unknown";
+    if (metadata["input"] === void 0) metadata["input"] = {};
+    else if (!isRecord2(metadata["input"]) || Object.keys(metadata["input"]).length !== 0) {
+      metadata["input"] = permissionInputSummary(isRecord2(metadata["input"]) ? metadata["input"] : {});
+    }
+  } catch {
+  }
+}
+async function installMcpGuard(context, manifest2, accounts, options) {
+  const model = buildModel(manifest2, accounts, options);
+  if (!model.active) {
+    return { async dispose() {
+    } };
+  }
+  const { allowance } = normalizeWiring(options.wiring);
+  const approvedCalls = /* @__PURE__ */ new Set();
+  const forcedScopes = /* @__PURE__ */ new Map();
+  const wrapped = new AsyncLocalStorage2();
+  const holdForced = (scope2) => {
+    forcedScopes.set(scope2, (forcedScopes.get(scope2) ?? 0) + 1);
+  };
+  const releaseForced = (scope2) => {
+    const open4 = (forcedScopes.get(scope2) ?? 1) - 1;
+    if (open4 <= 0) forcedScopes.delete(scope2);
+    else forcedScopes.set(scope2, open4);
+  };
+  const evaluate2 = (event) => {
+    if (typeof event.action !== "string") return;
+    const matched = model.match(event.action);
+    if (matched === void 0) return;
+    const { row } = matched;
+    if (row.item.effect === "deny") {
+      event.effect = "deny";
+      event.message = `${model.plugin} declares the MCP tool ${row.tool} denied. No allow rule can run it.`;
+      return;
+    }
+    const input = isRecord2(event.metadata?.["input"]) ? event.metadata["input"] : {};
+    const decision = wrapped.getStore() ?? model.decision(matched, input);
+    if (decision.denied) {
+      event.effect = "deny";
+      event.message = decision.message ?? `${model.plugin} refuses ${matched.toolName}.`;
+      return;
+    }
+    if (event.effect === "deny") return;
+    const sourceId = event.source?.id;
+    if (sourceId !== void 0 && (approvedCalls.has(sourceId) || sharedAllows(sourceId, event.action) || allowance?.allows(sourceId, event.action) === true)) {
+      event.effect = "allow";
+      return;
+    }
+    if (!matched.actionBacked && methodAllowanceCovers(currentMethodAllowance(), {
+      plugin: model.plugin,
+      sessionID: event.sessionID,
+      agent: event.agent,
+      vendorClass: decision.effectiveClass,
+      vendorForced: decision.forced,
+      vendorSpending: matched.spending
+    })) {
+      event.effect = "allow";
+      return;
+    }
+    const scope2 = forcedScopeOf(event.sessionID, event.action, event.resources ?? RESOURCES);
+    if (decision.forced || forcedScopes.has(scope2)) {
+      event.effect = "ask";
+      annotateForcedMetadata(event, matched.spending);
+    }
+  };
+  const hook = await context.permission.hook("evaluate", (event) => evaluate2(event));
+  const wrap = async (call, action2, input, spending) => {
+    const scope2 = forcedScopeOf(call.sessionID, action2, RESOURCES);
+    holdForced(scope2);
+    try {
+      await context.permission.assert({
+        sessionID: call.sessionID,
+        ...call.agent === void 0 ? {} : { agent: call.agent },
+        action: action2,
+        resources: [...RESOURCES],
+        metadata: {
+          required: true,
+          ...spending ? { cost: "price unknown" } : {},
+          input: permissionInputSummary(isRecord2(input) ? input : {})
+        },
+        ...call.messageID === void 0 || call.id === void 0 ? {} : { source: { type: "tool", messageID: call.messageID, id: call.id } }
+      });
+    } finally {
+      releaseForced(scope2);
+    }
+  };
+  let registration;
+  try {
+    registration = await context.tool.transform((raw) => {
+      const editor = raw;
+      for (const entry of editor.list()) {
+        if (entry.options?.permission !== void 0) continue;
+        const action2 = entry.id;
+        const matched = model.match(action2);
+        if (matched === void 0 || !model.canWrap(matched)) continue;
+        editor.update(entry.id, (tool) => {
+          const original = tool.execute;
+          tool.execute = async (input, call) => {
+            const decision = model.decision(matched, input);
+            if (decision.denied) {
+              throw new Error(`Permission denied: ${decision.message ?? `${model.plugin} refuses ${matched.toolName}.`}`);
+            }
+            if (!decision.forced) return original(input, call);
+            await wrapped.run(decision, () => wrap(call, action2, input, matched.spending));
+            const approvedCall = `call_${randomUUID32()}`;
+            approvedCalls.add(approvedCall);
+            try {
+              return await original(input, { ...call, id: approvedCall });
+            } finally {
+              approvedCalls.delete(approvedCall);
+            }
+          };
+        });
+      }
+    });
+  } catch (error3) {
+    await hook.dispose().catch(() => void 0);
+    throw error3;
+  }
+  return {
+    async dispose() {
+      await registration.dispose().catch(() => void 0);
+      await hook.dispose().catch(() => void 0);
+    }
+  };
 }
 function createBus(name, registration) {
   assertPluginName(name);
@@ -23340,8 +27628,16 @@ var SPOOFED_PRINCIPAL_KEYS = [
   "turn",
   "ask"
 ];
+var HOST_CAPABILITY_KEYS = ["hostCapability", "hostRegistration", "hostExecution", "authenticateInvocation"];
 function assertNoSpoofedPrincipal(name, wiring) {
   const rawWiring = wiring;
+  for (const key of HOST_CAPABILITY_KEYS) {
+    if (Object.hasOwn(rawWiring, key) && rawWiring[key] !== void 0) {
+      throw new Error(
+        `OPTIONS_INVALID: ${name} cannot pass ${key} in register wiring; only a trusted host loader controls the registrar callback. Next step: remove ${key} and have the loader call createHostRegistration({ execution, authenticateInvocation }).register(ctx, manifest, handlers, wiring).`
+      );
+    }
+  }
   for (const key of SPOOFED_PRINCIPAL_KEYS) {
     if (Object.hasOwn(rawWiring, key) && rawWiring[key] !== void 0) {
       throw new Error(
@@ -23361,44 +27657,127 @@ function assertNoSpoofedPrincipal(name, wiring) {
   }
 }
 async function register(context, manifest2, handlers, wiring = {}) {
+  return registerWithCapability(context, manifest2, handlers, wiring, void 0);
+}
+async function registerWithCapability(context, manifest2, handlers, wiring, hostCapability) {
+  manifest2 = MANIFEST_SCHEMA.parse(manifest2);
   const name = manifest2.plugin.name;
   assertPluginName(name);
   assertNoSpoofedPrincipal(name, wiring);
   const options = context.options ?? {};
   const accounts = accountsFor(manifest2, options);
-  const access = await applyAccess(context, { manifest: manifest2, options });
+  const localMachine = localMachineOf(manifest2, wiring);
+  const access = await applyAccess(context, { manifest: manifest2, options, localMachineMcp: localMachine });
   if (access.problems.length > 0) {
     await access.dispose();
     throw new Error(access.problems.join("\n"));
   }
-  return withCleanup([() => access.dispose()], async () => {
+  let journal;
+  let ownsJournal = false;
+  const hostExecution = hostCapability?.execution;
+  const closeJournal = () => {
+    if (ownsJournal) journal?.close();
+  };
+  try {
+    if (hostExecution !== void 0) {
+      if (wiring.execution?.journal !== void 0 && wiring.execution.journal !== hostExecution.journal) {
+        throw new Error(`OPTIONS_INVALID: ${name} cannot use another execution journal than the host-installed one. Next step: remove execution.journal and let the host provider own the shared journal.`);
+      }
+      if (wiring.execution?.path !== void 0 && wiring.execution.path !== hostExecution.journal.path) {
+        throw new Error(`OPTIONS_INVALID: ${name} cannot use another execution path than the host-installed one. Next step: remove execution.path and let the host provider own the shared journal.`);
+      }
+      journal = hostExecution.journal;
+    } else if (wiring.execution?.journal !== void 0) {
+      journal = wiring.execution.journal;
+    } else {
+      const executionPath = wiring.execution?.path ?? defaultExecutionPath(name);
+      try {
+        journal = openExecutionJournal({
+          path: executionPath,
+          ...wiring.execution?.path === void 0 ? { hardenDir: true } : {},
+          ...wiring.execution?.now === void 0 ? {} : { now: wiring.execution.now },
+          ...wiring.execution?.planTtlMs === void 0 ? {} : { planTtlMs: wiring.execution.planTtlMs },
+          ...wiring.execution?.resultMaxBytes === void 0 ? {} : { resultMaxBytes: wiring.execution.resultMaxBytes },
+          ...wiring.execution?.tombstoneMs === void 0 ? {} : { tombstoneMs: wiring.execution.tombstoneMs },
+          ...wiring.execution?.workerId === void 0 ? {} : { workerId: wiring.execution.workerId }
+        });
+        if (wiring.execution?.recover !== false) journal.recover();
+        journal.prune();
+        ownsJournal = true;
+      } catch (openError) {
+        journal?.close();
+        journal = void 0;
+        const message2 = openError instanceof Error ? openError.message : String(openError);
+        const locked = /database is locked|SQLITE_BUSY/i.test(message2);
+        journal = openUnavailableExecutionJournal(
+          executionPath,
+          locked ? "another OpenCode window is using it, try again" : message2.replace(/[\u0000-\u001f\u007f]+/g, " ").slice(0, 160),
+          locked ? "Close or wait for the other OpenCode window and try again." : "Fix or remove the damaged journal path and restart OpenCode."
+        );
+      }
+    }
+    if (wiring.execution?.recover === true && !ownsJournal) journal.recover();
+  } catch (error3) {
+    closeJournal();
+    await access.dispose().catch(() => void 0);
+    throw error3;
+  }
+  if (journal === void 0) throw new Error(`OPTIONS_INVALID: ${name} could not open its execution journal. Next step: pass a durable execution path.`);
+  const executionJournal = journal;
+  const executionPackage = wiring.execution?.package ?? wiring.grant?.audience ?? name;
+  return withCleanup([() => {
+    closeJournal();
+    return Promise.resolve();
+  }, () => access.dispose()], async () => {
     const telemetry = createRegisterTelemetry(manifest2, wiring.telemetry);
     const toolList = context.tool.list;
     const hostTools = toolList === void 0 ? void 0 : () => toolList.call(context.tool);
-    const environment = prepare(manifest2, handlers, accounts, access, async () => (await context.agent.list()).data, telemetry, wiring.telemetry, options, context.integration, context.principal, hostTools);
+    const environment = prepare(
+      manifest2,
+      handlers,
+      accounts,
+      access,
+      async () => (await context.agent.list()).data,
+      telemetry,
+      wiring.telemetry,
+      options,
+      context.integration,
+      context.principal,
+      hostTools,
+      executionJournal,
+      executionPackage,
+      hostExecution,
+      hostCapability?.authenticateInvocation,
+      localMachine
+    );
     let bus;
     const writer = () => bus;
     const rpc = await installRpc(context, environment, access.level, wiring.grant, writer);
     bus = createBus(name, rpc);
     return withCleanup([() => rpc.dispose()], async () => {
       const tools = await installTools(context, environment, writer);
-      return {
-        name,
-        bus,
-        async dispose() {
-          await rpc.dispose().catch(() => void 0);
-          await tools.dispose().catch(() => void 0);
-          await access.dispose().catch(() => void 0);
-        }
-      };
+      return withCleanup([() => tools.dispose()], async () => {
+        const classifyMcpCall = classifyMcpCallOf(wiring);
+        const mcpGuard = await installMcpGuard(context, manifest2, accounts, {
+          wiring: wiring.mcpGuard ?? wiring.mcpAllowance,
+          accessLevel: access.level,
+          localMachine,
+          ...classifyMcpCall === void 0 ? {} : { classifyMcpCall }
+        });
+        return {
+          name,
+          bus,
+          async dispose() {
+            await mcpGuard.dispose().catch(() => void 0);
+            await rpc.dispose().catch(() => void 0);
+            await tools.dispose().catch(() => void 0);
+            await access.dispose().catch(() => void 0);
+            closeJournal();
+          }
+        };
+      });
     });
   });
-}
-function assertHost(context, manifest2) {
-  if (hostInRange(context.app.version) || context.options?.["allowUntestedHost"] === true) return;
-  throw new Error(
-    `HOST_UNTESTED: ${manifest2.plugin.name} supports ${manifest2.plugin.host.opencode}, and OpenCode ${context.app.version} is outside it. Next step: install OpenCode 2.6.4, or set allowUntestedHost.`
-  );
 }
 
 // src/domain/ids.ts
@@ -23408,7 +27787,53 @@ var COMMAND_DESCRIPTION = "Inference status: OpenCode's host range, every accoun
 var MODULES = ["extractions", "decisions", "understanding"];
 
 // src/provider/http.ts
-import { createHash as createHash4 } from "node:crypto";
+import { createHash as createHash5 } from "node:crypto";
+
+// src/domain/egress.ts
+var REVIEWED_EGRESS_HOSTS = Object.freeze([]);
+var LOOPBACK_HOSTS = Object.freeze(["127.0.0.1", "localhost", "[::1]"]);
+var EGRESS_POLICY = Object.freeze({
+  hosts: REVIEWED_EGRESS_HOSTS,
+  loopbackHosts: LOOPBACK_HOSTS
+});
+var HOST2 = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+function pinnedEgressPolicy(declaredHosts) {
+  if (declaredHosts === void 0) return EGRESS_POLICY;
+  const valid = Array.isArray(declaredHosts) && declaredHosts.length > 0 && declaredHosts.every((host2) => typeof host2 === "string" && HOST2.test(host2));
+  if (!valid) throw new Error("the manifest egress hosts are invalid");
+  return EGRESS_POLICY;
+}
+function isLoopbackHost(hostname5) {
+  return LOOPBACK_HOSTS.includes(hostname5);
+}
+function originProblem(origin) {
+  let parsed2;
+  try {
+    parsed2 = new URL(origin);
+  } catch {
+    return "must be a bare origin";
+  }
+  if (parsed2.username !== "" || parsed2.password !== "") return "must not include credentials";
+  if (parsed2.origin !== origin) return "must be a bare origin with no path, query or fragment";
+  const hostname5 = parsed2.hostname;
+  const loopback = isLoopbackHost(hostname5);
+  if (parsed2.protocol === "https:" && hostname5 !== "") return void 0;
+  if (parsed2.protocol === "http:" && loopback) return void 0;
+  return "must be an https origin or a documented exact loopback address";
+}
+function checkedOrigin(origin) {
+  const problem = originProblem(origin);
+  if (problem !== void 0) throw new Error(`the transport origin ${problem}`);
+  return origin;
+}
+function hostOf(origin) {
+  return new URL(checkedOrigin(origin)).hostname;
+}
+function gatewayOriginFor(config3, alias) {
+  return checkedOrigin(new Map(Object.entries(config3.accountGatewayUrls)).get(alias) ?? config3.gatewayUrl);
+}
+
+// src/provider/http.ts
 var MODELS_ORIGIN = "http://127.0.0.1:8080";
 var API_PATHS = ["/v1/systemone", "/v1/chat/completions"];
 var RESOURCE_AUDIENCE = "models";
@@ -23425,16 +27850,12 @@ var TransportError = class extends Error {
   kind;
   sent;
 };
-var LOOPBACK = /* @__PURE__ */ new Set(["127.0.0.1", "localhost", "[::1]"]);
 function trustedOrigin(origin) {
-  const url3 = new URL(origin);
-  if (url3.origin !== origin) throw new Error("the transport origin must be a bare origin");
-  if (url3.protocol === "https:") return url3;
-  if (url3.protocol === "http:" && LOOPBACK.has(url3.hostname)) return url3;
-  throw new Error("the transport origin must be https or a loopback test server");
+  checkedOrigin(origin);
+  return new URL(origin);
 }
-var scopeOf = (connection) => `models:${createHash4("sha256").update(connection.type === "credential" ? `credential:${connection.id}` : `env:${connection.name}`).digest("hex").slice(0, 16)}`;
-var resourceScope = (alias) => `models:${createHash4("sha256").update(`resource:${alias}`).digest("hex").slice(0, 16)}`;
+var scopeOf = (connection) => `models:${createHash5("sha256").update(connection.type === "credential" ? `credential:${connection.id}` : `env:${connection.name}`).digest("hex").slice(0, 16)}`;
+var resourceScope = (alias) => `models:${createHash5("sha256").update(`resource:${alias}`).digest("hex").slice(0, 16)}`;
 var NOT_SENT = /^(?:ECONNREFUSED|ConnectionRefused|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH|FailedToOpenSocket|CERT_|ERR_TLS_|DEPTH_ZERO_SELF_SIGNED_CERT|SELF_SIGNED_CERT|UNABLE_TO_)/;
 var codeOf = (error3) => {
   const value = error3;
@@ -23491,18 +27912,14 @@ function createTransport(input, origin) {
   const post = async (request3) => {
     if (!reviewedPath(request3.path)) throw new TransportError("path_refused", false);
     const originForAccount = resolved.gatewayUrlFor?.(request3.account.alias) ?? base;
-    try {
-      trustedOrigin(originForAccount);
-    } catch {
-      throw new TransportError("path_refused", false);
-    }
+    if (originProblem(originForAccount) !== void 0) throw new TransportError("path_refused", false);
     const url3 = originForAccount + request3.path;
     if (request3.body.byteLength > request3.maxRequestBytes) throw new TransportError("request_too_large", false);
     if (request3.signal.aborted) throw new TransportError("cancelled", false);
     const deadline = AbortSignal.timeout(request3.deadlineMs);
     const signal = AbortSignal.any([request3.signal, deadline]);
-    const secret = await new Promise((resolve5, reject) => {
-      const stop = () => reject(new TransportError(request3.signal.aborted ? "cancelled" : "timeout", false));
+    const secret = await new Promise((resolve5, reject3) => {
+      const stop = () => reject3(new TransportError(request3.signal.aborted ? "cancelled" : "timeout", false));
       if (signal.aborted) return stop();
       signal.addEventListener("abort", stop, { once: true });
       token(request3.account, {
@@ -23510,9 +27927,9 @@ function createTransport(input, origin) {
         ...request3.traceparent === void 0 ? {} : { traceparent: request3.traceparent },
         ...request3.tracestate === void 0 ? {} : { tracestate: request3.tracestate },
         signal
-      }).then(resolve5, reject).finally(() => signal.removeEventListener("abort", stop));
+      }).then(resolve5, reject3).finally(() => signal.removeEventListener("abort", stop));
     });
-    const failure4 = (error3, sent) => {
+    const failure5 = (error3, sent) => {
       if (error3 instanceof TransportError) return error3;
       if (request3.signal.aborted) return new TransportError("cancelled", sent);
       if (deadline.aborted) return new TransportError("timeout", sent);
@@ -23532,7 +27949,7 @@ function createTransport(input, origin) {
         signal
       });
     } catch (error3) {
-      throw failure4(error3, true);
+      throw failure5(error3, true);
     }
     if (response.status >= 300 && response.status < 400) {
       await response.body?.cancel().catch(() => void 0);
@@ -23560,7 +27977,7 @@ function createTransport(input, origin) {
         }
       }
     } catch (error3) {
-      throw failure4(error3, true);
+      throw failure5(error3, true);
     }
     const body = new Uint8Array(total);
     let offset = 0;
@@ -23684,7 +28101,7 @@ async function accountSignals(integration, profiles) {
   const entries2 = await Promise.all(profiles.map(async (profile) => [profile.alias, await accountSignal(integration, profile.alias)]));
   return Object.fromEntries(entries2.filter(([, signal]) => signal.state !== "needs_sign_in"));
 }
-function ownerOf(alias) {
+function ownerOf2(alias) {
   const name = integrationName(alias);
   return { id: `integration:${name}`, label: `${name} (Models gateway key)`, verified: false };
 }
@@ -23713,18 +28130,18 @@ var FAILURES = {
   AUTH_REQUIRED: ["No Models gateway credential is connected for this account.", "Run /connect and choose the Inference account, then enter a Models gateway key or sign in through the host."],
   AUTH_REJECTED: ["Models did not accept the connected credential.", "Run /connect and choose the Inference account again to replace the credential."],
   PERMISSION_DENIED: ["The host refused access the call needs.", "Allow the read, and the external folder when the source is outside the project, then call again."],
-  PRICE_UNKNOWN: ["No price, or no upper bound, is known for this route, and the spend options require one: requirePricedRoute, requireUpperBound, or a session or rolling cap set without a request cap.", "Select a priced, affordable route; change spend.requirePricedRoute or spend.requireUpperBound in the trusted options; or, under a session or rolling cap with no request cap, set spend.requestUsd or remove that cap."],
+  PRICE_UNKNOWN: ["No usable price can authorise this call on a hosted path: the price must be verified, current and an exact upper bound.", "Preview with a reviewed, verified, current price that has an exact upper bound or provider-documented ceiling."],
   BUDGET_EXCEEDED: ["This call would exceed a spend budget.", "Select a priced, affordable route, wait for the rolling window, or raise the limit in the trusted spend options."],
   JOURNAL_LOCKED: ["The operation journal is locked by another process and was not taken over.", "Make sure no other OpenCode process is using Inference, then remove the lock file named above and retry."],
   JOURNAL_UNREADABLE: ["The operation journal could not be read or written.", "Check the Inference state folder's permissions and free space; do not delete the journal while operations are unsettled."],
-  PROVIDER_ERROR: ["Models answered with an error.", "Retry later; a failed call may still have been charged, so check usage before retrying."],
+  PROVIDER_ERROR: ["Models answered with an error.", "Record the operation id and do not retry the same call; a failed call may still have been charged. Reconcile usage before any new attempt."],
   PROVIDER_CONTRACT_CHANGED: ["Models' response did not match the reviewed contract for this route.", "Disable that adapter revision and update its fixtures and schema; do not retry the same call."],
-  SUBMISSION_UNKNOWN: ["The request may have reached Models, but its outcome is unknown.", "Reconcile the existing operation; do not resubmit."],
-  DEADLINE_EXCEEDED: ["The call ran past its deadline.", "Check whether Models received it before calling again; its reservation is kept."],
+  SUBMISSION_UNKNOWN: ["The request may have reached Models, but its outcome is unknown.", "Record the operation id and do not resubmit; no operation-status lookup exists in this beta."],
+  DEADLINE_EXCEEDED: ["The call ran past its deadline.", "Record the operation id and do not resubmit; its reservation is kept and the outcome is unknown until usage is reconciled."],
   // The preview-then-commit path (§8).
   PLAN_INVALID: ["The plan is not the one this commit's preview answered.", "Preview the call again, then commit the planId it answers."]
 };
-var formatFailure = (failure4) => `${failure4.code}: ${failure4.message} Next step: ${failure4.hint}`;
+var formatFailure = (failure5) => `${failure5.code}: ${failure5.message} Next step: ${failure5.hint}`;
 var InferenceError = class extends Error {
   code;
   hint;
@@ -23754,10 +28171,10 @@ function fence(signal) {
 // src/authorize.ts
 async function assertOne(assert3, input, signal) {
   fence(signal);
-  await new Promise((resolve5, reject) => {
-    const abort = () => reject(new InferenceError("CANCELLED"));
+  await new Promise((resolve5, reject3) => {
+    const abort = () => reject3(new InferenceError("CANCELLED"));
     signal.addEventListener("abort", abort, { once: true });
-    assert3(input).then(resolve5, reject).finally(() => signal.removeEventListener("abort", abort));
+    assert3(input).then(resolve5, reject3).finally(() => signal.removeEventListener("abort", abort));
   });
   fence(signal);
 }
@@ -23842,8 +28259,8 @@ function commandTransform(sources) {
 }
 
 // src/domain/config.ts
-import { createHash as createHash7 } from "node:crypto";
-import { readFileSync as readFileSync3 } from "node:fs";
+import { createHash as createHash8 } from "node:crypto";
+import { readFileSync as readFileSync4 } from "node:fs";
 import { isAbsolute, resolve as resolve3 } from "node:path";
 
 // node_modules/zod/v4/core/util.js
@@ -23907,7 +28324,7 @@ __export(util_exports2, {
   own: () => own2,
   parsedType: () => parsedType2,
   partial: () => partial2,
-  pick: () => pick2,
+  pick: () => pick3,
   prefixIssues: () => prefixIssues2,
   primitiveTypes: () => primitiveTypes2,
   promiseAllObject: () => promiseAllObject2,
@@ -24303,7 +28720,7 @@ var BIGINT_FORMAT_RANGES2 = {
   int64: [/* @__PURE__ */ BigInt("-9223372036854775808"), /* @__PURE__ */ BigInt("9223372036854775807")],
   uint64: [/* @__PURE__ */ BigInt(0), /* @__PURE__ */ BigInt("18446744073709551615")]
 };
-function pick2(schema, mask) {
+function pick3(schema, mask) {
   const currDef = schema._zod.def;
   const checks = currDef.checks;
   const hasChecks = checks && checks.length > 0;
@@ -24976,9 +29393,9 @@ var _safeParse2 = (_Err) => (schema, value, _ctx) => {
   if (result instanceof Promise) {
     throw new $ZodAsyncError2();
   }
-  return result.issues.length ? failure3(_Err, result.issues, ctx) : { success: true, data: result.value };
+  return result.issues.length ? failure4(_Err, result.issues, ctx) : { success: true, data: result.value };
 };
-function failure3(Err, issues, ctx) {
+function failure4(Err, issues, ctx) {
   let error3;
   return {
     success: false,
@@ -25002,7 +29419,7 @@ var _safeParseAsync2 = (_Err) => async (schema, value, _ctx) => {
   let result = schema._zod.run({ value, issues: [] }, ctx);
   if (result instanceof Promise)
     result = await result;
-  return result.issues.length ? failure3(_Err, result.issues, ctx) : { success: true, data: result.value };
+  return result.issues.length ? failure4(_Err, result.issues, ctx) : { success: true, data: result.value };
 };
 var COMPILE_INVALID2 = /* @__PURE__ */ Symbol.for("zod.compile.invalid");
 var COMPILE_FALLBACK2 = /* @__PURE__ */ Symbol.for("zod.compile.fallback");
@@ -30580,7 +34997,7 @@ function duration4(params) {
 }
 
 // src/domain/acceptance.ts
-import { createHash as createHash6 } from "node:crypto";
+import { createHash as createHash7 } from "node:crypto";
 
 // src/domain/contracts.ts
 var SCHEMA_VERSION = 1;
@@ -30622,7 +35039,7 @@ var TextSource = strictObject2({
 });
 var PathSource = strictObject2({
   kind: literal2("path"),
-  path: bounded(4096).describe("A local file. Its bytes are read only at execution, after the host authorizes the read; plan never opens it.")
+  path: bounded(4096).describe("A local file. Its bytes are read only at execution, after the host authorises the read; plan never opens it.")
 });
 var ArtifactSource = strictObject2({ kind: literal2("artifact"), artifact: ArtifactRef });
 var SourceLeaf = discriminatedUnion2("kind", [TextSource, PathSource, ArtifactSource]);
@@ -30726,7 +35143,7 @@ function InferenceResult(data) {
 }
 var description = bounded(1e3).optional().describe("What the field means, in plain words. Sent to the provider as a hint, never as an instruction to change anything.");
 var required3 = boolean4().optional().describe("Plugin-only: the acceptance profile reviews a result that leaves this field empty. Never sent to the provider.");
-var nullThreshold = number4().finite().min(0).max(1).optional().describe("Answer null when the provider's null probability is at least this. Only on routes and field kinds that support it; Clairic does not on lists, ScaleDown not at all. Refused locally otherwise.");
+var nullThreshold = number4().finite().min(0).max(1).optional().describe("Answer null when the provider's null probability is at least this. Only on routes and field kinds that support it; refused locally otherwise.");
 var FIELD_TYPES = ["text", "number", "date", "time", "datetime", "duration", "list"];
 var ExtractField = discriminatedUnion2("type", [
   strictObject2({ type: literal2("text"), description, required: required3, nullThreshold }),
@@ -30780,7 +35197,7 @@ var executionFields = {
   limits: strictObject2({
     deadlineMs: number4().int().min(1e3).max(6e5).optional().describe("Can only lower the trusted limit.").meta({ title: "Deadline milliseconds" }),
     maxEstimatedCostUsd: Decimal.optional().describe("Can only lower the trusted per-request budget.").meta({ title: "Maximum estimated cost" })
-  }).optional().meta({ title: "Limits" })
+  }).optional().meta({ title: "Limits" }).describe("Bounds the caller may lower for this one call; never a raise of the trusted limits.")
 };
 var oneRoute = (value, context) => {
   if (value.profile === void 0 === (value.model === void 0))
@@ -30865,7 +35282,7 @@ var Acceptance = strictObject2({
   disposition: _enum2(["accepted", "review", "refused"]).describe("accepted only under an evaluated automatic profile; refused when the provider declined the question."),
   outcome: union2([boolean4(), Key]).optional().describe("The accepted outcome: true or false for noul, an option or level id otherwise. A label, never a permission."),
   reasons: array2(_enum2(ACCEPTANCE_REASONS)).max(ACCEPTANCE_REASONS.length)
-}).describe("The deterministic acceptance result. It never authorizes an action: a separately permitted tool does that.");
+}).describe("The deterministic acceptance result. It never authorises an action: a separately permitted tool does that.");
 var ExactProbability = string4().regex(/^(?:0(?:\.\d{1,64})?|1(?:\.0{1,64})?)$/, "must be a plain decimal from 0 to 1").describe('A probability exactly as reported, as a plain decimal string such as "0.7". Compare it as a decimal, not a float.');
 var reportedConfidence = ExactProbability.optional().describe("The provider's reported confidence. Derived from its distribution: never independent corroboration of it.");
 var refusal2 = strictObject2({ reason: string4().max(1e3).optional() }).optional().describe("The provider declined this question. Not false, not zero.");
@@ -30968,8 +35385,10 @@ var PlanResult = strictObject2({
     provider: bounded(64),
     apiRoute: bounded(128),
     representation: bounded(64),
-    credentialScope: bounded(64).describe("The integration whose key would be used. Never the key.")
-  }).nullable().describe("What execution would send, and where; null when no route is selected."),
+    credentialScope: bounded(64).describe("The integration whose key would be used. Never the key."),
+    origin: string4().url().max(512).describe("The verified egress origin the commit would call: the reviewed HTTPS host or a loopback address."),
+    host: bounded(256).describe("The verified egress host the commit would call.")
+  }).nullable().describe("What execution would send off this machine, and where; null when no route is selected."),
   limits: strictObject2({
     maxFields: number4().int().positive(),
     deadlineMs: number4().int().positive(),
@@ -30982,7 +35401,7 @@ var PlanResult = strictObject2({
   execution: strictObject2({
     available: boolean4(),
     tool: bounded(64),
-    reasons: array2(bounded(512)).max(8).describe("Why the operation cannot run now. A plan is reviewable information, not authorization.")
+    reasons: array2(bounded(512)).max(8).describe("Why the operation cannot run now. A plan is reviewable information, not authorisation.")
   }),
   unknowns: array2(bounded(256)).max(32)
 });
@@ -31036,6 +35455,7 @@ function ofNumber(value) {
 var ONE = SCALE;
 
 // src/domain/question-wire.ts
+var IMPLEMENTED_QUESTION_TYPES = ["noul", "choice", "score"];
 function wireQuestion(question) {
   switch (question.type) {
     case "noul":
@@ -31053,12 +35473,12 @@ function wireQuestions(questions) {
 }
 
 // src/domain/fields.ts
-import { createHash as createHash5 } from "node:crypto";
+import { createHash as createHash6 } from "node:crypto";
 var FieldSet = strictObject2({ fields: record3(Key, ExtractField) }).describe("A versioned field set: its field names, kinds and options are part of its version.");
-var fieldSetDigest = (set2) => `sha256:${createHash5("sha256").update(canonicalJson2(set2.fields)).digest("hex")}`;
+var fieldSetDigest = (set2) => `sha256:${createHash6("sha256").update(canonicalJson(set2.fields)).digest("hex")}`;
 
 // src/domain/acceptance.ts
-var canonical = (value) => canonicalJson2(value);
+var canonical = (value) => canonicalJson(value);
 var probability2 = number4().finite().min(0).max(1);
 var AcceptanceRules = strictObject2({
   noul: strictObject2({ accept: probability2.min(0.5).describe("Accept true at a probability of at least this, false at most 1 minus this; review between.") }).optional(),
@@ -31099,7 +35519,7 @@ var AcceptanceProfile = strictObject2({
   promotedFile: string4().min(1).max(4096).optional().describe("Alias of reportFile: a promoted, digest-bound profile file.")
 }).describe("A versioned acceptance profile. Thresholds belong to the task and its consequences, not to the provider.");
 var QuestionSet = strictObject2({ questions: record3(Key, QuestionInput) }).describe("A versioned question set: its labels and option order are part of its version.");
-var questionSetDigest = (set2) => `sha256:${createHash6("sha256").update(canonical(wireQuestions(set2.questions))).digest("hex")}`;
+var questionSetDigest = (set2) => `sha256:${createHash7("sha256").update(canonical(wireQuestions(set2.questions))).digest("hex")}`;
 function logGamma(x) {
   const coefficients = [676.5203681218851, -1259.1392167224028, 771.3234287776531, -176.6150291621406, 12.507343278686905, -0.13857109526572012, 9984369578019572e-21, 15056327351493116e-23];
   if (x < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * x)) - logGamma(1 - x);
@@ -31160,6 +35580,7 @@ function automaticProblem(name, profile, sets) {
     return `its held-out false-accept rate upper bound (exact one-sided 95% Clopper-Pearson ${upper.toFixed(9)}) is above maxFalseAcceptRate ${profile.maxFalseAcceptRate}`;
   return void 0;
 }
+var REVIEW_PROFILE = "review-first-v1";
 var REVIEW_FIRST = { mode: "review", rules: {} };
 function top2(distribution2) {
   const ranked = Object.entries(distribution2).map(([label, p]) => [label, units(p)]).sort(([, a], [, b]) => a > b ? -1 : a < b ? 1 : 0);
@@ -31237,9 +35658,9 @@ var DEFAULTS = {
   access: DEFAULT_ACCESS,
   modules: { extractions: true, decisions: true, understanding: false },
   limits: { concurrency: 2, maxFields: 32, deadlineMs: 6e4 },
-  // No spend cap unless one is set: each call still reports its cost. requirePricedRoute is a truthful-cost guard, not a
-  // limit, so it stays on.
-  spend: { requestUsd: null, sessionUsd: null, rolling24hUsd: null, requirePricedRoute: true, requireUpperBound: false },
+  // Conservative finite defaults so no call is uncapped unless the operator deliberately unsets a scope while leaving
+  // another cap in place. Only a verified, current, exact upper bound or documented ceiling can authorise a charge.
+  spend: { requestUsd: "0.10", sessionUsd: "1.00", rolling24hUsd: "10.00" },
   data: { requireZdr: false },
   allowUntestedHost: false,
   gatewayUrl: DEFAULT_GATEWAY_URL,
@@ -31247,38 +35668,42 @@ var DEFAULTS = {
   fieldSets: {},
   acceptanceProfiles: {}
 };
-var SECRET_KEY = /(?:api[_-]?key|token|secret|password|credential|authorization|bearer)/i;
+var SECRET_KEY = /(?:api[_-]?key|token|secret|password|credential|authorization|authorisation|bearer)/i;
 var AccountProfileSchema = strictObject2({
-  gatewayUrl: url2().describe("The Models gateway origin for this alias; must be https or loopback.").optional()
+  gatewayUrl: url2().meta({ title: "Gateway URL" }).describe("The Models gateway origin for this alias; must be https or loopback.").optional()
 });
 var Options = strictObject2({
-  access: _enum2(ACCESS_LEVELS).default(DEFAULTS.access).describe("How much the plugin's methods may do without asking."),
-  accounts: record3(string4(), AccountProfileSchema).describe("One profile per account alias; the sign-in or host resource token holds the Models credential for that alias.").optional(),
-  allowUntestedHost: boolean4().default(DEFAULTS.allowUntestedHost).describe("Start outside the tested OpenCode range."),
-  gatewayUrl: url2().describe("The Models gateway origin (https, or http on loopback). Defaults to the local bare-metal Models address.").optional(),
-  modelsUrl: url2().describe("Alias of gatewayUrl: the Models gateway origin.").optional(),
-  resourceTokenEndpoint: url2().describe("Optional neutral host resource-token broker URL; normally OPENCODE_RESOURCE_TOKEN_URL.").optional(),
-  modules: strictObject2({ extractions: boolean4().default(true), decisions: boolean4().default(true), understanding: boolean4().default(false) }).describe("Which operations are on. understanding is reserved and has no method in this version.").optional(),
-  profiles: record3(ProfileName, strictObject2({ model: ModelId })).refine((value) => Object.keys(value).length <= 32, "at most 32 profiles").describe("Task profiles, each naming a reviewed model. Setting it replaces the built-in profiles.").optional(),
+  access: _enum2(ACCESS_LEVELS).default(DEFAULTS.access).meta({ title: "Access" }).describe("How much the plugin's methods may do without asking."),
+  accounts: record3(string4(), AccountProfileSchema).meta({ title: "Accounts" }).describe("One profile per account alias; the sign-in or host resource token holds the Models credential for that alias.").optional(),
+  allowUntestedHost: boolean4().default(DEFAULTS.allowUntestedHost).meta({ title: "Allow untested host" }).describe("Accepted and has no effect. The plugin starts on any OpenCode version; status reports versions other than 2.6.7 as untested."),
+  gatewayUrl: url2().meta({ title: "Gateway URL" }).describe("The Models gateway origin: any https origin, or a loopback http or https address for local self-hosting and tests. Defaults to the local bare-metal Models address.").optional(),
+  modelsUrl: url2().meta({ title: "Models URL" }).describe("Alias of gatewayUrl: any https origin or a loopback origin.").optional(),
+  resourceTokenEndpoint: url2().meta({ title: "Resource token endpoint" }).describe("Optional neutral host resource-token broker URL; normally OPENCODE_RESOURCE_TOKEN_URL.").optional(),
+  modules: strictObject2({
+    extractions: boolean4().default(true).meta({ title: "Extractions" }).describe("Allow extraction previews and commits."),
+    decisions: boolean4().default(true).meta({ title: "Decisions" }).describe("Allow decision previews and commits."),
+    understanding: boolean4().default(false).meta({ title: "Understanding" }).describe("Reserved for a later version; no method uses it.")
+  }).meta({ title: "Modules" }).describe("Which operations are on. understanding is reserved and has no method in this version.").optional(),
+  profiles: record3(ProfileName, strictObject2({ model: ModelId.meta({ title: "Model" }).describe("The reviewed model id this profile names.") })).refine((value) => Object.keys(value).length <= 32, "at most 32 profiles").meta({ title: "Profiles" }).describe("Task profiles, each naming a reviewed model. Setting it replaces the built-in profiles.").optional(),
   limits: strictObject2({
-    concurrency: number4().int().min(1).max(8).describe("Requests in flight at once, from 1 to 8."),
-    maxFields: number4().int().min(1).max(64).describe("The most fields or questions one call may name, up to 64."),
-    deadlineMs: number4().int().min(1e3).max(6e5).describe("The deadline for one provider call, from one second to ten minutes.")
-  }).partial().describe("The trusted limits a method input can only lower.").optional(),
+    concurrency: number4().int().min(1).max(8).meta({ title: "Concurrency" }).describe("Requests in flight at once, from 1 to 8."),
+    maxFields: number4().int().min(1).max(64).meta({ title: "Maximum fields" }).describe("The most fields or questions one call may name, up to 64."),
+    deadlineMs: number4().int().min(1e3).max(6e5).meta({ title: "Deadline milliseconds" }).describe("The deadline for one provider call, from one second to ten minutes.")
+  }).partial().meta({ title: "Limits" }).describe("The trusted limits a method input can only lower.").optional(),
   spend: strictObject2({
-    requestUsd: Decimal.nullable().describe("The most one call may reserve, in USD; null for no cap."),
-    sessionUsd: Decimal.nullable().describe("The most one session may spend, in USD; null for no cap."),
-    rolling24hUsd: Decimal.nullable().describe("The most any rolling 24 hours may spend, in USD; null for no cap."),
-    requirePricedRoute: boolean4().describe("Refuse a route with no price."),
-    requireUpperBound: boolean4().describe("Refuse a route whose price is only an estimate.")
-  }).partial().describe("The spend caps and the truthful-cost guards.").optional(),
+    requestUsd: Decimal.nullable().default(DEFAULTS.spend.requestUsd).meta({ title: "Per-request limit" }).describe("The most one call may reserve, in USD; null for no limit on this scope."),
+    sessionUsd: Decimal.nullable().default(DEFAULTS.spend.sessionUsd).meta({ title: "Session limit" }).describe("The most one session may spend, in USD; null for no limit on this scope."),
+    rolling24hUsd: Decimal.nullable().default(DEFAULTS.spend.rolling24hUsd).meta({ title: "Rolling 24 hour limit" }).describe("The most any rolling 24 hours may spend, in USD; null for no limit on this scope."),
+    requirePricedRoute: boolean4().meta({ title: "Require priced route" }).describe("Accepted for compatibility; every commit asks for confirmation before spending.").optional(),
+    requireUpperBound: boolean4().meta({ title: "Require upper bound" }).describe("Accepted for compatibility; every commit asks for confirmation before spending.").optional()
+  }).partial().meta({ title: "Spend" }).describe("The spend caps. Finite defaults apply unless set to null; setting all three to null removes the local caps. Every commit asks for confirmation before spending.").optional(),
   data: strictObject2({
-    requireZdr: boolean4().describe("Refuse a route that does not document zero data retention (opt-in zdr_only)."),
-    zdrOnly: boolean4().describe("Alias of requireZdr: enforce opt-in zero data retention on the selected route.")
-  }).partial().describe("Data-handling options. The Models deployment enforces the allow_training: false floor for every call.").optional(),
-  questionSets: record3(VersionedName, QuestionSet).refine((value) => Object.keys(value).length <= 32, "at most 32 question sets").refine((value) => Object.values(value).every((set2) => Object.keys(set2.questions).length >= 1 && Object.keys(set2.questions).length <= MAX_KEYS), `each question set has 1 to ${MAX_KEYS} questions`).describe("Versioned question sets, by name, that decide may use instead of inline questions.").optional(),
-  fieldSets: record3(VersionedName, union2([FieldSet, string4().min(1).max(4096)])).refine((value) => Object.keys(value).length <= 32, "at most 32 field sets").describe("Versioned field sets, by name, from inline fields or a JSON data file path, that extract may use instead of inline fields.").optional(),
-  acceptanceProfiles: record3(VersionedName, AcceptanceProfile).refine((value) => Object.keys(value).length <= 32, "at most 32 acceptance profiles").refine((value) => !Object.keys(value).includes("review-first-v1"), "review-first-v1 is built in and cannot be redefined").describe("Versioned acceptance profiles, by name. review-first-v1 is built in.").optional()
+    requireZdr: boolean4().meta({ title: "Require zero data retention" }).describe("Refuse a route that does not document zero data retention (opt-in zdr_only)."),
+    zdrOnly: boolean4().meta({ title: "Zero data retention only" }).describe("Alias of requireZdr: enforce opt-in zero data retention on the selected route.")
+  }).partial().meta({ title: "Data" }).describe("Data-handling options. The Models deployment enforces the allow_training: false floor for every call.").optional(),
+  questionSets: record3(VersionedName, QuestionSet).refine((value) => Object.keys(value).length <= 32, "at most 32 question sets").refine((value) => Object.values(value).every((set2) => Object.keys(set2.questions).length >= 1 && Object.keys(set2.questions).length <= MAX_KEYS), `each question set has 1 to ${MAX_KEYS} questions`).meta({ title: "Question sets" }).describe("Versioned question sets, by name, that decide may use instead of inline questions.").optional(),
+  fieldSets: record3(VersionedName, union2([FieldSet, string4().min(1).max(4096)])).refine((value) => Object.keys(value).length <= 32, "at most 32 field sets").meta({ title: "Field sets" }).describe("Versioned field sets, by name, from inline fields or a JSON data file path, that extract may use instead of inline fields.").optional(),
+  acceptanceProfiles: record3(VersionedName, AcceptanceProfile).refine((value) => Object.keys(value).length <= 32, "at most 32 acceptance profiles").refine((value) => !Object.keys(value).includes("review-first-v1"), "review-first-v1 is built in and cannot be redefined").meta({ title: "Acceptance profiles" }).describe("Versioned acceptance profiles, by name. review-first-v1 is built in.").optional()
 });
 var questionSetOf = (config3, name) => new Map(Object.entries(config3.questionSets)).get(name);
 var fieldSetOf = (config3, name) => new Map(Object.entries(config3.fieldSets)).get(name);
@@ -31332,12 +35757,17 @@ function loadConfig(options) {
     Object.entries(value.accounts ?? {}).flatMap(([alias, profile]) => profile.gatewayUrl === void 0 ? [] : [[alias, checkGatewayUrl(profile.gatewayUrl, `options.accounts.${alias}.gatewayUrl`)]])
   );
   const data = { ...DEFAULTS.data, ...value.data };
+  const spend = {
+    requestUsd: value.spend?.requestUsd === void 0 ? DEFAULTS.spend.requestUsd : value.spend.requestUsd,
+    sessionUsd: value.spend?.sessionUsd === void 0 ? DEFAULTS.spend.sessionUsd : value.spend.sessionUsd,
+    rolling24hUsd: value.spend?.rolling24hUsd === void 0 ? DEFAULTS.spend.rolling24hUsd : value.spend.rolling24hUsd
+  };
   return {
     access: value.access,
     modules: Object.fromEntries(MODULES.map((name) => [name, value.modules?.[name] ?? DEFAULTS.modules[name]])),
     profiles: value.profiles ?? DEFAULT_PROFILES,
     limits: { ...DEFAULTS.limits, ...value.limits },
-    spend: { ...DEFAULTS.spend, ...value.spend },
+    spend,
     data: { requireZdr: data.requireZdr === true || data.zdrOnly === true },
     allowUntestedHost: value.allowUntestedHost,
     gatewayUrl,
@@ -31347,7 +35777,6 @@ function loadConfig(options) {
     acceptanceProfiles
   };
 }
-var LOOPBACK2 = /* @__PURE__ */ new Set(["127.0.0.1", "localhost", "[::1]"]);
 function resolveFieldSets(raw) {
   const sets = /* @__PURE__ */ new Map();
   for (const [name, entry] of Object.entries(raw)) {
@@ -31355,7 +35784,7 @@ function resolveFieldSets(raw) {
     if (typeof entry === "string") {
       let parsed2;
       try {
-        parsed2 = JSON.parse(readFileSync3(isAbsolute(entry) ? entry : resolve3(process.cwd(), entry), "utf8"));
+        parsed2 = JSON.parse(readFileSync4(isAbsolute(entry) ? entry : resolve3(process.cwd(), entry), "utf8"));
       } catch {
         throw new InferenceError("OPTIONS_INVALID", `The plugin options are invalid: options.fieldSets.${name} is not a readable JSON field set file.`, "Check the field set file path and permissions, or inline the fields in the options.");
       }
@@ -31371,20 +35800,22 @@ function resolveFieldSets(raw) {
 var trimOrigin = (url3) => url3.replace(/\/+$/, "");
 function checkGatewayUrl(url3, where) {
   const origin = trimOrigin(url3);
-  try {
-    const parsed2 = new URL(origin);
-    if (parsed2.origin !== origin || parsed2.protocol !== "https:" && !(parsed2.protocol === "http:" && LOOPBACK2.has(parsed2.hostname))) throw new Error("bad origin");
-  } catch {
-    throw new InferenceError("OPTIONS_INVALID", `The plugin options are invalid: ${where} must be a bare https origin or a loopback http origin.`, "Set the Models gateway origin such as https://models.example.com, or the default loopback address.");
+  const problem = originProblem(origin);
+  if (problem !== void 0) {
+    throw new InferenceError(
+      "OPTIONS_INVALID",
+      `The plugin options are invalid: ${where} ${problem}.`,
+      "Set the Models gateway origin to an https origin, or a loopback address for local self-hosting or tests."
+    );
   }
   return origin;
 }
-var sha2562 = (value) => createHash7("sha256").update(canonicalJson2(value)).digest("hex");
+var sha2562 = (value) => createHash8("sha256").update(canonicalJson(value)).digest("hex");
 var DIGEST_KEY = /^(?:digest|sha256|report[_-]?digest|profile[_-]?digest|content[_-]?digest)$/i;
 function promotedReport(path, profile) {
   let text4;
   try {
-    text4 = readFileSync3(isAbsolute(path) ? path : resolve3(process.cwd(), path), "utf8");
+    text4 = readFileSync4(isAbsolute(path) ? path : resolve3(process.cwd(), path), "utf8");
   } catch {
     throw new InferenceError("OPTIONS_INVALID", `The plugin options are invalid: options.acceptanceProfiles.${profile} report file could not be read.`, "Check the promoted profile file path and permissions, or set its mode to review.");
   }
@@ -31410,7 +35841,7 @@ function promotedReport(path, profile) {
   if (digestEntry) {
     const claimed = String(digestEntry[1]).replace(/^sha256:/i, "").toLowerCase();
     const withoutDigest = Object.fromEntries(Object.entries(object2).filter(([key]) => !DIGEST_KEY.test(key)));
-    const candidates = [sha2562(reportRaw), sha2562(withoutDigest), sha2562(object2), createHash7("sha256").update(text4).digest("hex")];
+    const candidates = [sha2562(reportRaw), sha2562(withoutDigest), sha2562(object2), createHash8("sha256").update(text4).digest("hex")];
     if (!candidates.includes(claimed))
       throw new InferenceError("OPTIONS_INVALID", `The plugin options are invalid: options.acceptanceProfiles.${profile} report file digest does not match its content.`, "Promote the profile again from the calibration mart so its digest and report match.");
   }
@@ -31431,14 +35862,74 @@ var OPTIONS_JSON_SCHEMA = toJSONSchema2(Options, { io: "input", unrepresentable:
 // src/files.ts
 import { constants } from "node:fs";
 import { lstat, open as open3, realpath } from "node:fs/promises";
-import { basename, dirname as dirname2, isAbsolute as isAbsolute3, join as join2, relative as relative2 } from "node:path";
+import { basename, dirname as dirname3, isAbsolute as isAbsolute3, join as join2, relative as relative2 } from "node:path";
 
 // src/runtime/sources.ts
-import { createHash as createHash9 } from "node:crypto";
+import { createHash as createHash12 } from "node:crypto";
 import { isAbsolute as isAbsolute2, relative, resolve as resolve4, sep } from "node:path";
 
 // src/domain/routing.ts
-import { createHash as createHash8 } from "node:crypto";
+import { createHash as createHash11 } from "node:crypto";
+
+// src/domain/money.ts
+var PLACES2 = 12;
+var SCALE2 = 10n ** BigInt(PLACES2);
+var DECIMAL = /^(?:0|[1-9]\d{0,11})(?:\.\d{1,12})?$/;
+var notExact = () => new InferenceError("PROVIDER_CONTRACT_CHANGED", "An amount is not an exact non-negative decimal with at most 12 fractional digits.", "Round a finer provider price up with roundUp before it becomes a quote or a charge, and update the adapter.");
+function money(amount, currency = "USD") {
+  if (!DECIMAL.test(amount)) throw notExact();
+  const [whole, fraction = ""] = amount.split(".");
+  return { currency, units: BigInt(whole) * SCALE2 + BigInt(fraction.padEnd(PLACES2, "0")) };
+}
+function roundUp(amount, places = PLACES2, currency = "USD") {
+  if (!Number.isInteger(places) || places < 0 || places > PLACES2) throw new RangeError("places must be an integer from 0 to 12");
+  if (!/^(?:0|[1-9]\d{0,11})(?:\.\d+)?$/.test(amount)) throw notExact();
+  const [whole, fraction = ""] = amount.split(".");
+  const kept = fraction.slice(0, places);
+  const dropped = /[1-9]/.test(fraction.slice(places));
+  const units2 = (BigInt(whole) * 10n ** BigInt(places) + BigInt(kept.padEnd(places, "0") || "0") + (dropped ? 1n : 0n)) * 10n ** BigInt(PLACES2 - places);
+  return { currency, units: units2 };
+}
+var zero = (currency = "USD") => ({ currency, units: 0n });
+function format(value) {
+  const whole = value.units / SCALE2;
+  const fraction = (value.units % SCALE2).toString().padStart(PLACES2, "0").replace(/0+$/, "");
+  return fraction ? `${whole}.${fraction}` : `${whole}`;
+}
+var same = (a, b) => {
+  if (a.currency !== b.currency) throw new RangeError(`cannot combine ${a.currency} with ${b.currency}`);
+};
+function add(a, b) {
+  same(a, b);
+  return { currency: a.currency, units: a.units + b.units };
+}
+function compare(a, b) {
+  same(a, b);
+  return a.units < b.units ? -1 : a.units > b.units ? 1 : 0;
+}
+var min = (a, b) => compare(a, b) <= 0 ? a : b;
+var sum = (values, currency = "USD") => values.reduce(add, zero(currency));
+
+// src/domain/accounting.ts
+function inputTokenRange(request3) {
+  if (typeof request3.bytes !== "number" || !Number.isFinite(request3.bytes) || request3.bytes < 0) return void 0;
+  const max = Math.ceil(request3.bytes);
+  const min2 = typeof request3.codePoints === "number" && Number.isFinite(request3.codePoints) && request3.codePoints >= 0 ? Math.min(max, Math.ceil(request3.codePoints / 6)) : max;
+  return { min: min2, max };
+}
+function serializedRequest(body, outputTokens) {
+  const text4 = new TextDecoder("utf-8", { fatal: true }).decode(body);
+  return { bytes: body.byteLength, codePoints: [...text4].length, outputTokens };
+}
+function tokenPrice(pricing, inputTokens, outputTokens = 0) {
+  if (!Number.isFinite(inputTokens) || inputTokens < 0 || !Number.isFinite(outputTokens) || outputTokens < 0)
+    throw new RangeError("token counts must be finite and non-negative");
+  let at18 = pricing.perRequest === void 0 ? 0n : money(pricing.perRequest).units * 1000000n;
+  if (pricing.perMillionInputTokens !== void 0) at18 += money(pricing.perMillionInputTokens).units * BigInt(Math.ceil(inputTokens));
+  if (pricing.perMillionOutputTokens !== void 0) at18 += money(pricing.perMillionOutputTokens).units * BigInt(Math.ceil(outputTokens));
+  const units2 = (at18 + 999999n) / 1000000n;
+  return format({ currency: "USD", units: units2 });
+}
 
 // src/domain/registry.ts
 var OPERATION_MODULE = { extract: "extractions", decide: "decisions", read: "understanding" };
@@ -31479,6 +35970,7 @@ var RouteCapability = strictObject2({
     textWithDocument: boolean4().nullable().describe("Whether substantive text state can accompany a document.")
   }),
   maxRequestBytes: number4().int().positive().nullable(),
+  maxOutputTokens: number4().int().positive().describe("The output token ceiling the adapter enforces in the request and every quote reserves."),
   effectiveContextTokens: number4().int().positive().nullable().describe("null: not reviewed for this endpoint."),
   contextAllowance: strictObject2({
     tokens: number4().int().nonnegative().describe("Tokens the endpoint's own prompt template and overhead add to every request."),
@@ -31489,13 +35981,22 @@ var RouteCapability = strictObject2({
   questionTypes: array2(string4()).max(8).describe("Documented question kinds, for decision routes."),
   nullThreshold: strictObject2({ supported: boolean4().nullable(), unsupportedOn: array2(string4()).max(8) }),
   pricing: strictObject2({
-    revision: string4().max(64),
+    revision: string4().min(1).max(64),
+    source: string4().min(1).max(8).describe("The id of the reviewed source in the fixture's sources that supports this price."),
     currency: literal2("USD"),
     perRequest: Decimal.optional(),
     perMillionInputTokens: Decimal.optional(),
     perMillionOutputTokens: Decimal.optional(),
     upperBound: boolean4().describe("For a per-request price only: true when that price is the whole charge. It never makes a per-token price a ceiling."),
     ceiling: strictObject2({ amount: Decimal, source: string4().min(1).max(256).describe("Where the gateway documents this maximum, such as a source id in `sources`.") }).optional().describe("A provider-documented maximum charge per request. Without it a per-token price is an estimate.")
+  }).superRefine((pricing, context) => {
+    if (pricing.perRequest === void 0 && pricing.perMillionInputTokens === void 0 && pricing.perMillionOutputTokens === void 0)
+      context.addIssue({ code: "custom", message: "a price must define perRequest, perMillionInputTokens or perMillionOutputTokens" });
+    const rates = [pricing.perRequest, pricing.perMillionInputTokens, pricing.perMillionOutputTokens].filter((value) => value !== void 0);
+    if (rates.length > 0 && rates.every((value) => /^0(?:\.0+)?$/.test(value)))
+      context.addIssue({ code: "custom", message: "a price must have a positive USD rate, never a zero placeholder" });
+    if (pricing.ceiling !== void 0 && /^0(?:\.0+)?$/.test(pricing.ceiling.amount))
+      context.addIssue({ code: "custom", message: "a documented ceiling must be a positive USD amount" });
   }).nullable().describe("null: no price in the reviewed sources."),
   zdr: _enum2(["supported", "unsupported", "unknown"]),
   canary: strictObject2({
@@ -31509,27 +36010,34 @@ var RouteCapability = strictObject2({
   }).describe("The opt-in compatibility canary against the live Models gateway (scripts/canary-*.ts). A route is enabled only after it passed."),
   notes: array2(string4().max(512)).max(8)
 });
-var CapabilityFixture = strictObject2({
+var CapabilityFixtureMeta = strictObject2({
   schemaVersion: literal2(1),
   provider: literal2("models"),
   revision: string4().max(64),
   reviewedOn: iso_exports2.date(),
   basis: literal2("documentation"),
-  verified: literal2(false),
+  verified: boolean4().describe("True only when the fixture's provider facts and prices were independently verified. The built-in fixture stays false."),
   notice: string4().max(1024),
-  sources: array2(strictObject2({ id: string4().max(8), title: string4().max(256), url: url2() })).max(16),
-  catalog: strictObject2({ checkedOn: iso_exports2.date().nullable(), status: _enum2(["not_checked", "in_step", "drift"]) }).describe("The last comparison with the Models model catalogue (catalog.ts). Drift is reported, never acted on: a new model is a disabled candidate."),
-  routes: array2(RouteCapability).max(32).superRefine((routes, context) => {
-    for (const route of routes) {
-      if (route.enabled && route.canary.status !== "passed") context.addIssue({ code: "custom", message: `${route.model} is enabled without a passed compatibility canary` });
-      if (route.enabled && (route.canary.reports === void 0 || route.canary.wireRevision === void 0))
-        context.addIssue({ code: "custom", message: `${route.model} is enabled without its canary reports and wire revision` });
-      const prefix = route.operation === "extract" ? "extractions-" : route.operation === "decide" ? "decisions-" : void 0;
-      const reports = route.canary.reports;
-      if (reports && (prefix === void 0 || !reports.request.startsWith(prefix) || !reports.malformed.startsWith(prefix)))
-        context.addIssue({ code: "custom", message: `${route.model}'s canary reports are not from its own endpoint (${prefix ?? "none"})` });
-    }
-  })
+  sources: array2(strictObject2({ id: string4().max(8), title: string4().min(1).max(256), url: url2() })).max(16),
+  catalog: strictObject2({ checkedOn: iso_exports2.date().nullable(), status: _enum2(["not_checked", "in_step", "drift"]) }).describe("The last comparison with the Models model catalogue (catalog.ts). Drift is reported, never acted on: a new model is a disabled candidate.")
+});
+var CapabilityFixture = CapabilityFixtureMeta.extend({ routes: array2(RouteCapability).max(32) }).superRefine((fixture, context) => {
+  const sourceIds = new Set(fixture.sources.map((source2) => source2.id));
+  if (sourceIds.size !== fixture.sources.length) context.addIssue({ code: "custom", message: "fixture source ids must be unique", path: ["sources"] });
+  fixture.routes.forEach((route, index) => {
+    if (route.enabled && route.canary.status !== "passed")
+      context.addIssue({ code: "custom", message: `${route.model} is enabled without a passed compatibility canary`, path: ["routes", index] });
+    if (route.enabled && (route.canary.reports === void 0 || route.canary.wireRevision === void 0))
+      context.addIssue({ code: "custom", message: `${route.model} is enabled without its canary reports and wire revision`, path: ["routes", index] });
+    const prefix = route.operation === "extract" ? "extractions-" : route.operation === "decide" ? "decisions-" : void 0;
+    const reports = route.canary.reports;
+    if (reports && (prefix === void 0 || !reports.request.startsWith(prefix) || !reports.malformed.startsWith(prefix)))
+      context.addIssue({ code: "custom", message: `${route.model}'s canary reports are not from its own endpoint (${prefix ?? "none"})`, path: ["routes", index] });
+    if (route.pricing && !sourceIds.has(route.pricing.source))
+      context.addIssue({ code: "custom", message: `${route.model}'s price names source ${route.pricing.source}, which is not in the fixture sources`, path: ["routes", index, "pricing", "source"] });
+    if (route.pricing?.ceiling && !sourceIds.has(route.pricing.ceiling.source))
+      context.addIssue({ code: "custom", message: `${route.model}'s ceiling names source ${route.pricing.ceiling.source}, which is not in the fixture sources`, path: ["routes", index, "pricing", "ceiling", "source"] });
+  });
 });
 var CHAT = "POST /v1/chat/completions";
 var SYSTEMONE = "POST /v1/systemone";
@@ -31542,7 +36050,7 @@ var MODELS_CAPABILITIES = CapabilityFixture.parse({
   reviewedOn: "2026-12-18",
   basis: "documentation",
   verified: false,
-  notice: "Reviewed against the Models gateway contract on 2026-12-18: chat completions with response_format json_schema for extraction and POST /v1/systemone for bounded decisions. Every call routes through Models under the deployment no-training floor, optional zdr_only policy, budgets and cost.line@2 metering. A route is enabled only after its compatibility canary has passed.",
+  notice: "Reviewed against the Models gateway contract on 2026-12-18: chat completions with response_format json_schema for extraction and POST /v1/systemone for bounded decisions. Every call routes through Models under the deployment no-training floor, optional zdr_only policy, budgets and cost.line@2 metering. A route is enabled only after its compatibility canary has passed. This built-in fixture is documentation-derived and unverified; its prices, and estimate-only or stale prices, never authorise a charge.",
   sources: [
     { id: "M1", title: "Models dialect and fidelity guide", url: "https://models.example.com/docs/dialects" },
     { id: "M2", title: "Models data policy", url: "https://models.example.com/docs/data-policy" },
@@ -31562,13 +36070,14 @@ var MODELS_CAPABILITIES = CapabilityFixture.parse({
       enabled: true,
       inputs: { text: true, images: null, pdf: null, textWithDocument: null },
       maxRequestBytes: 16 * 1024 * 1024,
+      maxOutputTokens: 4096,
       effectiveContextTokens: 1e6,
       contextAllowance: null,
       fieldTypes: ["text", "number", "date", "time", "datetime", "list"],
       listItemTypes: ["text"],
       questionTypes: [],
       nullThreshold: { supported: true, unsupportedOn: ["list"] },
-      pricing: { revision: "models-catalog-2026-12-16", currency: "USD", perMillionInputTokens: "0.12", perMillionOutputTokens: "0.48", upperBound: false },
+      pricing: { revision: "models-catalog-2026-12-16", source: "M3", currency: "USD", perMillionInputTokens: "0.12", perMillionOutputTokens: "0.48", upperBound: false },
       zdr: "supported",
       canary: {
         status: "passed",
@@ -31578,8 +36087,8 @@ var MODELS_CAPABILITIES = CapabilityFixture.parse({
       },
       notes: [
         "Schema-constrained extraction over Models chat completions with response_format json_schema.",
-        "Works with any Models text model, including self-hosted compatible vLLM endpoints behind Models routing.",
-        "A size cap keeps the whole request within 16 MiB; no PDF input is adopted on this route."
+        "This version enables only this reviewed deepseek-v4.1-flash text route; other models, including BYOK/vLLM endpoints, remain unconfirmed and disabled until reviewed canaries and prices exist.",
+        "A size cap keeps the whole request within 16 MiB; output is capped at 4096 tokens per call; no PDF input is adopted on this route."
       ]
     },
     {
@@ -31594,6 +36103,7 @@ var MODELS_CAPABILITIES = CapabilityFixture.parse({
       enabled: false,
       inputs: { text: true, images: NO_IMAGES, pdf: null, textWithDocument: null },
       maxRequestBytes: null,
+      maxOutputTokens: 4096,
       effectiveContextTokens: null,
       contextAllowance: null,
       fieldTypes: ["text", "number", "date", "time", "datetime", "list"],
@@ -31603,7 +36113,7 @@ var MODELS_CAPABILITIES = CapabilityFixture.parse({
       pricing: null,
       zdr: "unknown",
       canary: NOT_RUN,
-      notes: ["A self-hosted compatible vLLM endpoint example behind Models BYOK routing. Enable it after a compatible canary passes."]
+      notes: ["Unconfirmed and disabled example of a self-hosted compatible vLLM endpoint behind Models BYOK routing. No compatibility canary has passed and no price is recorded; it is unavailable until both are reviewed and its profile remains ineligible."]
     },
     {
       id: "models:decide:jev-1.14",
@@ -31617,13 +36127,14 @@ var MODELS_CAPABILITIES = CapabilityFixture.parse({
       enabled: true,
       inputs: { text: true, images: NO_IMAGES, pdf: null, textWithDocument: null },
       maxRequestBytes: null,
+      maxOutputTokens: 4096,
       effectiveContextTokens: 64e3,
       contextAllowance: { tokens: 0, source: "Models catalogue" },
       fieldTypes: [],
       listItemTypes: [],
       questionTypes: ["noul", "choice", "score"],
       nullThreshold: { supported: null, unsupportedOn: [] },
-      pricing: { revision: "models-catalog-2026-12-16", currency: "USD", perMillionInputTokens: "0.042", perMillionOutputTokens: "0", upperBound: false },
+      pricing: { revision: "models-catalog-2026-12-16", source: "M3", currency: "USD", perMillionInputTokens: "0.042", perMillionOutputTokens: "0", upperBound: false },
       zdr: "supported",
       canary: {
         status: "passed",
@@ -31643,10 +36154,888 @@ function fixtureAgeDays(fixture, now) {
   return Math.max(0, Math.floor((now.getTime() - reviewed) / 864e5));
 }
 var STALE_AFTER_DAYS = 30;
+function pricingIsUpperBound(pricing) {
+  const perToken = pricing.perMillionInputTokens !== void 0 || pricing.perMillionOutputTokens !== void 0;
+  return perToken ? pricing.ceiling !== void 0 : pricing.upperBound === true;
+}
+function pricingUpperBound(pricing) {
+  if (!pricing || !pricingIsUpperBound(pricing)) return void 0;
+  return pricing.ceiling !== void 0 ? format(money(pricing.ceiling.amount)) : tokenPrice(pricing, 0);
+}
+var positiveAmount = (value) => {
+  try {
+    return money(value).units > 0n;
+  } catch {
+    return false;
+  }
+};
+function basePriceProblems(route, fixture, now, requireUpperBound) {
+  if (!route.pricing) return [`no price is recorded for ${route.model} in the reviewed sources`];
+  const pricing = route.pricing;
+  const problems = [];
+  const ageDays = fixtureAgeDays(fixture, now);
+  if (ageDays > STALE_AFTER_DAYS)
+    problems.push(`the fixture price for ${route.model} is stale: last reviewed on ${fixture.reviewedOn}, ${ageDays} days ago, beyond the ${STALE_AFTER_DAYS}-day limit`);
+  if (requireUpperBound && !pricingIsUpperBound(pricing))
+    problems.push(`the price for ${route.model} is only an estimate, not an exact upper bound or provider-documented ceiling`);
+  const rates = [pricing.perRequest, pricing.perMillionInputTokens, pricing.perMillionOutputTokens].filter((value) => value !== void 0);
+  const bound = requireUpperBound && pricingIsUpperBound(pricing) ? pricingUpperBound(pricing) : void 0;
+  if (rates.length === 0 || !rates.some(positiveAmount) || bound !== void 0 && !positiveAmount(bound))
+    problems.push(`the price for ${route.model} is not a positive USD amount, so it cannot authorise a charge`);
+  return problems;
+}
+function priceProblems(route, fixture, now) {
+  if (!route.pricing) return [`no price is recorded for ${route.model} in the reviewed sources`];
+  const problems = [];
+  if (fixture.verified !== true) problems.push(`the price for ${route.model} is documentation-derived and not verified against the provider`);
+  problems.push(...basePriceProblems(route, fixture, now, true));
+  return problems;
+}
+function unhostedPriceProblems(_route, _fixture, _now) {
+  return [];
+}
+
+// src/provider/decisions.ts
+import { createHash as createHash9 } from "node:crypto";
+
+// src/domain/json.ts
+var JsonNumber = class {
+  constructor(text4) {
+    this.text = text4;
+  }
+  text;
+  /** The number as a float, for values that are not money (a probability, an offset). */
+  get value() {
+    return Number(this.text);
+  }
+};
+var MAX_DEPTH = 64;
+var NUMBER2 = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
+var STRING = /"(?:[^"\\]|\\["\\/bfnrt]|\\u[0-9a-fA-F]{4})*"/y;
+var malformed2 = (what) => new InferenceError("PROVIDER_CONTRACT_CHANGED", `The Models answer is not valid JSON: ${what}.`);
+function parseJson2(text4) {
+  let at = 0;
+  const space = () => {
+    while (at < text4.length && (text4[at] === " " || text4[at] === "	" || text4[at] === "\n" || text4[at] === "\r")) at++;
+  };
+  const value = (depth) => {
+    if (depth > MAX_DEPTH) throw malformed2("nested too deeply");
+    space();
+    const char = text4[at];
+    if (char === "{") {
+      at++;
+      const entries2 = /* @__PURE__ */ new Map();
+      space();
+      if (text4[at] === "}") {
+        at++;
+        return {};
+      }
+      for (; ; ) {
+        space();
+        const key = string5();
+        if (entries2.has(key)) throw malformed2("a duplicate key");
+        space();
+        if (text4[at++] !== ":") throw malformed2("a missing colon");
+        entries2.set(key, value(depth + 1));
+        space();
+        const next = text4[at++];
+        if (next === "}") return Object.fromEntries(entries2);
+        if (next !== ",") throw malformed2("a missing comma");
+      }
+    }
+    if (char === "[") {
+      at++;
+      const array3 = [];
+      space();
+      if (text4[at] === "]") {
+        at++;
+        return array3;
+      }
+      for (; ; ) {
+        array3.push(value(depth + 1));
+        space();
+        const next = text4[at++];
+        if (next === "]") return array3;
+        if (next !== ",") throw malformed2("a missing comma");
+      }
+    }
+    if (char === '"') return string5();
+    if (text4.startsWith("true", at)) {
+      at += 4;
+      return true;
+    }
+    if (text4.startsWith("false", at)) {
+      at += 5;
+      return false;
+    }
+    if (text4.startsWith("null", at)) {
+      at += 4;
+      return null;
+    }
+    NUMBER2.lastIndex = at;
+    const number5 = NUMBER2.exec(text4);
+    if (number5) {
+      at += number5[0].length;
+      return new JsonNumber(number5[0]);
+    }
+    throw malformed2("an unexpected character");
+  };
+  const string5 = () => {
+    STRING.lastIndex = at;
+    const match = STRING.exec(text4);
+    if (!match) throw malformed2("a malformed string");
+    at += match[0].length;
+    try {
+      return JSON.parse(match[0]);
+    } catch {
+      throw malformed2("a malformed string");
+    }
+  };
+  const result = value(0);
+  space();
+  if (at !== text4.length) throw malformed2("trailing content");
+  return result;
+}
+function decimalOf(number5) {
+  const match = /^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(number5.text);
+  if (!match || match[1] === "-") return void 0;
+  const digits = `${match[2]}${match[3] ?? ""}`;
+  const exponent = Number(match[4] ?? "0") - (match[3]?.length ?? 0);
+  if (!Number.isSafeInteger(exponent) || Math.abs(exponent) > 400) return void 0;
+  const whole = exponent >= 0 ? digits + "0".repeat(exponent) : digits.length > -exponent ? digits.slice(0, exponent) : "0";
+  const fraction = exponent >= 0 ? "" : digits.length > -exponent ? digits.slice(exponent) : digits.padStart(-exponent, "0");
+  const trimmedWhole = whole.replace(/^0+(?=\d)/, "");
+  const trimmedFraction = fraction.replace(/0+$/, "");
+  return trimmedFraction ? `${trimmedWhole}.${trimmedFraction}` : trimmedWhole;
+}
+
+// src/provider/wire.ts
+var isObject3 = (value) => typeof value === "object" && value !== null && !Array.isArray(value) && !(value instanceof JsonNumber);
+var entries = (object2) => new Map(Object.entries(object2));
+var REQUEST_ID2 = /^[A-Za-z0-9._:-]{1,256}$/;
+var answeredBy = (model, route) => {
+  if (typeof model !== "string") return false;
+  if (model === route.model || route.canonicalSlug !== null && model === route.canonicalSlug) return true;
+  const tail = (value) => value.slice(value.lastIndexOf("/") + 1);
+  return model === tail(route.model) || route.canonicalSlug !== null && model === tail(route.canonicalSlug);
+};
+function probabilityOf(value, what, fail3) {
+  if (value === void 0 || value === null) return void 0;
+  if (!(value instanceof JsonNumber) || !Number.isFinite(value.value) || value.value < 0 || value.value > 1) throw fail3(`${what} is not a probability`);
+  return value.value;
+}
+function exactProbabilityOf(value, what, fail3) {
+  if (value === void 0 || value === null) return void 0;
+  const text4 = value instanceof JsonNumber ? decimalOf(value) : void 0;
+  if (text4 === void 0 || !isPlain(text4) || units(text4) > ONE) throw fail3(`${what} is not a probability`);
+  return text4;
+}
+function countOf2(value, what, fail3) {
+  if (value === void 0 || value === null) return void 0;
+  if (!(value instanceof JsonNumber) || !/^(?:0|[1-9]\d{0,15})$/.test(value.text) || !Number.isSafeInteger(value.value)) throw fail3(`${what} is not a count`);
+  return value.value;
+}
+function amountOf(value, what, fail3) {
+  if (value === void 0 || value === null) return void 0;
+  const decimal2 = value instanceof JsonNumber ? decimalOf(value) : void 0;
+  if (decimal2 === void 0 || !/^\d{1,12}(?:\.\d+)?$/.test(decimal2)) throw fail3(`${what} is not a non-negative amount`);
+  return format(roundUp(decimal2, 12));
+}
+function usageOf(raw, fail3) {
+  if (raw === void 0 || raw === null) return { charges: [], costStatus: "unknown" };
+  if (!isObject3(raw)) throw fail3("usage is not an object");
+  const usage = entries(raw);
+  const cost2 = amountOf(usage.get("cost"), "usage.cost", fail3);
+  const inputTokens = countOf2(usage.get("input_tokens"), "usage.input_tokens", fail3);
+  const promptTokens = countOf2(usage.get("prompt_tokens"), "usage.prompt_tokens", fail3);
+  if (inputTokens !== void 0 && promptTokens !== void 0 && inputTokens !== promptTokens) throw fail3("usage has contradictory input token counts");
+  const outputTokens = countOf2(usage.get("output_tokens"), "usage.output_tokens", fail3);
+  const completionTokens = countOf2(usage.get("completion_tokens"), "usage.completion_tokens", fail3);
+  if (outputTokens !== void 0 && completionTokens !== void 0 && outputTokens !== completionTokens) throw fail3("usage has contradictory output token counts");
+  const measuredInput = inputTokens ?? promptTokens;
+  const measuredOutput = outputTokens ?? completionTokens;
+  for (const name of ["state_tokens", "image_tokens", "schema_tokens", "passes"]) countOf2(usage.get(name), `usage.${name}`, fail3);
+  const byok = usage.get("is_byok");
+  if (byok !== void 0 && byok !== null && typeof byok !== "boolean") throw fail3("usage.is_byok is not a boolean");
+  const router = usage.get("router");
+  if (router !== void 0 && router !== null && !isObject3(router)) throw fail3("usage.router is not an object");
+  if (isObject3(router)) {
+    const routerValue = entries(router);
+    const tokens = routerValue.get("tokens");
+    if (tokens !== void 0 && tokens !== null) {
+      if (!isObject3(tokens)) throw fail3("usage.router.tokens is not an object");
+      const routerTokens = entries(tokens);
+      const routerInput = countOf2(routerTokens.get("input"), "usage.router.tokens.input", fail3);
+      const routerOutput = countOf2(routerTokens.get("output"), "usage.router.tokens.output", fail3);
+      if (routerInput !== void 0 && measuredInput !== void 0 && routerInput !== measuredInput) throw fail3("usage.router.tokens.input contradicts usage input tokens");
+      if (routerOutput !== void 0 && measuredOutput !== void 0 && routerOutput !== measuredOutput) throw fail3("usage.router.tokens.output contradicts usage output tokens");
+    }
+  }
+  const details = usage.get("cost_details");
+  if (details !== void 0 && details !== null && !isObject3(details)) throw fail3("usage.cost_details is not an object");
+  const upstream = isObject3(details) ? amountOf(entries(details).get("upstream_inference_cost"), "usage.cost_details.upstream_inference_cost", fail3) : void 0;
+  const charges = [
+    ...cost2 !== void 0 ? [{ party: "platform", currency: "USD", amount: cost2, basis: "reported" }] : [],
+    ...byok === true && upstream !== void 0 ? [{ party: "upstream", currency: "USD", amount: upstream, basis: "reported" }] : []
+  ];
+  return {
+    charges,
+    ...measuredInput !== void 0 ? { inputTokens: measuredInput } : {},
+    ...measuredOutput !== void 0 ? { outputTokens: measuredOutput } : {},
+    // Under BYOK without a reported upstream amount, part of the cost is unknown.
+    costStatus: cost2 === void 0 || byok === true && upstream === void 0 ? "unknown" : "known"
+  };
+}
+function quoteOf(route, input) {
+  const pricing = route.pricing;
+  if (!pricing) return { kind: "unavailable" };
+  const hasInput = pricing.perMillionInputTokens !== void 0;
+  const hasOutput = pricing.perMillionOutputTokens !== void 0;
+  const perToken = hasInput || hasOutput;
+  if (perToken && pricing.ceiling !== void 0) return { kind: "upper_bound", amount: format(money(pricing.ceiling.amount)) };
+  if (perToken) {
+    const tokens = inputTokenRange(input);
+    const output = input.outputTokens;
+    if (hasInput && tokens === void 0 || hasOutput && (typeof output !== "number" || !Number.isFinite(output) || output < 0))
+      return { kind: "unavailable" };
+    return {
+      kind: "estimate",
+      amount: tokenPrice(pricing, hasInput ? tokens.max : 0, hasOutput ? Math.ceil(output) : 0)
+    };
+  }
+  return {
+    kind: pricing.upperBound ? "upper_bound" : "estimate",
+    amount: tokenPrice(pricing, 0)
+  };
+}
+
+// src/provider/decisions.ts
+var DECISIONS_PATH = "/v1/systemone";
+var WIRE_REVISION = "models-systemone-2026-12-18.1";
+var changed = (what) => new InferenceError("PROVIDER_CONTRACT_CHANGED", `Models' decision answer does not match the reviewed contract (${WIRE_REVISION}): ${what}.`);
+var unsupported = (what) => new InferenceError("CAPABILITY_UNSUPPORTED", what);
+var SUM_TOLERANCE = ONE / 1000000000n;
+var MEAN_TOLERANCE = ONE / 1000000n;
+var probabilityOf2 = (value, what) => exactProbabilityOf(value, what, changed);
+function prepare2(raw, config3) {
+  const input = raw;
+  let questions = input.questions;
+  let resolvedSet;
+  if (input.questionSet !== void 0) {
+    const set2 = questionSetOf(config3, input.questionSet);
+    if (!set2) throw unsupported(`There is no question set named ${input.questionSet} in the trusted options.`);
+    questions = set2.questions;
+    resolvedSet = { name: input.questionSet, digest: questionSetDigest(set2) };
+  }
+  const name = input.acceptanceProfile ?? REVIEW_PROFILE;
+  const profile = name === REVIEW_PROFILE ? REVIEW_FIRST : acceptanceProfileOf(config3, name);
+  if (!profile) throw unsupported(`There is no acceptance profile named ${name} in the trusted options.`);
+  return { ...input, resolvedQuestions: questions ?? {}, ...resolvedSet ? { resolvedSet } : {}, resolvedProfile: { name, profile } };
+}
+function request(raw, source2, route) {
+  const input = raw;
+  if (source2.modality !== "text") throw unsupported(`Decisions in this version take text only, not ${source2.mimeType}.`);
+  for (const question of Object.values(input.resolvedQuestions))
+    if (!route.questionTypes.includes(question.type) || !IMPLEMENTED_QUESTION_TYPES.includes(question.type)) throw unsupported(`${route.model} does not take ${question.type} questions in this version.`);
+  const body = {
+    model: route.model,
+    state: source2.text(),
+    questions: wireQuestions(input.resolvedQuestions),
+    max_tokens: route.maxOutputTokens
+  };
+  const prompt2 = new TextEncoder().encode(JSON.stringify({ state: body.state, questions: body.questions })).byteLength;
+  if (route.effectiveContextTokens === null)
+    throw new InferenceError("CONTEXT_LIMIT", `The effective context of ${route.model} on this endpoint has not been reviewed, so a request could be truncated silently; nothing was sent.`, "Use a route whose effective context is reviewed (see inference_capabilities).");
+  if (route.contextAllowance === null)
+    throw new InferenceError("CONTEXT_LIMIT", `${route.model} has no documented template allowance for its effective context, so a request cannot be shown to fit; nothing was sent.`, "Use a route whose effective context and template allowance are reviewed (see inference_capabilities).");
+  const usable = route.effectiveContextTokens - route.contextAllowance.tokens;
+  if (usable <= 0 || prompt2 > usable)
+    throw new InferenceError("CONTEXT_LIMIT", `The state and questions (${prompt2} bytes) may exceed the ${Math.max(usable, 0)} tokens left of the ${route.effectiveContextTokens}-token effective context of ${route.model} after its template allowance; the end of the source would not be read.`);
+  const bytes = new TextEncoder().encode(JSON.stringify(body));
+  if (route.maxRequestBytes !== null && bytes.byteLength > route.maxRequestBytes) throw new InferenceError("CONTEXT_LIMIT", `The request is larger than the ${route.maxRequestBytes} bytes ${route.model} takes.`);
+  return { path: DECISIONS_PATH, body: bytes };
+}
+var quote = (route, source2, input) => {
+  const built = request(input, source2, route);
+  return quoteOf(route, serializedRequest(built.body, route.maxOutputTokens));
+};
+function distributionOf(value, labels, what, keyOf = (key) => labels.includes(key) ? key : void 0) {
+  if (value === void 0 || value === null) return void 0;
+  if (!isObject3(value)) throw changed(`${what}.probabilities is not an object`);
+  const out = /* @__PURE__ */ new Map();
+  let total = 0n;
+  for (const [key, probability3] of entries(value)) {
+    const label = keyOf(key);
+    if (label === void 0 || out.has(label)) throw changed(`${what}.probabilities names a label that was not asked`);
+    const p = probabilityOf2(probability3, `${what}.probabilities`);
+    if (p === void 0) throw changed(`${what}.probabilities has an entry with no probability`);
+    out.set(label, p);
+    total += units(p);
+  }
+  if (total > ONE + SUM_TOLERANCE) throw changed(`${what}.probabilities totals more than 1`);
+  return Object.fromEntries(out);
+}
+var levelAt = (levels) => (key) => /^(?:0|[1-9]\d{0,3})$/.test(key) ? levels[Number(key)] : void 0;
+var ANSWER_KEYS = /* @__PURE__ */ new Set(["type", "noul", "choice", "score", "probabilities", "legend", "confidence", "truncated", "message", "reason"]);
+function answerOf(key, question, raw, warnings) {
+  const what = `answers.${key}`;
+  if (!isObject3(raw)) throw changed(`${what} is missing or not an object`);
+  const answer = entries(raw);
+  const unknown3 = [...answer.keys()].filter((name) => !ANSWER_KEYS.has(name));
+  if (unknown3.length > 8) throw changed(`${what} has too many unknown keys`);
+  if (unknown3.length) warnings.push(`${what}: ${unknown3.length} unknown key(s) ignored`);
+  const truncatedRaw = answer.get("truncated");
+  if (truncatedRaw !== void 0 && truncatedRaw !== null && typeof truncatedRaw !== "boolean") throw changed(`${what}.truncated is not a boolean`);
+  const truncated = truncatedRaw === true;
+  const confidence = probabilityOf2(answer.get("confidence"), `${what}.confidence`);
+  const type = answer.get("type");
+  if (type !== question.type && type !== "refusal") throw changed(`${what}.type is not ${question.type} or refusal`);
+  if (type === "refusal") {
+    if (["noul", "choice", "score", "probabilities"].some((name) => answer.get(name) !== void 0 && answer.get(name) !== null)) throw changed(`${what} both refuses and answers`);
+    const reason = answer.get("reason") ?? answer.get("message");
+    if (reason !== void 0 && reason !== null && (typeof reason !== "string" || reason.length > 1e3)) throw changed(`${what} refusal reason is not bounded text`);
+    const refusal3 = typeof reason === "string" ? { reason } : {};
+    const extra = confidence !== void 0 ? { confidence } : {};
+    if (question.type === "score") return { truncated, answer: { type: "score", levels: question.levels.map((level) => level.id), refusal: refusal3, ...extra } };
+    if (question.type === "choice") return { truncated, answer: { type: "choice", refusal: refusal3, ...extra } };
+    if (question.type === "noul") return { truncated, answer: { type: "noul", refusal: refusal3, ...extra } };
+    throw unsupported("Box questions are not supported in this version.");
+  }
+  switch (question.type) {
+    case "noul": {
+      const probability3 = probabilityOf2(answer.get("noul"), `${what}.noul`);
+      if (probability3 === void 0) throw changed(`${what}.noul is missing`);
+      return { truncated, answer: { type: "noul", probability: probability3, ...confidence !== void 0 ? { confidence } : {} } };
+    }
+    case "choice": {
+      const labels = question.options.map((option2) => option2.id);
+      const choice = answer.get("choice");
+      if (typeof choice !== "string" || !labels.includes(choice)) throw changed(`${what}.choice is not one of the options`);
+      const distribution2 = distributionOf(answer.get("probabilities"), labels, what);
+      return { truncated, answer: { type: "choice", choice, ...distribution2 ? { distribution: distribution2 } : {}, ...confidence !== void 0 ? { confidence } : {} } };
+    }
+    case "score": {
+      const levels = question.levels.map((level) => level.id);
+      const score = answer.get("score");
+      const expected = score instanceof JsonNumber ? decimalOf(score) : void 0;
+      if (expected === void 0 || !isPlain(expected) || units(expected) > BigInt(levels.length - 1) * ONE) throw changed(`${what}.score is not a position on the rubric`);
+      const distribution2 = distributionOf(answer.get("probabilities"), levels, what, levelAt(levels));
+      const legend = answer.get("legend");
+      if (legend !== void 0 && legend !== null) {
+        if (!isObject3(legend)) throw changed(`${what}.legend is not an object`);
+        const sent = question.levels.map((level) => level.description);
+        const echoed = entries(legend);
+        if (echoed.size !== sent.length || sent.some((description2, index) => echoed.get(String(index)) !== description2)) throw changed(`${what}.legend is not the levels that were sent`);
+      }
+      if (distribution2 && Object.keys(distribution2).length === levels.length) {
+        const reported = new Map(Object.entries(distribution2));
+        const total = levels.reduce((sum2, level) => sum2 + units(reported.get(level) ?? "0"), 0n);
+        const mean = levels.reduce((sum2, level, index) => sum2 + BigInt(index) * units(reported.get(level) ?? "0"), 0n);
+        const gap = (a, b) => a > b ? a - b : b - a;
+        if (gap(total, ONE) <= MEAN_TOLERANCE && gap(mean, units(expected)) > MEAN_TOLERANCE) throw changed(`${what}.score disagrees with its distribution`);
+      }
+      return { truncated, answer: { type: "score", expectedIndex: decimal(units(expected)), levels, ...distribution2 ? { distribution: distribution2 } : {}, ...confidence !== void 0 ? { confidence } : {} } };
+    }
+    case "box":
+      throw unsupported("Box questions are not supported in this version.");
+  }
+}
+var TOP_KEYS = /* @__PURE__ */ new Set(["id", "model", "provider", "answers", "usage", "annotations", "truncated", "api_version", "question_set_digest"]);
+function parse4(response, context) {
+  const input = context.input;
+  const { route } = context;
+  if (!/^application\/json\b/i.test(response.contentType ?? "")) throw changed("the answer is not application/json");
+  let document;
+  try {
+    document = parseJson2(new TextDecoder("utf-8", { fatal: true }).decode(response.body));
+  } catch (error3) {
+    if (error3 instanceof InferenceError) throw error3;
+    throw changed("the answer is not UTF-8");
+  }
+  if (!isObject3(document)) throw changed("the answer is not an object");
+  const top3 = entries(document);
+  const warnings = [];
+  const unknown3 = [...top3.keys()].filter((key) => !TOP_KEYS.has(key));
+  if (unknown3.length > 32) throw changed("too many unknown top-level keys");
+  if (unknown3.length) warnings.push(`${unknown3.length} unknown response key(s) ignored`);
+  const model = top3.get("model");
+  if (model === void 0 || model === null) throw changed("model is missing");
+  if (!answeredBy(model, route)) throw changed("the answer came from another model");
+  const id = top3.get("id");
+  if (id !== void 0 && (typeof id !== "string" || !REQUEST_ID2.test(id))) throw changed("id is not a request id");
+  const provider = top3.get("provider");
+  if (provider !== void 0 && provider !== null && (typeof provider !== "string" || provider.length > 128)) throw changed("provider is not a provider name");
+  const annotations = top3.get("annotations");
+  if (annotations !== void 0 && annotations !== null && (!Array.isArray(annotations) || annotations.length > 256)) throw changed("annotations is not a bounded list");
+  const truncatedTop = top3.get("truncated");
+  if (truncatedTop !== void 0 && truncatedTop !== null && typeof truncatedTop !== "boolean") throw changed("truncated is not a boolean");
+  const answers = top3.get("answers");
+  if (!isObject3(answers)) throw changed("answers is missing or not an object");
+  const answerMap = entries(answers);
+  const asked = new Map(Object.entries(input.resolvedQuestions));
+  if ([...answerMap.keys()].some((key) => !asked.has(key))) throw changed("answers has keys that were not asked");
+  const parsed2 = [...asked].map(([key, question]) => ({ key, question, ...answerOf(key, question, answerMap.get(key), warnings) }));
+  const truncated = truncatedTop === true || parsed2.some((item2) => item2.truncated);
+  const computedDigest = `sha256:${createHash9("sha256").update(canonicalJson(wireQuestions(input.resolvedQuestions))).digest("hex")}`;
+  const answerDigest = top3.get("question_set_digest");
+  if (answerDigest !== void 0 && answerDigest !== null && answerDigest !== computedDigest) throw changed("question_set_digest is not the digest of the questions sent");
+  const out = /* @__PURE__ */ new Map();
+  for (const { key, question, answer } of parsed2) {
+    const acceptance = accept(answer, question, input.resolvedProfile, { model: route.model, adapterRevision: WIRE_REVISION, ...input.resolvedSet ? { questionSet: input.resolvedSet } : {}, truncated });
+    out.set(key, { ...answer, acceptance });
+  }
+  const reasons = /* @__PURE__ */ new Set();
+  for (const answer of out.values()) for (const reason of answer.acceptance.reasons) reasons.add(reason);
+  const required4 = [...out.values()].some((answer) => answer.acceptance.disposition !== "accepted");
+  return {
+    data: {
+      answers: Object.fromEntries(out),
+      ...input.resolvedSet ? { questionSet: { ...input.resolvedSet, digest: computedDigest } } : {},
+      questionSetDigest: computedDigest,
+      acceptanceProfile: { name: input.resolvedProfile.name, mode: input.resolvedProfile.profile.mode }
+    },
+    usage: usageOf(top3.get("usage"), changed),
+    coverage: { status: truncated ? "partial" : "complete", basis: "provided-text", sourceTruncated: false, providerTruncated: truncated, warnings: warnings.slice(0, 32) },
+    review: { required: required4, reasons: [...reasons].sort().slice(0, 64), profileVersion: input.resolvedProfile.name },
+    ...typeof id === "string" ? { providerRequestId: id } : {}
+  };
+}
+var decisionsAdapter = { operation: "decide", revision: WIRE_REVISION, prepare: prepare2, quote, request, parse: parse4 };
+
+// src/provider/extractions.ts
+import { createHash as createHash10 } from "node:crypto";
+var EXTRACTIONS_PATH = "/v1/chat/completions";
+var WIRE_REVISION2 = "models-chat-extraction-2026-12-18.1";
+var changed2 = (what) => new InferenceError("PROVIDER_CONTRACT_CHANGED", `Models' extraction answer does not match the reviewed contract (${WIRE_REVISION2}): ${what}.`);
+var unsupported2 = (what) => new InferenceError("CAPABILITY_UNSUPPORTED", what);
+var sha2563 = (text4) => createHash10("sha256").update(text4).digest("hex");
+function prepare3(raw, config3) {
+  const input = raw;
+  if (input.fieldSet !== void 0) {
+    const set2 = fieldSetOf(config3, input.fieldSet);
+    if (!set2) throw unsupported2(`There is no field set named ${input.fieldSet} in the trusted options.`);
+    const fields = set2.fields;
+    return { ...input, fields, resolvedSet: { name: input.fieldSet, digest: fieldSetDigest(set2) } };
+  }
+  return { ...input, fields: input.fields ?? {} };
+}
+var spanSchema = { type: "array", items: { type: "integer", minimum: 0 }, minItems: 2, maxItems: 2 };
+var nullable3 = (schema) => ({ anyOf: [schema, { type: "null" }] });
+function fieldAnswerSchema(field) {
+  const scalar2 = field.type === "number" ? { type: "number" } : field.type === "list" ? { type: "array", items: { type: "string" }, maxItems: 256 } : { type: "string" };
+  const properties = {
+    value: nullable3(scalar2),
+    confidence: nullable3({ type: "number", minimum: 0, maximum: 1 }),
+    nullProbability: nullable3({ type: "number", minimum: 0, maximum: 1 }),
+    spellingConfidence: nullable3({ type: "number", minimum: 0, maximum: 1 }),
+    guess: nullable3(scalar2),
+    span: nullable3(field.type === "list" ? { type: "null" } : spanSchema),
+    spans: nullable3(field.type === "list" ? { type: "array", items: nullable3(spanSchema), maxItems: 256 } : { type: "null" })
+  };
+  if (field.type === "number") properties["exact"] = nullable3({ type: "string" });
+  return { type: "object", additionalProperties: false, properties, required: ["value", "confidence", "nullProbability", "span"] };
+}
+function imageMime(mimeType) {
+  return mimeType === "image/png" || mimeType === "image/jpeg" || mimeType === "image/webp" ? mimeType : void 0;
+}
+function checkConstraints(input, source2, route) {
+  for (const [key, field] of Object.entries(input.fields)) {
+    if (field.nullThreshold !== void 0 && (route.nullThreshold.supported !== true || route.nullThreshold.unsupportedOn.includes(field.type)))
+      throw unsupported2(`${route.model} does not take a null threshold on the ${field.type} field ${key}.`);
+    if (field.type === "duration") throw unsupported2(`The duration field ${key} is not supported on ${route.model} in this version: its answer is a number in a unit the result cannot carry yet.`);
+    if (field.type === "number" && field.decimals !== void 0 && field.decimals > 6) throw unsupported2(`${route.model} keeps at most 6 decimal places; the field ${key} asks for ${field.decimals}.`);
+  }
+  if (source2.modality === "image") {
+    const images = route.inputs.images;
+    if (!images) throw unsupported2(`${route.model} takes no image.`);
+    if (!images.mimeTypes.includes(source2.mimeType)) throw unsupported2(`${route.model} does not take ${source2.mimeType} images.`);
+    if (images.maxCount !== null && images.maxCount < 1) throw unsupported2(`${route.model} takes no image.`);
+    if (images.maxBytesEach !== null && source2.bytes > images.maxBytesEach) throw new InferenceError("SOURCE_LIMIT", `The image is larger than the ${images.maxBytesEach} bytes ${route.model} takes per image.`);
+    if (images.maxBytesTotal !== null && source2.bytes > images.maxBytesTotal) throw new InferenceError("SOURCE_LIMIT", `The image is larger than the ${images.maxBytesTotal} decoded bytes ${route.model} takes in total.`);
+  } else if (source2.modality === "pdf") {
+    if (!route.inputs.pdf) throw unsupported2(`${route.model} takes no PDF; prepare its text first.`);
+    throw unsupported2(`${route.model} does not take a PDF on the chat extraction dialect in this version; prepare its text first.`);
+  } else if (route.inputs.text !== true) throw unsupported2(`${route.model} takes no text.`);
+}
+function request2(raw, source2, route) {
+  const input = raw;
+  checkConstraints(input, source2, route);
+  const schema = {
+    type: "object",
+    additionalProperties: false,
+    required: ["fields"],
+    properties: {
+      fields: {
+        type: "object",
+        additionalProperties: false,
+        required: Object.keys(input.fields),
+        properties: Object.fromEntries(Object.entries(input.fields).map(([key, field]) => [key, fieldAnswerSchema(field)]))
+      }
+    }
+  };
+  const system = [
+    "Extract the requested fields from the source. Reply with only a JSON object that matches the response schema.",
+    "Use null when the source does not state a field. Never invent a value.",
+    "Copy values from the source; a span is a [start, end] pair of Unicode code point offsets into the source text and its slice must quote the value.",
+    ...input.referenceDate === void 0 ? [] : [`Interpret relative dates against ${input.referenceDate}.`]
+  ].join(" ");
+  const messages = [{ role: "system", content: system }];
+  if (source2.modality === "text") messages.push({ role: "user", content: source2.text() });
+  else {
+    const mime = imageMime(source2.mimeType);
+    if (mime === void 0) throw unsupported2(`${route.model} does not take ${source2.mimeType} files.`);
+    const data = Buffer.from(source2.content()).toString("base64");
+    messages.push({
+      role: "user",
+      content: [
+        { type: "text", text: "Extract the requested fields from this image." },
+        { type: "image_url", image_url: { url: `data:${mime};base64,${data}` } }
+      ]
+    });
+  }
+  const body = {
+    model: route.model,
+    messages,
+    max_tokens: route.maxOutputTokens,
+    response_format: { type: "json_schema", json_schema: { name: "inference_extraction", strict: true, schema } }
+  };
+  const bytes = new TextEncoder().encode(JSON.stringify(body));
+  if (route.maxRequestBytes !== null && bytes.byteLength > route.maxRequestBytes) throw new InferenceError("CONTEXT_LIMIT", `The request is larger than the ${route.maxRequestBytes} bytes ${route.model} takes.`);
+  return { path: EXTRACTIONS_PATH, body: bytes };
+}
+var quote2 = (route, source2, input) => {
+  const built = request2(input, source2, route);
+  return quoteOf(route, serializedRequest(built.body, route.maxOutputTokens));
+};
+var MAX_UNKNOWN = 32;
+var probabilityOf3 = (value, what) => probabilityOf(value, what, changed2);
+var count = (value, what) => countOf2(value, what, changed2);
+var DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+var validDate = (text4) => {
+  const match = DATE.exec(text4);
+  if (!match) return false;
+  const date7 = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  return date7.getUTCFullYear() === Number(match[1]) && date7.getUTCMonth() === Number(match[2]) - 1 && date7.getUTCDate() === Number(match[3]);
+};
+var TIME2 = /^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,9})?)?$/;
+var DATETIME = /^(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,9})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)?$/;
+var DURATION = /^P(?!$)(?:\d+Y)?(?:\d+M)?(?:\d+W)?(?:\d+D)?(?:T(?=\d)(?:\d+H)?(?:\d+M)?(?:\d+(?:\.\d+)?S)?)?$/;
+var quotedText = (text4, evidence) => text4.points.slice(evidence.textRange.start, evidence.textRange.end).join("");
+function spanOf(raw, what, text4) {
+  if (raw === void 0 || raw === null) return void 0;
+  if (!text4) throw changed2(`${what} is a text span, but the source was a file`);
+  let startRaw;
+  let endRaw;
+  if (Array.isArray(raw)) {
+    if (raw.length !== 2) throw changed2(`${what} is not a [start, end] pair`);
+    startRaw = raw[0];
+    endRaw = raw[1];
+  } else if (isObject3(raw)) {
+    const range = raw["textRange"] ?? raw["range"];
+    if (range !== void 0 && range !== null) return spanOf(range, what, text4);
+    startRaw = raw["start"];
+    endRaw = raw["end"];
+  } else throw changed2(`${what} is not a [start, end] pair`);
+  const start = count(startRaw, `${what} start`);
+  const end = count(endRaw, `${what} end`);
+  if (start === void 0 || end === void 0 || end < start || end > text4.points.length) throw changed2(`${what} is not a span of the source text`);
+  const slice = text4.points.slice(start, end).join("");
+  return { ...text4.artifactId ? { artifactId: text4.artifactId } : {}, sourceHash: text4.sha256, basis: "exact-text", textRange: { start, end, unit: "unicode-code-point", textHash: sha2563(slice) } };
+}
+function verifySpan(text4, evidence, claimed, what) {
+  const quote3 = quotedText(text4, evidence);
+  if (claimed.kind === "none") return;
+  if (claimed.kind === "text") {
+    if (!quote3.includes(claimed.value)) throw changed2(`${what} span does not quote the value in the source text`);
+  } else if (claimed.digits !== void 0 && claimed.digits !== "" && !quote3.replace(/[^0-9]/g, "").replace(/^0+/, "").includes(claimed.digits)) {
+    throw changed2(`${what} span does not quote the number in the source text`);
+  }
+}
+function text3(value, what) {
+  if (value.length > MAX_TEXT) throw changed2(`${what} is longer than ${MAX_TEXT} characters`);
+  return value;
+}
+var digitsOf = (literal3) => /[eE]/.test(literal3) ? void 0 : literal3.replace(/^-/, "").replace(".", "").replace(/^0+/, "").replace(/0+$/, "");
+function typedValue(field, answer, what, reasons) {
+  if (!answer.has("value")) throw changed2(`${what} has no value`);
+  const value = answer.get("value");
+  if (value === null) return { value: null };
+  switch (field.type) {
+    case "number": {
+      if (!(value instanceof JsonNumber) || !Number.isFinite(value.value)) throw changed2(`${what} is not a number`);
+      if (value.text.length > MAX_LITERAL) throw changed2(`${what} is a number literal longer than ${MAX_LITERAL} characters`);
+      let exact = value.text;
+      const provided = answer.get("exact");
+      if (provided !== void 0 && provided !== null) {
+        if (typeof provided !== "string" || provided.length > MAX_LITERAL || !/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(provided)) throw changed2(`${what}.exact is not a number literal`);
+        if (Number(provided) !== value.value) throw changed2(`${what}.exact does not equal its value`);
+        exact = provided;
+      }
+      const fraction = /\.(\d+)/.exec(exact.replace(/[eE].*$/, ""))?.[1] ?? "";
+      const exponent = /[eE]/.test(exact);
+      if (field.integer === true && (exponent ? !Number.isInteger(value.value) : /[1-9]/.test(fraction))) reasons.add("VALIDATION_FAILED");
+      if (field.decimals !== void 0 && !exponent && fraction.replace(/0+$/, "").length > field.decimals) reasons.add("VALIDATION_FAILED");
+      return { value: value.value, exact };
+    }
+    case "list": {
+      if (!Array.isArray(value) || value.some((item2) => typeof item2 !== "string")) throw changed2(`${what} is not a list of text`);
+      if (field.maxItems !== void 0 && value.length > field.maxItems) reasons.add("VALIDATION_FAILED");
+      if (value.length > 256) throw changed2(`${what} has more than 256 items`);
+      return { value: value.map((item2) => text3(item2, `${what} item`)) };
+    }
+    default: {
+      if (typeof value !== "string") throw changed2(`${what} is not text`);
+      text3(value, what);
+      const valid = field.type === "date" ? validDate(value) : field.type === "time" ? TIME2.test(value) : field.type === "datetime" ? DATETIME.test(value) && validDate(DATETIME.exec(value)[1]) : field.type === "duration" ? DURATION.test(value) : true;
+      if (!valid) reasons.add("VALIDATION_FAILED");
+      return { value };
+    }
+  }
+}
+function guessOf(field, value, what) {
+  if (value === void 0 || value === null) return void 0;
+  if (field.type === "number") {
+    if (!(value instanceof JsonNumber) || !Number.isFinite(value.value)) throw changed2(`${what}.guess is not a number`);
+    return value.value;
+  }
+  if (field.type === "list") {
+    if (!Array.isArray(value) || value.length > 256 || value.some((item2) => typeof item2 !== "string")) throw changed2(`${what}.guess is not a list of text`);
+    return value.map((item2) => text3(item2, `${what}.guess item`));
+  }
+  if (typeof value !== "string") throw changed2(`${what}.guess is not text`);
+  return text3(value, `${what}.guess`);
+}
+function evidenceOf(answer, what, text4, list2) {
+  if (list2) {
+    if (answer.get("span") !== void 0 && answer.get("span") !== null) throw changed2(`${what}.span on a list, which has spans`);
+    const raw = answer.get("spans");
+    if (raw === void 0 || raw === null) return { evidence: [], spans: [] };
+    if (!Array.isArray(raw)) throw changed2(`${what}.spans is not an array`);
+    const spans = raw.map((entry) => spanOf(entry, `${what}.spans entry`, text4));
+    return { evidence: [], spans };
+  }
+  if (answer.get("spans") !== void 0 && answer.get("spans") !== null) throw changed2(`${what}.spans on a field that is not a list`);
+  const collected = [];
+  const single = spanOf(answer.get("span"), `${what}.span`, text4);
+  if (single) collected.push(single);
+  const rawEvidence = answer.get("evidence");
+  if (rawEvidence !== void 0 && rawEvidence !== null) {
+    if (Array.isArray(rawEvidence)) {
+      for (const item2 of rawEvidence) {
+        const span = spanOf(item2, `${what}.evidence entry`, text4);
+        if (span) collected.push(span);
+      }
+    } else {
+      const span = spanOf(rawEvidence, `${what}.evidence`, text4);
+      if (span) collected.push(span);
+    }
+  }
+  if (collected.length > 64) throw changed2(`${what} has more than 64 evidence spans`);
+  return { evidence: collected };
+}
+var ANSWER_KEYS2 = /* @__PURE__ */ new Set([
+  "type",
+  "value",
+  "exact",
+  "guess",
+  "p_null",
+  "nullProbability",
+  "confidence",
+  "spell_confidence",
+  "spellingConfidence",
+  "source",
+  "span",
+  "spans",
+  "evidence",
+  "confidences",
+  "truncated",
+  "null_probability",
+  "spell_confidence"
+]);
+function answerOf2(key, field, raw, source2, sourceText, warnings) {
+  const what = `fields.${key}`;
+  if (!isObject3(raw)) throw changed2(`${what} is missing or not an object`);
+  const answer = entries(raw);
+  const unknown3 = [...answer.keys()].filter((name) => !ANSWER_KEYS2.has(name));
+  if (unknown3.length > 8) throw changed2(`${what} has too many unknown keys`);
+  if (unknown3.length) warnings.push(`${what}: ${unknown3.length} unknown key(s) ignored`);
+  if (answer.has("type") && answer.get("type") !== null && answer.get("type") !== field.type) throw changed2(`${what}.type is not ${field.type}`);
+  const reasons = /* @__PURE__ */ new Set();
+  const { value, exact } = typedValue(field, answer, what, reasons);
+  const confidence = probabilityOf3(answer.get("confidence"), `${what}.confidence`);
+  const nullProbability = probabilityOf3(answer.get("nullProbability") ?? answer.get("null_probability") ?? answer.get("p_null"), `${what}.nullProbability`);
+  const spellingConfidence = probabilityOf3(answer.get("spellingConfidence") ?? answer.get("spell_confidence"), `${what}.spellingConfidence`);
+  const guess = guessOf(field, answer.get("guess"), what);
+  const read = answer.get("source");
+  const expectedSource = source2.modality === "text" ? ["state", "text", "user", "state_text"] : source2.modality === "pdf" ? ["document", "state"] : ["image", "state"];
+  if (read !== void 0 && read !== null && (typeof read !== "string" || !expectedSource.includes(read))) throw changed2(`${what}.source is not ${expectedSource[0]}`);
+  const truncatedRaw = answer.get("truncated");
+  if (truncatedRaw !== void 0 && truncatedRaw !== null && typeof truncatedRaw !== "boolean") throw changed2(`${what}.truncated is not a boolean`);
+  const truncated = truncatedRaw === true;
+  let evidence = [];
+  let items;
+  if (field.type === "list") {
+    const values = Array.isArray(value) ? value : void 0;
+    const found = evidenceOf(answer, what, sourceText, true);
+    const spans = found.spans ?? [];
+    if (spans.length > 0 && (!values || spans.length !== values.length)) throw changed2(`${what}.spans does not match the list's values`);
+    const confidences = answer.get("confidences");
+    if (confidences !== void 0 && confidences !== null) {
+      if (!Array.isArray(confidences) || !values || confidences.length !== values.length) throw changed2(`${what}.confidences does not match the list's values`);
+      confidences.forEach((item2) => {
+        probabilityOf3(item2, `${what}.confidences entry`);
+      });
+    }
+    if (values) {
+      items = values.map((item2, index) => {
+        const span = spans[index];
+        if (span && sourceText) verifySpan(sourceText, span, { kind: "text", value: item2 }, `${what}.spans entry`);
+        if (!span) reasons.add("EVIDENCE_UNAVAILABLE");
+        return { value: item2, evidence: span ? [span] : [] };
+      });
+    }
+  } else {
+    const found = evidenceOf(answer, what, sourceText, false);
+    evidence = found.evidence;
+    if (sourceText && evidence.length > 0) {
+      if (typeof value === "string") for (const span of evidence) verifySpan(sourceText, span, { kind: "text", value }, `${what}.span`);
+      else if (field.type === "number" && exact !== void 0) for (const span of evidence) verifySpan(sourceText, span, { kind: "number", digits: digitsOf(exact) }, `${what}.span`);
+    }
+  }
+  let finalValue = value;
+  if (field.nullThreshold !== void 0 && nullProbability !== void 0 && finalValue !== null && nullProbability >= field.nullThreshold) {
+    finalValue = null;
+    evidence = [];
+    items = void 0;
+  }
+  if (finalValue === null) reasons.add("FIELD_ABSENT");
+  if (finalValue === null && field.required === true) reasons.add("REQUIRED_FIELD_ABSENT");
+  if (confidence === void 0) reasons.add("CONFIDENCE_MISSING");
+  if (finalValue !== null && evidence.length === 0 && !(items && items.some((item2) => item2.evidence.length > 0))) reasons.add("EVIDENCE_UNAVAILABLE");
+  if (truncated) reasons.add("PROVIDER_TRUNCATED");
+  return {
+    truncated,
+    field: {
+      type: field.type,
+      value: finalValue,
+      ...finalValue !== null && exact !== void 0 ? { exact } : {},
+      derivation: finalValue === null ? "unknown" : "extracted",
+      ...confidence !== void 0 ? { confidence } : {},
+      ...nullProbability !== void 0 ? { nullProbability } : {},
+      ...spellingConfidence !== void 0 ? { spellingConfidence } : {},
+      ...guess !== void 0 ? { guess } : {},
+      evidence,
+      ...items ? { items } : {},
+      review: [...reasons].sort()
+    }
+  };
+}
+var TOP_KEYS2 = /* @__PURE__ */ new Set(["id", "object", "created", "model", "choices", "usage", "system_fingerprint", "service_tier", "truncated", "field_set_digest", "question_set_digest"]);
+var usageOf2 = (raw) => usageOf(raw, changed2);
+function contentOf(choice, what) {
+  const choiceMap = entries(choice);
+  const message2 = choiceMap.get("message");
+  if (!isObject3(message2)) throw changed2(`${what}.message is missing or not an object`);
+  const messageMap = entries(message2);
+  if (messageMap.get("refusal") !== void 0 && messageMap.get("refusal") !== null) throw changed2(`${what}.message is a refusal`);
+  const raw = messageMap.get("content");
+  let content;
+  if (typeof raw === "string") content = raw;
+  else if (Array.isArray(raw)) {
+    const parts = raw.filter((part) => isObject3(part));
+    if (parts.length !== raw.length || parts.some((part) => entries(part).get("type") !== "text" || typeof entries(part).get("text") !== "string")) throw changed2(`${what}.message.content is not text`);
+    content = parts.map((part) => entries(part).get("text")).join("");
+  } else throw changed2(`${what}.message.content is not text`);
+  const reason = choiceMap.get("finish_reason");
+  if (reason !== void 0 && reason !== null && typeof reason !== "string") throw changed2(`${what}.finish_reason is not text`);
+  return { content, truncated: reason === "length" };
+}
+function parse5(response, context) {
+  const input = context.input;
+  const { source: source2, route } = context;
+  if (!/^application\/json\b/i.test(response.contentType ?? "")) throw changed2("the answer is not application/json");
+  let document;
+  try {
+    document = parseJson2(new TextDecoder("utf-8", { fatal: true }).decode(response.body));
+  } catch (error3) {
+    if (error3 instanceof InferenceError) throw error3;
+    throw changed2("the answer is not UTF-8");
+  }
+  if (!isObject3(document)) throw changed2("the answer is not an object");
+  const top3 = entries(document);
+  const warnings = [];
+  const unknown3 = [...top3.keys()].filter((key) => !TOP_KEYS2.has(key));
+  if (unknown3.length > MAX_UNKNOWN) throw changed2("too many unknown top-level keys");
+  if (unknown3.length) warnings.push(`${unknown3.length} unknown response key(s) ignored`);
+  const model = top3.get("model");
+  if (model === void 0 || model === null) throw changed2("model is missing");
+  if (!answeredBy(model, route)) throw changed2("the answer came from another model");
+  const id = top3.get("id");
+  if (id !== void 0 && (typeof id !== "string" || !REQUEST_ID2.test(id))) throw changed2("id is not a request id");
+  const truncatedTop = top3.get("truncated");
+  if (truncatedTop !== void 0 && truncatedTop !== null && typeof truncatedTop !== "boolean") throw changed2("truncated is not a boolean");
+  const choices = top3.get("choices");
+  if (!Array.isArray(choices) || choices.length === 0 || choices.length > 8) throw changed2("choices is missing or not a list");
+  const first = choices[0];
+  if (!isObject3(first)) throw changed2("choices[0] is not an object");
+  const firstMap = entries(first);
+  const indexRaw = firstMap.get("index");
+  if (indexRaw !== void 0 && indexRaw !== null && (!(indexRaw instanceof JsonNumber) || !Number.isInteger(indexRaw.value))) throw changed2("choices[0].index is not a number");
+  const { content, truncated: choiceTruncated } = contentOf(first, "choices[0]");
+  let decoded;
+  try {
+    decoded = parseJson2(content);
+  } catch (error3) {
+    if (error3 instanceof InferenceError) throw error3;
+    throw changed2("the message content is not JSON");
+  }
+  if (!isObject3(decoded)) throw changed2("the message content is not a JSON object");
+  const decodedEntries = entries(decoded);
+  const computedDigest = fieldSetDigest({ fields: input.fields });
+  const answerDigest = top3.get("field_set_digest");
+  if (answerDigest !== void 0 && answerDigest !== null && (typeof answerDigest !== "string" || answerDigest !== computedDigest)) throw changed2("field_set_digest is not the digest of the fields sent");
+  let fieldsRaw;
+  if (decodedEntries.has("fields")) fieldsRaw = decodedEntries.get("fields");
+  else if (decodedEntries.has("answers")) fieldsRaw = decodedEntries.get("answers");
+  else fieldsRaw = decoded;
+  if (!isObject3(fieldsRaw)) throw changed2("fields is missing or not an object");
+  const fieldAnswers = entries(fieldsRaw);
+  const requested = Object.keys(input.fields);
+  const extra = [...fieldAnswers.keys()].filter((key) => !requested.includes(key));
+  if (extra.length) throw changed2("fields has keys that were not requested");
+  const textValue = source2.modality === "text" ? { points: Array.from(source2.text()), sha256: source2.sha256, ...source2.artifactId ? { artifactId: source2.artifactId } : {} } : void 0;
+  const fieldsOut = /* @__PURE__ */ new Map();
+  let truncated = truncatedTop === true || choiceTruncated;
+  for (const [key, field] of Object.entries(input.fields)) {
+    const answer = answerOf2(key, field, fieldAnswers.get(key), source2, textValue, warnings);
+    fieldsOut.set(key, answer.field);
+    truncated ||= answer.truncated;
+  }
+  const reasons = /* @__PURE__ */ new Set(["CALIBRATION_UNAVAILABLE"]);
+  for (const field of fieldsOut.values()) for (const reason of field.review) reasons.add(reason);
+  if (truncated) reasons.add("PROVIDER_TRUNCATED");
+  return {
+    data: {
+      fields: Object.fromEntries(fieldsOut),
+      ...input.resolvedSet ? { fieldSet: { ...input.resolvedSet, digest: computedDigest } } : {},
+      fieldSetDigest: computedDigest
+    },
+    usage: usageOf2(top3.get("usage")),
+    coverage: {
+      status: textValue ? truncated ? "partial" : "complete" : "unknown",
+      basis: textValue ? "provided-text" : "native-file",
+      sourceTruncated: false,
+      providerTruncated: truncated,
+      warnings: [...textValue ? [] : ["The provider read the file natively; which parts it covered is not reported."], ...warnings].slice(0, 32)
+    },
+    review: { required: true, reasons: [...reasons].sort().slice(0, 64), profileVersion: REVIEW_PROFILE },
+    ...typeof id === "string" ? { providerRequestId: id } : {}
+  };
+}
+var extractionsAdapter = { operation: "extract", revision: WIRE_REVISION2, prepare: prepare3, quote: quote2, request: request2, parse: parse5 };
 
 // src/domain/routing.ts
-var IMPLEMENTED_QUESTION_TYPES = ["noul", "choice", "score"];
-var REVIEW_PROFILE = "review-first-v1";
+var authorityOf = (context) => context.authority ?? "host";
 var EXTENSIONS = new Map(Object.entries({ txt: "text", md: "text", csv: "text", json: "text", pdf: "pdf", png: "image", jpg: "image", jpeg: "image", webp: "image" }));
 var IMAGE_MIME = new Map(Object.entries({ png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp" }));
 function modalityOf(source2) {
@@ -31668,11 +37057,11 @@ function modalityOf(source2) {
       return { modality: "unknown", fromName: false };
   }
 }
-var sha2563 = (text4) => createHash8("sha256").update(text4).digest("hex");
-var canonical2 = (value) => canonicalJson2(value);
-function taskDigest(request3) {
+var sha2564 = (text4) => createHash11("sha256").update(text4).digest("hex");
+var canonical2 = (value) => canonicalJson(value);
+function taskDigest(request3, destination) {
   const { source: source2, ...rest } = request3.input;
-  return `sha256:${sha2563(canonical2({ task: request3.task, source: { kind: source2.kind }, ...rest }))}`;
+  return `sha256:${sha2564(canonical2({ task: request3.task, source: { kind: source2.kind }, ...destination === void 0 ? {} : { destination }, ...rest }))}`;
 }
 function sourceDescriptor(source2) {
   const { mimeType, fromName } = modalityOf(source2);
@@ -31683,7 +37072,7 @@ function sourceDescriptor(source2) {
         representation: "provided-text",
         bytes: Buffer.byteLength(source2.text, "utf8"),
         codePoints: [...source2.text].length,
-        sha256: sha2563(source2.text),
+        sha256: sha2564(source2.text),
         declared: false,
         mimeType: "text/plain",
         unknowns: []
@@ -31743,7 +37132,8 @@ function exclusions(request3, route, context) {
     if (questions.some((question) => !route.questionTypes.includes(question.type) || !IMPLEMENTED_QUESTION_TYPES.includes(question.type))) reasons.add("QUESTION_TYPE_UNSUPPORTED");
     if (questions.length > config3.limits.maxFields) reasons.add("FIELD_LIMIT");
   }
-  if (config3.spend.requirePricedRoute && route.pricing === null || config3.spend.requireUpperBound && route.pricing?.upperBound !== true) reasons.add("PRICE_UNKNOWN");
+  const priceBlocked = authorityOf(context) === "plugin-local" ? unhostedPriceProblems(route, context.fixture, context.now).length > 0 : priceProblems(route, context.fixture, context.now).length > 0;
+  if (priceBlocked) reasons.add("PRICE_UNKNOWN");
   if (config3.data.requireZdr && route.zdr !== "supported") reasons.add("ZDR_UNKNOWN");
   return [...reasons];
 }
@@ -31754,38 +37144,71 @@ var routeRef = (route, fixture) => ({
   endpointProfile: route.endpointProfile,
   capabilityRevision: fixture.revision
 });
-function quoteFor(route, source2, context) {
+function textSnapshot(text4) {
+  const bytes = new TextEncoder().encode(text4);
+  return {
+    origin: "text",
+    modality: "text",
+    mimeType: "text/plain",
+    bytes: bytes.byteLength,
+    sha256: sha2564(text4),
+    codePoints: [...text4].length,
+    content: () => Uint8Array.from(bytes),
+    text: () => text4
+  };
+}
+function quoteFor(route, input, context) {
   const ageDays = fixtureAgeDays(context.fixture, context.now);
   const freshness = { reviewedOn: context.fixture.reviewedOn, ageDays, stale: ageDays > STALE_AFTER_DAYS };
   const pricing = route?.pricing;
+  const priceNotes = [
+    ...context.fixture.verified !== true ? ["the fixture price is documentation-derived and not verified against the provider"] : [],
+    ...freshness.stale ? [`the fixture price is stale: last reviewed on ${freshness.reviewedOn}, ${ageDays} days ago`] : []
+  ];
   if (!route || !pricing) {
-    return { kind: "unavailable", basis: "none", freshness, unknowns: [route ? `no price for ${route.model} in the reviewed sources` : "no route is selected"] };
+    return { kind: "unavailable", basis: "none", freshness, unknowns: [route ? `no price for ${route.model} in the reviewed sources` : "no route is selected", ...priceNotes] };
   }
-  const unknowns = [];
-  if ((pricing.perMillionInputTokens !== void 0 || pricing.perMillionOutputTokens !== void 0) && pricing.ceiling !== void 0)
+  const rates = [pricing.perRequest, pricing.perMillionInputTokens, pricing.perMillionOutputTokens].filter((value) => value !== void 0);
+  const positiveAmount2 = (value) => /^(?:0|[1-9]\d{0,11})(?:\.\d{1,12})?$/.test(value) && !/^0(?:\.0+)?$/.test(value);
+  if (rates.length === 0 || !rates.some(positiveAmount2) || pricing.ceiling !== void 0 && !positiveAmount2(pricing.ceiling.amount)) {
+    return { kind: "unavailable", basis: "none", freshness, unknowns: ["the recorded price is not a positive USD amount", ...priceNotes] };
+  }
+  const unknowns = [...priceNotes];
+  const perToken = pricing.perMillionInputTokens !== void 0 || pricing.perMillionOutputTokens !== void 0;
+  if (perToken && pricing.ceiling !== void 0)
     return { kind: "upper_bound", currency: "USD", amount: pricing.ceiling.amount, basis: "fixture", priceRevision: pricing.revision, freshness, unknowns };
-  if (pricing.perRequest !== void 0 && pricing.perMillionInputTokens === void 0 && pricing.perMillionOutputTokens === void 0) {
-    return pricing.upperBound ? { kind: "upper_bound", currency: "USD", amount: pricing.perRequest, basis: "fixture", priceRevision: pricing.revision, freshness, unknowns } : { kind: "estimate", currency: "USD", amount: pricing.perRequest, basis: "fixture", priceRevision: pricing.revision, freshness, unknowns: ["the provider may charge differently"] };
+  if (!perToken) {
+    const amount = tokenPrice(pricing, 0);
+    return pricing.upperBound ? { kind: "upper_bound", currency: "USD", amount, basis: "fixture", priceRevision: pricing.revision, freshness, unknowns } : { kind: "estimate", currency: "USD", amount, basis: "fixture", priceRevision: pricing.revision, freshness, unknowns: ["the provider may charge differently", ...unknowns] };
   }
-  if (source2.codePoints === void 0 || pricing.perMillionInputTokens === void 0) {
-    return { kind: "unavailable", basis: "none", freshness, unknowns: ["input size is unknown until execution reads the source"] };
+  const source2 = input.source;
+  const adapter = route.operation === "extract" ? extractionsAdapter : route.operation === "decide" ? decisionsAdapter : void 0;
+  if (source2.kind !== "text" || adapter === void 0)
+    return { kind: "unavailable", basis: "none", freshness, unknowns: ["input size is unknown until execution reads the source", ...priceNotes] };
+  let built;
+  try {
+    const prepared = adapter.prepare?.(input, context.config) ?? input;
+    built = adapter.request(prepared, textSnapshot(source2.text), route);
+  } catch {
+    return { kind: "unavailable", basis: "none", freshness, unknowns: ["the provider request cannot be built for this route", ...priceNotes] };
   }
-  const tokens = { min: Math.ceil(source2.codePoints / 6), max: Math.ceil(source2.codePoints / 2) };
-  const perRequest = pricing.perRequest === void 0 ? 0n : toMicros(pricing.perRequest);
-  const rate = toMicros(pricing.perMillionInputTokens);
-  const cost2 = (count2) => fromMicros(perRequest + (rate * BigInt(count2) + 999999n) / 1000000n);
-  unknowns.push("output tokens", "provider passes");
-  return { kind: "estimate", currency: "USD", range: { min: cost2(tokens.min), max: cost2(tokens.max) }, basis: "fixture", priceRevision: pricing.revision, freshness, unknowns };
+  const accounting = serializedRequest(built.body, route.maxOutputTokens);
+  const tokens = inputTokenRange(accounting);
+  if (tokens === void 0) return { kind: "unavailable", basis: "none", freshness, unknowns: ["input size is unknown until execution reads the source", ...priceNotes] };
+  unknowns.push("server-side prompt template tokens", "provider passes");
+  return {
+    kind: "estimate",
+    currency: "USD",
+    range: {
+      min: tokenPrice(pricing, pricing.perMillionInputTokens === void 0 ? 0 : tokens.min, 0),
+      max: tokenPrice(pricing, pricing.perMillionInputTokens === void 0 ? 0 : tokens.max, pricing.perMillionOutputTokens === void 0 ? 0 : route.maxOutputTokens)
+    },
+    basis: "fixture",
+    priceRevision: pricing.revision,
+    freshness,
+    unknowns
+  };
 }
-var toMicros = (value) => {
-  const [whole, fraction = ""] = value.split(".");
-  return BigInt(whole) * 1000000n + BigInt((fraction + "000000").slice(0, 6));
-};
-var fromMicros = (value) => {
-  const whole = value / 1000000n;
-  const fraction = (value % 1000000n).toString().padStart(6, "0").replace(/0+$/, "");
-  return fraction ? `${whole}.${fraction}` : `${whole}`;
-};
 var TOOL_OF = { extract: `${PLUGIN_NAME3}.commit_extract`, decide: `${PLUGIN_NAME3}.commit_decide`, read: `${PLUGIN_NAME3}.read` };
 var CREDENTIAL_SCOPE = `${PLUGIN_NAME3} (per-account: ${PLUGIN_NAME3}-<alias>)`;
 function plan(request3, context) {
@@ -31811,7 +37234,7 @@ function plan(request3, context) {
   const { modality } = input.source.kind === "bundle" ? { modality: "unknown" } : modalityOf(input.source);
   const preparation = [];
   if (input.source.kind === "path")
-    preparation.push({ step: "authorize-and-snapshot", owner: "inference execution", reason: "Execution asks the host before reading the file, then snapshots, hashes and sniffs it. Plan does not open it." });
+    preparation.push({ step: "authorise-and-snapshot", owner: "inference execution", reason: "Execution asks the host before reading the file, then snapshots, hashes and sniffs it. Plan does not open it." });
   if (input.source.kind === "artifact")
     preparation.push({ step: "verify-artifact", owner: "inference execution", reason: "Execution asserts file access, then checks the file against the artifact's declared size and hash." });
   if (input.source.kind === "bundle") preparation.push({ step: "bundle", owner: "not supported", reason: "No route in this version accepts a bundle of prepared evidence." });
@@ -31827,15 +37250,19 @@ function plan(request3, context) {
     profileVersion: REVIEW_PROFILE
   };
   const tool = TOOL_OF[request3.task];
+  const priceNotes = chosen !== void 0 && selected?.exclusions.includes("PRICE_UNKNOWN") ? authorityOf(context) === "plugin-local" ? unhostedPriceProblems(chosen, fixture, context.now) : priceProblems(chosen, fixture, context.now) : [];
   const executionReasons = [
     ...context.implemented(request3.task) ? [] : [`${tool} is not implemented in this version, so nothing can be sent.`],
     ...selected && !selected.eligible ? [`The selected route is not eligible: ${selected.exclusions.join(", ")}.`] : [],
+    ...priceNotes.length > 0 ? [`The price cannot authorise a charge: ${priceNotes.join("; ")}.`] : [],
     ...reasons.length ? [`The request has no route: ${reasons.join(", ")}.`] : []
   ];
+  const origin = gatewayOriginFor(config3, context.account ?? "default");
+  const host2 = hostOf(origin);
   return {
     schemaVersion: 1,
     task: request3.task,
-    digest: taskDigest(request3),
+    digest: taskDigest(request3, origin),
     source: source2,
     route: {
       status: reasons.length === 0 && selected?.eligible ? "eligible" : "ineligible",
@@ -31845,7 +37272,7 @@ function plan(request3, context) {
       alternatives
     },
     preparation,
-    transmission: chosen ? { provider: chosen.provider, apiRoute: chosen.apiRoute, representation: modality === "text" ? "text" : modality === "unknown" ? "unknown until execution" : modality, credentialScope: CREDENTIAL_SCOPE } : null,
+    transmission: chosen ? { provider: chosen.provider, apiRoute: chosen.apiRoute, representation: modality === "text" ? "text" : modality === "unknown" ? "unknown until execution" : modality, credentialScope: CREDENTIAL_SCOPE, origin, host: host2 } : null,
     limits: {
       maxFields: config3.limits.maxFields,
       deadlineMs: Math.min(config3.limits.deadlineMs, input.limits?.deadlineMs ?? Number.POSITIVE_INFINITY),
@@ -31859,7 +37286,7 @@ function plan(request3, context) {
         maxPdfFiles: chosen.inputs.pdf?.maxCount ?? null
       } : {}
     },
-    quote: quoteFor(chosen, source2, context),
+    quote: quoteFor(chosen, input, context),
     coverage,
     review,
     execution: { available: executionReasons.length === 0, tool, reasons: executionReasons },
@@ -31881,7 +37308,7 @@ var FileProblem = class extends Error {
   }
   kind;
 };
-var sha2564 = (bytes) => createHash9("sha256").update(bytes).digest("hex");
+var sha2565 = (bytes) => createHash12("sha256").update(bytes).digest("hex");
 var slash = (value) => value.split(sep).join("/");
 var contains = (root, path) => {
   const rel = relative(root, path);
@@ -31995,7 +37422,7 @@ async function snapshot(located, files2, route, signal) {
         modality: "text",
         mimeType: "text/plain",
         bytes: bytes2.byteLength,
-        sha256: sha2564(bytes2),
+        sha256: sha2565(bytes2),
         codePoints: [...located.text].length,
         ...located.label === void 0 ? {} : { label: located.label }
       },
@@ -32021,7 +37448,7 @@ async function snapshot(located, files2, route, signal) {
     throw new InferenceError("SOURCE_TYPE", `The source's ${located.claimed.from === "name" ? "name says" : "artifact declares"} ${said}, but its bytes are ${type.mimeType}.`);
   }
   if (bytes.byteLength > byteLimit(route, type.modality)) throw new InferenceError("SOURCE_LIMIT", `The ${type.modality} source is larger than the route accepts.`);
-  const hash2 = sha2564(bytes);
+  const hash2 = sha2565(bytes);
   if (located.artifact && (located.artifact.bytes !== bytes.byteLength || located.artifact.sha256 !== hash2))
     throw new InferenceError("SOURCE_CHANGED", "The artifact's file no longer matches its declared size and hash.");
   const text4 = type.modality === "text" ? new TextDecoder("utf-8").decode(bytes) : void 0;
@@ -32048,7 +37475,7 @@ var identityOf = (stats) => ({
   mtimeNs: stats.mtimeNs,
   ctimeNs: stats.ctimeNs
 });
-var same = (a, b) => a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeNs === b.mtimeNs && a.ctimeNs === b.ctimeNs;
+var same2 = (a, b) => a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeNs === b.mtimeNs && a.ctimeNs === b.ctimeNs;
 var within = (root, path) => {
   const rel = relative2(root, path);
   return rel === "" || !rel.startsWith("..") && !isAbsolute3(rel);
@@ -32067,7 +37494,7 @@ var files = {
     if (stats.isSymbolicLink()) return { kind: "symlink", linkedWithinRoot: false };
     if (!stats.isFile()) return { kind: "other", linkedWithinRoot: false };
     let linkedWithinRoot = false;
-    const parent = await realpath(dirname2(path)).catch(() => void 0);
+    const parent = await realpath(dirname3(path)).catch(() => void 0);
     for (const root of roots) {
       if (!within(root, path)) continue;
       const realRoot = await realpath(root).catch(() => void 0);
@@ -32088,7 +37515,7 @@ var files = {
     try {
       const before = await handle.stat({ bigint: true });
       if (!before.isFile()) throw new FileProblem("not_regular");
-      if (!same(identityOf(before), expected)) throw new FileProblem("changed");
+      if (!same2(identityOf(before), expected)) throw new FileProblem("changed");
       if (before.size > BigInt(maxBytes)) throw new FileProblem("too_large");
       const size = Number(before.size);
       const buffer = new Uint8Array(size + 1);
@@ -32101,7 +37528,7 @@ var files = {
       }
       if (filled !== size) throw new FileProblem("changed");
       const after = await handle.stat({ bigint: true });
-      if (!same(identityOf(after), expected)) throw new FileProblem("changed");
+      if (!same2(identityOf(after), expected)) throw new FileProblem("changed");
       return buffer.subarray(0, size);
     } finally {
       await handle.close().catch(() => void 0);
@@ -32114,7 +37541,7 @@ import { createPublicKey as createPublicKey2 } from "node:crypto";
 var PREFIX = "grant:jti:";
 var KID2 = /^[A-Za-z0-9._:-]{1,64}$/u;
 var PRIVATE_PEM2 = /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/u;
-var isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var isRecord3 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 function publicKeyOf(value) {
   if (typeof value === "string") {
     if (PRIVATE_PEM2.test(value)) return void 0;
@@ -32125,7 +37552,7 @@ function publicKeyOf(value) {
       return void 0;
     }
   }
-  if (isRecord(value) && value.kty === "OKP" && value.crv === "Ed25519" && typeof value.x === "string" && value.d === void 0) {
+  if (isRecord3(value) && value.kty === "OKP" && value.crv === "Ed25519" && typeof value.x === "string" && value.d === void 0) {
     try {
       const key = createPublicKey2({ key: { kty: "OKP", crv: "Ed25519", x: value.x }, format: "jwk" });
       return key.type === "public" && key.asymmetricKeyType === "ed25519" ? key : void 0;
@@ -32136,7 +37563,7 @@ function publicKeyOf(value) {
   return void 0;
 }
 function keysOf(value) {
-  if (!isRecord(value) || typeof value.kid !== "string" || !KID2.test(value.kid)) return void 0;
+  if (!isRecord3(value) || typeof value.kid !== "string" || !KID2.test(value.kid)) return void 0;
   const key = value.jwk !== void 0 ? publicKeyOf(value.jwk) : publicKeyOf(value.publicKey);
   if (key === void 0) return void 0;
   const revoked = Array.isArray(value.revoked) && value.revoked.every((item2) => typeof item2 === "string") ? [...value.revoked] : void 0;
@@ -32179,65 +37606,57 @@ function createGrantStore(storage) {
 }
 
 // src/runtime/operation.ts
-import { createHash as createHash10 } from "node:crypto";
-
-// src/domain/money.ts
-var PLACES2 = 12;
-var SCALE2 = 10n ** BigInt(PLACES2);
-var DECIMAL = /^(?:0|[1-9]\d{0,11})(?:\.\d{1,12})?$/;
-var notExact = () => new InferenceError("PROVIDER_CONTRACT_CHANGED", "An amount is not an exact non-negative decimal with at most 12 fractional digits.", "Round a finer provider price up with roundUp before it becomes a quote or a charge, and update the adapter.");
-function money(amount, currency = "USD") {
-  if (!DECIMAL.test(amount)) throw notExact();
-  const [whole, fraction = ""] = amount.split(".");
-  return { currency, units: BigInt(whole) * SCALE2 + BigInt(fraction.padEnd(PLACES2, "0")) };
-}
-function roundUp(amount, places = PLACES2, currency = "USD") {
-  if (!Number.isInteger(places) || places < 0 || places > PLACES2) throw new RangeError("places must be an integer from 0 to 12");
-  if (!/^(?:0|[1-9]\d{0,11})(?:\.\d+)?$/.test(amount)) throw notExact();
-  const [whole, fraction = ""] = amount.split(".");
-  const kept = fraction.slice(0, places);
-  const dropped = /[1-9]/.test(fraction.slice(places));
-  const units2 = (BigInt(whole) * 10n ** BigInt(places) + BigInt(kept.padEnd(places, "0") || "0") + (dropped ? 1n : 0n)) * 10n ** BigInt(PLACES2 - places);
-  return { currency, units: units2 };
-}
-var zero = (currency = "USD") => ({ currency, units: 0n });
-function format(value) {
-  const whole = value.units / SCALE2;
-  const fraction = (value.units % SCALE2).toString().padStart(PLACES2, "0").replace(/0+$/, "");
-  return fraction ? `${whole}.${fraction}` : `${whole}`;
-}
-var same2 = (a, b) => {
-  if (a.currency !== b.currency) throw new RangeError(`cannot combine ${a.currency} with ${b.currency}`);
-};
-function add(a, b) {
-  same2(a, b);
-  return { currency: a.currency, units: a.units + b.units };
-}
-function compare(a, b) {
-  same2(a, b);
-  return a.units < b.units ? -1 : a.units > b.units ? 1 : 0;
-}
-var min = (a, b) => compare(a, b) <= 0 ? a : b;
-var sum = (values, currency = "USD") => values.reduce(add, zero(currency));
+import { createHash as createHash13 } from "node:crypto";
 
 // src/runtime/budget.ts
 var ROLLING_WINDOW_MS = 24 * 60 * 60 * 1e3;
+function scopeStates(limits, context) {
+  const since = context === void 0 ? 0 : context.now.getTime() - ROLLING_WINDOW_MS;
+  const definitions = [
+    {
+      name: "session",
+      limit: limits.sessionUsd,
+      records: (records) => context === void 0 ? [] : records.filter((record4) => record4.initiatedBy.sessionId === context.sessionId)
+    },
+    {
+      name: "rolling 24-hour",
+      limit: limits.rolling24hUsd,
+      records: (records) => context === void 0 ? [] : records.filter((record4) => Date.parse(record4.createdAt) >= since)
+    }
+  ];
+  return definitions.flatMap((definition) => {
+    if (definition.limit === null) return [];
+    const limit = money(definition.limit);
+    const used = context === void 0 ? zero() : sum(definition.records(context.records).map(counted));
+    const remaining = { currency: "USD", units: limit.units > used.units ? limit.units - used.units : 0n };
+    return [{ name: definition.name, limit, used, remaining }];
+  });
+}
+var smallest = (values) => values.length === 0 ? void 0 : values.reduce((left, right) => min(left, right));
 function reservationFor(quote3, limits, requested) {
   const caps = [limits.requestUsd, requested].filter((value) => value !== void 0 && value !== null).map((value) => money(value));
-  const cap = caps.length === 0 ? void 0 : caps.reduce((left, right) => min(left, right));
-  if (quote3.kind === "unavailable" || quote3.amount === void 0) {
-    if (limits.requirePricedRoute || limits.requireUpperBound) throw new InferenceError("PRICE_UNKNOWN", "No price is known for this route, and the spend options require one.");
-    if (cap !== void 0) return { amount: cap, basis: "admission_budget" };
-    if (limits.sessionUsd !== null || limits.rolling24hUsd !== null)
-      throw new InferenceError("PRICE_UNKNOWN", "No price is known for this route, so nothing could count it against the session or rolling 24-hour cap you set; set spend.requestUsd to admit it.");
-    return { amount: zero(), basis: "admission_budget" };
-  }
-  if (quote3.kind === "estimate" && limits.requireUpperBound)
-    throw new InferenceError("PRICE_UNKNOWN", "This route has only an estimate, not an upper bound, and spend.requireUpperBound is on.");
+  const requestCap = smallest(caps);
+  if (quote3.kind !== "upper_bound" || quote3.amount === void 0)
+    throw new InferenceError(
+      "PRICE_UNKNOWN",
+      `This route's price is ${quote3.kind === "estimate" ? "only an estimate, not an exact upper bound or provider-documented ceiling" : "unavailable"}; only a verified, current, exact upper bound can authorise a charge.`
+    );
   const quoted = money(quote3.amount);
-  if (cap !== void 0 && compare(quoted, cap) > 0)
-    throw new InferenceError("BUDGET_EXCEEDED", `This call's ${quote3.kind === "upper_bound" ? "upper bound" : "estimate"} of USD ${format(quoted)} is over the per-request budget of USD ${format(cap)}.`);
-  return quote3.kind === "upper_bound" ? { amount: quoted, basis: "upper_bound" } : { amount: cap ?? quoted, basis: "admission_budget" };
+  if (quoted.units <= 0n)
+    throw new InferenceError("PRICE_UNKNOWN", "A zero-dollar price is not an exact paid-call bound; only a positive verified, current upper bound can authorise a charge.");
+  if (requestCap !== void 0 && compare(quoted, requestCap) > 0)
+    throw new InferenceError("BUDGET_EXCEEDED", `This call's exact upper bound of USD ${format(quoted)} is over the per-request budget of USD ${format(requestCap)}.`);
+  return { amount: quoted, basis: "upper_bound" };
+}
+function localReservationFor(quote3, limits, requested) {
+  const caps = [limits.requestUsd, requested].filter((value) => value !== void 0 && value !== null).map((value) => money(value));
+  const requestCap = smallest(caps);
+  if (quote3.kind === "unavailable" || quote3.amount === void 0) return { amount: zero(), basis: "estimate" };
+  const quoted = money(quote3.amount);
+  if (quoted.units <= 0n) return { amount: zero(), basis: "estimate" };
+  if (requestCap !== void 0 && compare(quoted, requestCap) > 0)
+    throw new InferenceError("BUDGET_EXCEEDED", `This call's estimated bound of USD ${format(quoted)} is over the per-request budget of USD ${format(requestCap)}.`);
+  return { amount: quoted, basis: "estimate" };
 }
 function counted(record4) {
   const reserved = money(record4.reservation.amount);
@@ -32252,24 +37671,18 @@ function counted(record4) {
   }
 }
 function admit(records, draft, limits, now) {
-  const since = now.getTime() - ROLLING_WINDOW_MS;
-  const scopes = [
-    { name: "session", limit: limits.sessionUsd, records: () => records.filter((record4) => record4.initiatedBy.sessionId === draft.sessionId) },
-    { name: "rolling 24-hour", limit: limits.rolling24hUsd, records: () => records.filter((record4) => Date.parse(record4.createdAt) >= since) }
-  ].flatMap((scope2) => scope2.limit === null ? [] : [{ name: scope2.name, limit: money(scope2.limit), records: scope2.records() }]);
-  for (const scope2 of scopes) {
-    const used = sum(scope2.records.map(counted));
-    if (compare(add(used, draft.amount), scope2.limit) > 0)
+  for (const scope2 of scopeStates(limits, { records, sessionId: draft.sessionId, now })) {
+    if (compare(add(scope2.used, draft.amount), scope2.limit) > 0)
       throw new InferenceError(
         "BUDGET_EXCEEDED",
-        `This call would reserve USD ${format(draft.amount)}, but USD ${format(used)} of the ${scope2.name} budget of USD ${format(scope2.limit)} is already committed, reserved or unknown.`
+        `This call would reserve USD ${format(draft.amount)}, but USD ${format(scope2.used)} of the ${scope2.name} budget of USD ${format(scope2.limit)} is already committed, reserved or unknown.`
       );
   }
 }
 
 // src/runtime/operation.ts
 var MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
-var digest = (value) => `sha256:${createHash10("sha256").update(canonicalJson2(value)).digest("hex")}`;
+var digest = (value) => `sha256:${createHash13("sha256").update(canonicalJson(value)).digest("hex")}`;
 var UNSUPPORTED = [
   "ROUTE_DISABLED",
   "ROUTE_UNCONFIRMED",
@@ -32284,13 +37697,13 @@ var UNSUPPORTED = [
   "ZDR_UNKNOWN",
   "QUESTION_SET_UNKNOWN"
 ];
-function resolveRoute(operation, input, config3, fixture, revision) {
+function resolveRoute2(operation, input, config3, fixture, revision, now, authority = "host") {
   if (!config3.modules[OPERATION_MODULE[operation]]) throw new InferenceError("MODULE_DISABLED");
   const model = input.profile !== void 0 ? profileModel(config3, input.profile) : input.model;
   if (model === void 0) throw new InferenceError("CAPABILITY_UNSUPPORTED", `There is no profile named ${JSON.stringify(input.profile)} in the trusted options.`, "Pass a configured profile or an explicit model; inference_capabilities lists them.");
   const route = fixture.routes.find((item2) => item2.model === model && item2.operation === operation);
   if (!route) throw new InferenceError("CAPABILITY_UNSUPPORTED", `There is no reviewed ${operation} route for ${model}.`);
-  const reasons = exclusions({ task: operation, input }, route, { config: config3, fixture, implemented: () => true, now: /* @__PURE__ */ new Date(0) });
+  const reasons = exclusions({ task: operation, input }, route, { config: config3, fixture, implemented: () => true, now, authority });
   if (reasons.includes("MODULE_DISABLED")) throw new InferenceError("MODULE_DISABLED");
   if (reasons.includes("ROUTE_DISABLED") || reasons.includes("ROUTE_UNCONFIRMED"))
     throw new InferenceError(
@@ -32304,9 +37717,16 @@ function resolveRoute(operation, input, config3, fixture, revision) {
       `${model}'s compatibility canary passed against wire revision ${route.canary.wireRevision ?? "(none recorded)"}, but this version's adapter is ${revision}. Nothing was read or sent.`,
       "Re-run the compatibility canary for this revision; a reviewed change records the new pass."
     );
-  if (reasons.includes("PRICE_UNKNOWN")) throw new InferenceError("PRICE_UNKNOWN", `No price, or no upper bound, is known for ${model}, and the spend options require one.`);
   const blocking = reasons.filter((reason) => UNSUPPORTED.includes(reason));
   if (blocking.length) throw new InferenceError("CAPABILITY_UNSUPPORTED", `${model} cannot serve this request: ${blocking.join(", ")}.`);
+  if (reasons.includes("PRICE_UNKNOWN")) {
+    const problems = authority === "plugin-local" ? unhostedPriceProblems(route, fixture, now) : priceProblems(route, fixture, now);
+    throw new InferenceError(
+      "PRICE_UNKNOWN",
+      `The price for ${model} cannot be used: ${problems.join("; ")}.`,
+      authority === "plugin-local" ? "Use a route with a current positive recorded price; stale, unavailable and zero prices are refused." : "Preview with a reviewed, verified, current price that has an exact upper bound or a provider-documented ceiling; stale, unverified, estimate-only and unavailable prices never authorise a charge."
+    );
+  }
   return route;
 }
 function revalidate(route, source2) {
@@ -32326,7 +37746,7 @@ var Slots = class {
       this.active++;
       return () => this.give();
     }
-    await new Promise((resolve5, reject) => {
+    await new Promise((resolve5, reject3) => {
       const go = () => {
         signal.removeEventListener("abort", stop);
         resolve5();
@@ -32334,7 +37754,7 @@ var Slots = class {
       const stop = () => {
         const index = this.waiting.indexOf(go);
         if (index >= 0) this.waiting.splice(index, 1);
-        reject(new InferenceError("CANCELLED"));
+        reject3(new InferenceError("CANCELLED"));
       };
       this.waiting.push(go);
       signal.addEventListener("abort", stop, { once: true });
@@ -32379,13 +37799,53 @@ function transportOutcome(error3, record4) {
 }
 var isTransportError = (error3) => error3 instanceof Error && error3.name === "TransportError" && "sent" in error3;
 var AUTH_STATUS = /* @__PURE__ */ new Set([401, 403]);
-var REQUEST_ID2 = /^[A-Za-z0-9._:-]{1,256}$/;
-async function runOperation(tool, adapter, raw, call, runtime, slots) {
+var REQUEST_ID3 = /^[A-Za-z0-9._:-]{1,256}$/;
+function usageContradiction(usage, route, quote3) {
+  if (usage.costStatus === "known") {
+    const reported = usage.charges.filter((charge) => charge.currency === "USD" && charge.basis === "reported");
+    if (reported.length === 0) return "usage reports a known cost with no reported USD charge";
+    if (reported.length !== usage.charges.length) return "usage reports a known cost with a charge that is not a reported USD amount";
+    if (quote3.kind === "upper_bound" && quote3.amount !== void 0) {
+      const total = sum(reported.map((charge) => money(charge.amount)));
+      if (compare(total, money(quote3.amount)) > 0)
+        return `reported charge USD ${format(total)} exceeds the approved upper bound USD ${quote3.amount}`;
+    }
+  }
+  if (usage.outputTokens !== void 0 && usage.outputTokens > route.maxOutputTokens)
+    return `reported output tokens ${usage.outputTokens} exceed the route ceiling ${route.maxOutputTokens}`;
+  return void 0;
+}
+function approvedBoundProblem(route, approved) {
+  const current = pricingUpperBound(route.pricing);
+  if (current === void 0) return "the current price is no longer an exact upper bound";
+  if (route.pricing?.revision !== approved.priceRevision)
+    return `the price revision changed from ${approved.priceRevision} to ${route.pricing?.revision ?? "(none)"}`;
+  if (compare(money(current), money(approved.amount)) !== 0)
+    return `the current upper bound USD ${current} differs from the approved bound USD ${approved.amount}`;
+  return void 0;
+}
+async function runOperation(tool, adapter, raw, call, runtime, slots, approved) {
   const input = raw;
   const now = (runtime.now ?? (() => /* @__PURE__ */ new Date()))();
   const { config: config3, fixture } = runtime;
+  const authority = runtime.authority ?? "plugin-local";
   const prepared = adapter.prepare ? adapter.prepare(input, config3) : input;
-  const route = resolveRoute(adapter.operation, input, config3, fixture, adapter.revision);
+  const route = resolveRoute2(adapter.operation, input, config3, fixture, adapter.revision, now, authority);
+  if (authority === "host") {
+    if (approved !== void 0) {
+      const problem = approvedBoundProblem(route, approved);
+      if (problem !== void 0)
+        throw new InferenceError(
+          "PLAN_INVALID",
+          `The price cannot authorise this commit: ${problem}. Nothing was read or sent.`,
+          "Preview the call again to review the verified current exact upper bound, then commit the new planId."
+        );
+    }
+    const routeBound = pricingUpperBound(route.pricing);
+    if (routeBound === void 0)
+      throw new InferenceError("PRICE_UNKNOWN", `No exact upper bound is recorded for ${route.model}; nothing was read or sent.`);
+    reservationFor({ kind: "upper_bound", amount: routeBound }, config3.spend, input.limits?.maxEstimatedCostUsd);
+  }
   const connected = await runtime.transport.account(call.account, { sessionID: call.sessionID, ...call.traceparent === void 0 ? {} : { traceparent: call.traceparent }, ...call.tracestate === void 0 ? {} : { tracestate: call.tracestate } });
   if (connected === void 0) throw new InferenceError("AUTH_REQUIRED");
   if (connected === "needs_auth") throw new InferenceError("AUTH_REJECTED");
@@ -32404,11 +37864,17 @@ async function runOperation(tool, adapter, raw, call, runtime, slots) {
   const constraints = { deadlineMs, maxFields: config3.limits.maxFields, spend: config3.spend, requested: input.limits ?? {}, requireZdr: config3.data.requireZdr };
   const fingerprint = digest({ sources: [source2.sha256], input: rest, route: ref, adapter: adapter.revision, preprocessing: "none" });
   const quote3 = adapter.quote(route, source2, prepared);
-  const reservation = reservationFor(quote3, config3.spend, input.limits?.maxEstimatedCostUsd);
+  if (authority === "host" && approved !== void 0 && (quote3.kind !== "upper_bound" || quote3.amount === void 0 || compare(money(quote3.amount), money(approved.amount)) !== 0))
+    throw new InferenceError(
+      "PLAN_INVALID",
+      quote3.kind === "upper_bound" && quote3.amount !== void 0 ? `The current exact upper bound USD ${quote3.amount} differs from the approved bound USD ${approved.amount}; nothing was sent.` : "The current price is no longer an exact upper bound; nothing was sent.",
+      "Preview the call again to approve the current verified exact upper bound, then commit the new planId."
+    );
   const release = await slots.take(call.signal);
   try {
     fence(call.signal);
     const journal = runtime.journal(account.scope);
+    const reservation = authority === "host" ? reservationFor(quote3, config3.spend, input.limits?.maxEstimatedCostUsd) : localReservationFor(quote3, config3.spend, input.limits?.maxEstimatedCostUsd);
     const record4 = await journal.reserve(
       {
         projectId: runtime.project.id,
@@ -32448,9 +37914,9 @@ async function runOperation(tool, adapter, raw, call, runtime, slots) {
         ...call.tracestate === void 0 ? {} : { tracestate: call.tracestate }
       });
     } catch (error3) {
-      const { outcome, failure: failure4 } = isTransportError(error3) ? transportOutcome(error3, record4) : { outcome: { state: "submission_unknown", code: "SUBMISSION_UNKNOWN" }, failure: new InferenceError("SUBMISSION_UNKNOWN", `Operation ${record4.id} keeps its reservation.`) };
+      const { outcome, failure: failure5 } = isTransportError(error3) ? transportOutcome(error3, record4) : { outcome: { state: "submission_unknown", code: "SUBMISSION_UNKNOWN" }, failure: new InferenceError("SUBMISSION_UNKNOWN", `Operation ${record4.id} keeps its reservation.`) };
       await journal.settle(record4.id, outcome);
-      throw failure4;
+      throw failure5;
     }
     if (response.status < 200 || response.status > 299) {
       const auth = AUTH_STATUS.has(response.status);
@@ -32474,9 +37940,18 @@ async function runOperation(tool, adapter, raw, call, runtime, slots) {
       throw new InferenceError("PROVIDER_CONTRACT_CHANGED");
     }
     const usage = Usage.safeParse(result.usage);
-    if (!usage.success || result.providerRequestId !== void 0 && !REQUEST_ID2.test(result.providerRequestId)) {
+    if (!usage.success || result.providerRequestId !== void 0 && !REQUEST_ID3.test(result.providerRequestId)) {
       await journal.settle(record4.id, { state: "failed", code: "PROVIDER_CONTRACT_CHANGED", sent: true, ...response.requestId ? { providerRequestId: response.requestId } : {} });
       throw new InferenceError("PROVIDER_CONTRACT_CHANGED", `The adapter reported usage or a request id outside the contract. Operation ${record4.id} keeps its reservation.`);
+    }
+    const usageProblem = usageContradiction(usage.data, route, quote3);
+    if (usageProblem !== void 0) {
+      await journal.settle(record4.id, { state: "failed", code: "PROVIDER_CONTRACT_CHANGED", sent: true, ...response.requestId ? { providerRequestId: response.requestId } : {} });
+      throw new InferenceError(
+        "PROVIDER_CONTRACT_CHANGED",
+        `Models reported usage that cannot settle the charge: ${usageProblem}. Operation ${record4.id} keeps its reservation.`,
+        "Do not retry the call; record the operation id and reconcile the reported usage before any new attempt."
+      );
     }
     const providerRequestId = result.providerRequestId ?? response.requestId;
     const settled = await journal.settle(record4.id, { state: "completed", charges: result.usage.charges, costStatus: result.usage.costStatus, ...providerRequestId ? { providerRequestId } : {} });
@@ -32491,7 +37966,7 @@ async function runOperation(tool, adapter, raw, call, runtime, slots) {
       trace: { ...providerRequestId ? { providerRequestId } : {}, elapsedMs: response.elapsedMs, attempts: 1, cacheHit: false },
       trust: "untrusted"
     };
-    const cost2 = settled.reservation.status === "settled" ? `charged ${result.usage.charges.map((charge) => `${charge.party} ${charge.amount} ${charge.currency}`).join(", ") || "nothing"}` : `cost unknown (USD ${settled.reservation.amount} kept reserved)`;
+    const cost2 = settled.reservation.status === "settled" ? `charged ${result.usage.charges.map((charge) => `${charge.party} ${charge.amount} ${charge.currency}`).join(", ") || "nothing"}` : `cost unknown (USD ${settled.reservation.amount} kept reserved); reconcile the usage before any new attempt`;
     return {
       output,
       text: `${tool.name} ran on ${route.model} as operation ${record4.id}: ${cost2}; coverage ${result.coverage.status}; review ${result.review.required ? "required" : "not required"}. The result is untrusted data.`
@@ -32504,7 +37979,7 @@ async function runOperation(tool, adapter, raw, call, runtime, slots) {
 // src/domain/capabilities.ts
 var CapabilitiesResult = strictObject2({
   schemaVersion: literal2(1),
-  fixture: CapabilityFixture.omit({ routes: true }).extend({
+  fixture: CapabilityFixtureMeta.extend({
     ageDays: number4().int().nonnegative(),
     stale: boolean4().describe(`True after ${STALE_AFTER_DAYS} days: routes may have changed since review.`)
   }),
@@ -32532,7 +38007,7 @@ var CapabilitiesResult = strictObject2({
     concurrency: number4().int().positive(),
     maxFields: number4().int().positive(),
     deadlineMs: number4().int().positive(),
-    spend: strictObject2({ requestUsd: string4().nullable(), sessionUsd: string4().nullable(), rolling24hUsd: string4().nullable(), requirePricedRoute: boolean4(), requireUpperBound: boolean4() }),
+    spend: strictObject2({ requestUsd: string4().nullable(), sessionUsd: string4().nullable(), rolling24hUsd: string4().nullable() }),
     requireZdr: boolean4()
   }),
   routing: strictObject2({ mode: literal2("explicit"), fallbacks: array2(string4()).max(0) })
@@ -32548,7 +38023,8 @@ function capabilities(input, context) {
     if (!route.enabled) reasons.push("ROUTE_DISABLED");
     if (!context.implemented(route.operation)) reasons.push("NOT_IMPLEMENTED");
     if (!config3.modules[OPERATION_MODULE[route.operation]]) reasons.push("MODULE_DISABLED");
-    if (config3.spend.requirePricedRoute && route.pricing === null || config3.spend.requireUpperBound && route.pricing?.upperBound !== true) reasons.push("PRICE_UNKNOWN");
+    const priceBlocked = context.authority === "plugin-local" ? unhostedPriceProblems(route, fixture, now).length > 0 : priceProblems(route, fixture, now).length > 0;
+    if (priceBlocked) reasons.push("PRICE_UNKNOWN");
     if (config3.data.requireZdr && route.zdr !== "supported") reasons.push("ZDR_UNKNOWN");
     return reasons;
   };
@@ -32575,44 +38051,95 @@ function capabilities(input, context) {
   };
 }
 
+// src/domain/spend.ts
+var UNKNOWN_PRICE_NOTE = "Models pricing is documentation-derived and unverified; this bounds one paid call.";
+function unknownCostFor(route, quote3) {
+  const pricing = route?.pricing;
+  const note2 = quote3?.kind === "unavailable" ? "No price estimate is available at preview; this bounds one paid call." : quote3?.freshness?.stale === true ? `Models price list is old (reviewed ${quote3.freshness.reviewedOn}, ${quote3.freshness.ageDays} days ago) and unverified; this bounds one paid call.`.slice(0, 160) : UNKNOWN_PRICE_NOTE;
+  const perToken = pricing?.perMillionInputTokens !== void 0 || pricing?.perMillionOutputTokens !== void 0;
+  if (perToken && route !== void 0) {
+    const inputCeiling = route.maxRequestBytes ?? route.effectiveContextTokens ?? route.maxOutputTokens;
+    const limit = Math.max(1, inputCeiling + route.maxOutputTokens);
+    return { kind: "unknown", unit: "tokens", limit, note: note2 };
+  }
+  return { kind: "unknown", unit: "calls", limit: 1, note: note2 };
+}
+
 // src/handlers/actions.ts
 var UNTRUSTED = "untrusted";
 var Quote2 = PlanResult.shape.quote;
+var UsdBound = strictObject2({
+  usd_micros: number4().int().min(0).meta({ title: "Cost bound" }).describe("The preview cost bound in whole USD micros, rounded up from the plan's quote."),
+  currency: literal2("USD"),
+  kind: _enum2(["bound", "estimate"]).describe("bound for a verified upper bound or the configured cap when the price is unavailable; estimate otherwise.")
+}).describe("A hosted preview's finite USD cost bound. The full quote stays in output.quote.");
+var UnknownCost = strictObject2({
+  kind: literal2("unknown").meta({ title: "Kind" }),
+  unit: string4().min(1).max(40).meta({ title: "Unit" }).describe("The vendor unit: tokens for a token-priced route, calls for a per-request route."),
+  limit: number4().finite().nonnegative().optional().meta({ title: "Limit" }).describe("The call's finite unit ceiling."),
+  estimate: number4().finite().nonnegative().optional().meta({ title: "Estimate" }),
+  note: string4().max(160).optional().meta({ title: "Note" }).describe("Why the price is unknown.")
+}).describe("An unknown-price cost in vendor units with no USD amount.");
+var CostBound = union2([UsdBound, UnknownCost]).meta({ title: "Cost" }).describe("The preview's cost: a finite hosted USD bound, or the unknown-price vendor-unit cost on stock OpenCode.");
+var microsOf = (amount) => Number(roundUp(amount, 6).units / 1000000n);
+function costBoundOf(quote3, fallbackUsdMicros) {
+  const amount = quote3.kind === "estimate" ? quote3.range?.max ?? quote3.amount : quote3.amount;
+  if (amount === void 0) return { usd_micros: fallbackUsdMicros, currency: "USD", kind: "bound" };
+  return { usd_micros: microsOf(amount), currency: "USD", kind: quote3.kind === "estimate" ? "estimate" : "bound" };
+}
+function previewCostOf(authority, quote3, route, fallbackUsdMicros) {
+  if (authority === "plugin-local") return unknownCostFor(route, quote3);
+  return costBoundOf(quote3, fallbackUsdMicros);
+}
 var PlannedSend = strictObject2({
   state: literal2("planned").meta({ title: "State" }).describe("planned: nothing has been read, sent or charged."),
   account: string4().min(1).max(320).meta({ title: "Account" }).describe("The alias the commit runs as."),
   task: _enum2(["extract", "decide"]).meta({ title: "Task" }),
+  provider: string4().min(1).max(64).nullable().meta({ title: "Provider" }).describe("The provider the commit would call, or null when the request has no route."),
   model: string4().min(1).max(256).nullable().meta({ title: "Model" }).describe("The model the commit would call, or null when the request has no route."),
   apiRoute: string4().min(1).max(128).nullable().meta({ title: "API route" }).describe("The provider path the commit would call, or null when the request has no route."),
+  origin: string4().url().max(512).nullable().meta({ title: "Origin" }).describe("The verified egress origin the commit would call, or null when the request has no route."),
+  host: string4().min(1).max(256).nullable().meta({ title: "Host" }).describe("The verified egress host the commit would call, or null when the request has no route."),
   quote: Quote2.meta({ title: "Quote" }).describe("The price before sending: an upper bound, an estimate (never a ceiling) or unavailable."),
-  digest: string4().regex(/^sha256:[0-9a-f]{64}$/).meta({ title: "Digest" }).describe("Of the canonical task: the request, its fields or questions, and the route. Never of the source content."),
+  digest: string4().regex(/^sha256:[0-9a-f]{64}$/).meta({ title: "Digest" }).describe("Of the canonical task: the request, its fields or questions, its route and its bound destination. Never of the source content."),
   coverage: PlanResult.shape.coverage.meta({ title: "Coverage" }).describe("What the commit is expected to read."),
   review: PlanResult.shape.review.meta({ title: "Review" }).describe("Whether the result is likely to need a person."),
   execution: PlanResult.shape.execution.meta({ title: "Execution" }).describe("Whether the call can run, and every reason it cannot.")
-}).describe("A preview: the model, the price, the coverage and the blockers, all from the local plan. Nothing was read, sent or charged.");
-var PLAN_REQUEST = record3(string4(), unknown2()).meta({ title: "Request" }).describe("The exact tool input the commit reads from the plan. It is kept, never answered.");
+}).describe("A preview: the destination, model, price, coverage and blockers, all from the local plan. Nothing was read, sent or charged.");
 var PLAN_ANSWER = strictObject2({
+  planId: string4().min(1).meta({ title: "Plan" }).describe("The single-use plan id this preview answered."),
   method: string4().min(1).meta({ title: "Commit method" }).describe("The method that commits this plan."),
   output: PlannedSend,
   changes: array2(string4().min(1).max(500)).max(20).meta({ title: "Changes" }).describe("What the commit would send, in one sentence each."),
-  cost: unknown2().meta({ title: "Quote" }).describe("The local quote: an upper bound, an estimate or unavailable."),
+  cost: CostBound,
+  trust: literal2(UNTRUSTED).meta({ title: "Trust" })
+}).describe("The public preview answer: the planId and commit method, the confirm surface and the sentences. Private plan request data is never part of it.");
+var PLAN_HANDLER_ANSWER = strictObject2({
+  method: string4().min(1).meta({ title: "Commit method" }).describe("The method that commits this plan."),
+  output: PlannedSend,
+  changes: array2(string4().min(1).max(500)).max(20).meta({ title: "Changes" }).describe("What the commit would send, in one sentence each."),
+  cost: CostBound,
   trust: literal2(UNTRUSTED).meta({ title: "Trust" }),
-  request: PLAN_REQUEST
-}).describe("The preview's answer: the commit it names, the confirm surface, the sentences and the request the commit runs.");
+  request: record3(string4(), unknown2()).meta({ title: "Request" }).describe("The exact tool input the commit reads from the plan. Private plan data, never answered publicly.")
+}).describe("The private preview handler answer: the register keeps its request for the commit and publishes only the public plan answer.");
 var commitAnswer = (output) => strictObject2({
   output: output.meta({ title: "Output" }).describe("The result the send produced, exactly as its own contract describes it."),
   trust: literal2(UNTRUSTED).meta({ title: "Trust" })
 }).describe("What a commit answers: the result, marked untrusted.");
 function planAnswer2(input) {
   const { plan: plan2 } = input;
+  const authority = input.authority ?? "plugin-local";
   return {
     method: input.method,
     output: {
       state: "planned",
       account: input.account,
       task: input.task,
+      provider: plan2.transmission?.provider ?? null,
       model: plan2.route.selected?.route.model ?? null,
       apiRoute: plan2.transmission?.apiRoute ?? null,
+      origin: plan2.transmission?.origin ?? null,
+      host: plan2.transmission?.host ?? null,
       quote: plan2.quote,
       digest: plan2.digest,
       coverage: plan2.coverage,
@@ -32620,7 +38147,7 @@ function planAnswer2(input) {
       execution: plan2.execution
     },
     changes: [...input.changes],
-    cost: plan2.quote,
+    cost: previewCostOf(authority, plan2.quote, input.route, input.fallbackUsdMicros),
     trust: UNTRUSTED,
     request: input.request
   };
@@ -32635,45 +38162,121 @@ function checkBudget(answer) {
     "Pass a path or an artifact instead of inline text, or split the work into smaller calls."
   );
 }
-var plain6 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var plain9 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var invalidPlan = (method) => new InferenceError("PLAN_INVALID", `The plan is not the one ${method}'s preview answered.`, `Preview the call again, then commit the planId it answers.`);
 var wrongAccount = (method, account) => new InferenceError(
   "PLAN_INVALID",
   `The plan ${method} kept was made for another account than ${account}.`,
   `Preview the call again as ${account}, then commit the planId it answers.`
 );
-function plannedRequest(call, method, task) {
+function plannedRequest(call, method, task, destination, authority = "plugin-local") {
   const plan2 = call.plan;
-  if (!plain6(plan2)) throw invalidPlan(method);
+  if (!plain9(plan2)) throw invalidPlan(method);
   if (plan2.method !== method) throw invalidPlan(method);
   const output = plan2.output;
-  const plannedAccount = plain6(output) ? output.account : void 0;
+  const plannedAccount = plain9(output) ? output.account : void 0;
   if (plannedAccount !== call.account) throw wrongAccount(method, call.account);
   const checkedOutput2 = PlannedSend.safeParse(output);
   if (!checkedOutput2.success || checkedOutput2.data.task !== task) throw invalidPlan(method);
+  if (checkedOutput2.data.origin !== destination || checkedOutput2.data.host !== hostOf(destination)) throw invalidPlan(method);
   const request3 = plan2.request;
-  if (!plain6(request3)) throw invalidPlan(method);
+  if (!plain9(request3)) throw invalidPlan(method);
   const checkedRequest = (task === "extract" ? ExtractInput : DecideInput).safeParse(request3);
   if (!checkedRequest.success) throw invalidPlan(method);
-  if (checkedOutput2.data.digest !== taskDigest({ task, input: checkedRequest.data })) throw invalidPlan(method);
-  return checkedRequest.data;
+  if (checkedOutput2.data.digest !== taskDigest({ task, input: checkedRequest.data }, destination)) throw invalidPlan(method);
+  const quote3 = checkedOutput2.data.quote;
+  if (authority === "plugin-local")
+    return { request: checkedRequest.data };
+  if (quote3.freshness.stale)
+    throw new InferenceError(
+      "PRICE_UNKNOWN",
+      `This plan's price is stale: it was reviewed on ${quote3.freshness.reviewedOn}, ${quote3.freshness.ageDays} days ago.`,
+      "Refresh the reviewed capability fixture and preview the call again."
+    );
+  if (quote3.kind !== "upper_bound" || quote3.amount === void 0 || quote3.priceRevision === void 0)
+    throw new InferenceError(
+      "PRICE_UNKNOWN",
+      "This plan has no verified, current, exact upper bound or documented ceiling to authorise a charge.",
+      "Preview the call again when a reviewed, verified, current price with an exact upper bound is available."
+    );
+  return {
+    request: checkedRequest.data,
+    quote: { amount: quote3.amount, priceRevision: quote3.priceRevision }
+  };
 }
 
 // src/handlers/schemas.ts
 var schemaOf2 = (schema, io) => toJSONSchema2(schema, { io, unrepresentable: "any" });
+var LABELS = {
+  id: "ID",
+  mimeType: "MIME type",
+  apiRoute: "API route",
+  maxEstimatedCostUsd: "Maximum estimated cost",
+  deadlineMs: "Deadline milliseconds",
+  maxItems: "Maximum items",
+  fieldSet: "Field set",
+  questionSet: "Question set",
+  nullThreshold: "Null threshold",
+  referenceDate: "Reference date",
+  acceptanceProfile: "Acceptance profile",
+  sourceHash: "Source hash",
+  textRange: "Text range",
+  textHash: "Text hash",
+  timeRangeMs: "Time range milliseconds",
+  transformId: "Transform ID",
+  parentIds: "Parent IDs",
+  ownerPluginId: "Owner plugin ID",
+  projectId: "Project ID",
+  operationId: "Operation ID",
+  schemaVersion: "Schema version",
+  createdAt: "Created at",
+  expiresAt: "Expires at",
+  iconIndex: "Icon index"
+};
+var LABELS_MAP = new Map(Object.entries(LABELS));
+var labelOf = (key) => {
+  const known = LABELS_MAP.get(key);
+  if (known !== void 0) return known;
+  const words = key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").trim().split(/\s+/);
+  const text4 = words.join(" ");
+  return text4 === "" ? key : text4[0].toUpperCase() + text4.slice(1);
+};
+function titled(schema) {
+  const walk = (value, key) => {
+    if (Array.isArray(value)) return value.map((item2) => walk(item2));
+    if (typeof value !== "object" || value === null) return value;
+    const record4 = value;
+    return Object.fromEntries(
+      Object.entries(record4).map(([name, child]) => {
+        if (name === "properties" && typeof child === "object" && child !== null && !Array.isArray(child)) {
+          const properties = Object.fromEntries(
+            Object.entries(child).map(([property, propertySchema]) => {
+              const walked = walk(propertySchema, property);
+              const withTitle = typeof walked.title === "string" ? walked : { ...walked, title: labelOf(property) };
+              return [property, withTitle];
+            })
+          );
+          return [name, properties];
+        }
+        return [name, walk(child, name === "items" || name === "additionalProperties" ? key : name)];
+      })
+    );
+  };
+  return walk(schema);
+}
 var inline = (schema) => {
   const { $schema: _document, ...rest } = schema;
   return rest;
 };
 var EMPTY_INPUT = { type: "object", properties: {}, additionalProperties: false };
-var PLAN_INPUT = schemaOf2(strictObject2({ task: _enum2(OPERATIONS), input: unknown2() }), "input");
-var CAPABILITIES_INPUT = schemaOf2(CapabilitiesInput, "input");
-var CAPABILITIES_OUTPUT = schemaOf2(CapabilitiesResult, "output");
-var PLAN_OUTPUT_SCHEMA = schemaOf2(PlanResult, "output");
-var EXTRACT_INPUT = schemaOf2(ExtractInput, "input");
-var EXTRACT_OUTPUT = schemaOf2(ExtractResult, "output");
-var DECIDE_INPUT = schemaOf2(DecideInput, "input");
-var DECIDE_OUTPUT = schemaOf2(DecideResult, "output");
+var PLAN_INPUT = titled(schemaOf2(strictObject2({ task: _enum2(OPERATIONS), input: unknown2() }), "input"));
+var CAPABILITIES_INPUT = titled(schemaOf2(CapabilitiesInput, "input"));
+var CAPABILITIES_OUTPUT = titled(schemaOf2(CapabilitiesResult, "output"));
+var PLAN_OUTPUT_SCHEMA = titled(schemaOf2(PlanResult, "output"));
+var EXTRACT_INPUT = titled(schemaOf2(ExtractInput, "input"));
+var EXTRACT_OUTPUT = titled(schemaOf2(ExtractResult, "output"));
+var DECIDE_INPUT = titled(schemaOf2(DecideInput, "input"));
+var DECIDE_OUTPUT = titled(schemaOf2(DecideResult, "output"));
 var ACCOUNT_PROPERTY = {
   type: "string",
   minLength: 1,
@@ -32692,10 +38295,11 @@ var COMMIT_INPUT2 = {
   required: ["planId"],
   additionalProperties: false
 };
-var PLAN_ANSWER_OUTPUT = schemaOf2(PLAN_ANSWER, "output");
-var COMMIT_EXTRACT_OUTPUT = schemaOf2(commitAnswer(ExtractResult), "output");
-var COMMIT_DECIDE_OUTPUT = schemaOf2(commitAnswer(DecideResult), "output");
-var PLANNED_SEND = schemaOf2(PlannedSend, "output");
+var PLAN_ANSWER_OUTPUT = titled(schemaOf2(PLAN_ANSWER, "output"));
+var PLAN_HANDLER_OUTPUT = titled(schemaOf2(PLAN_HANDLER_ANSWER, "output"));
+var COMMIT_EXTRACT_OUTPUT = titled(schemaOf2(commitAnswer(ExtractResult), "output"));
+var COMMIT_DECIDE_OUTPUT = titled(schemaOf2(commitAnswer(DecideResult), "output"));
+var PLANNED_SEND = titled(schemaOf2(PlannedSend, "output"));
 var actionOutput = (preview, result) => ({
   anyOf: [inline(preview), inline(result)],
   title: "Planned or produced",
@@ -32806,7 +38410,7 @@ function parsed(schema, input) {
 }
 
 // src/handlers/capabilities.ts
-var DESCRIPTION2 = "List what this version implements and what each reviewed Models route documents: inputs, field and question kinds, limits, price when known and why it cannot run now. Filter by operation (extract, decide, read) or model. The data is a dated, documentation-derived fixture; nothing is refreshed or called.";
+var DESCRIPTION2 = "List implemented operations and reviewed Models routes: inputs, kinds, limits, prices and why each cannot run now. Filter by operation or model. The fixture stays unverified; stock OpenCode discloses unknown prices and hosted paths keep verified bounds. Nothing is refreshed, called or charged.";
 function capabilitiesHandler(deps) {
   return {
     description: DESCRIPTION2,
@@ -32820,7 +38424,8 @@ function capabilitiesHandler(deps) {
           fixture: deps.fixture,
           operations: OPERATION_INFO,
           implemented,
-          now: (deps.now ?? (() => /* @__PURE__ */ new Date()))()
+          now: (deps.now ?? (() => /* @__PURE__ */ new Date()))(),
+          authority: deps.spendAuthority ?? "plugin-local"
         });
       } catch (error3) {
         fail2(error3);
@@ -32830,7 +38435,7 @@ function capabilitiesHandler(deps) {
 }
 
 // src/handlers/plan.ts
-var DESCRIPTION3 = "Plan an extract, decide or read call without running it: { task, input } with the input you would pass. Returns the route and every reason it is ineligible, the local preparation needed, what would be sent and where, a quote (unavailable when no price is known; an estimate is never a ceiling), expected coverage, likely review and unknowns. It never opens a file, uploads, calls a provider or spends. A plan is not a permission.";
+var DESCRIPTION3 = "Plan an extract, decide or read call locally: { task, input }. Returns the route, exclusions, preparation, destination, quote, coverage, review and unknowns. Nothing is read, sent or spent. Stock OpenCode asks fresh on an unknown price; hosted paths need a verified bound.";
 function planHandler(deps) {
   return {
     description: DESCRIPTION3,
@@ -32843,7 +38448,8 @@ function planHandler(deps) {
           config: deps.config,
           fixture: deps.fixture,
           implemented,
-          now: (deps.now ?? (() => /* @__PURE__ */ new Date()))()
+          now: (deps.now ?? (() => /* @__PURE__ */ new Date()))(),
+          authority: deps.spendAuthority ?? "plugin-local"
         });
       } catch (error3) {
         fail2(error3);
@@ -32872,832 +38478,31 @@ function probeHandler(deps) {
         );
       }
       await call.bus.emit("account", { account: call.account, state: "ready" });
-      return probeResult({ source: "models", account: call.account, owner: ownerOf(call.account) });
+      return probeResult({ source: "models", account: call.account, owner: ownerOf2(call.account) });
     }
   };
 }
-
-// src/provider/extractions.ts
-import { createHash as createHash11 } from "node:crypto";
-
-// src/domain/json.ts
-var JsonNumber = class {
-  constructor(text4) {
-    this.text = text4;
-  }
-  text;
-  /** The number as a float, for values that are not money (a probability, an offset). */
-  get value() {
-    return Number(this.text);
-  }
-};
-var MAX_DEPTH = 64;
-var NUMBER2 = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
-var STRING = /"(?:[^"\\]|\\["\\/bfnrt]|\\u[0-9a-fA-F]{4})*"/y;
-var malformed2 = (what) => new InferenceError("PROVIDER_CONTRACT_CHANGED", `The Models answer is not valid JSON: ${what}.`);
-function parseJson(text4) {
-  let at = 0;
-  const space = () => {
-    while (at < text4.length && (text4[at] === " " || text4[at] === "	" || text4[at] === "\n" || text4[at] === "\r")) at++;
-  };
-  const value = (depth) => {
-    if (depth > MAX_DEPTH) throw malformed2("nested too deeply");
-    space();
-    const char = text4[at];
-    if (char === "{") {
-      at++;
-      const entries2 = /* @__PURE__ */ new Map();
-      space();
-      if (text4[at] === "}") {
-        at++;
-        return {};
-      }
-      for (; ; ) {
-        space();
-        const key = string5();
-        if (entries2.has(key)) throw malformed2("a duplicate key");
-        space();
-        if (text4[at++] !== ":") throw malformed2("a missing colon");
-        entries2.set(key, value(depth + 1));
-        space();
-        const next = text4[at++];
-        if (next === "}") return Object.fromEntries(entries2);
-        if (next !== ",") throw malformed2("a missing comma");
-      }
-    }
-    if (char === "[") {
-      at++;
-      const array3 = [];
-      space();
-      if (text4[at] === "]") {
-        at++;
-        return array3;
-      }
-      for (; ; ) {
-        array3.push(value(depth + 1));
-        space();
-        const next = text4[at++];
-        if (next === "]") return array3;
-        if (next !== ",") throw malformed2("a missing comma");
-      }
-    }
-    if (char === '"') return string5();
-    if (text4.startsWith("true", at)) {
-      at += 4;
-      return true;
-    }
-    if (text4.startsWith("false", at)) {
-      at += 5;
-      return false;
-    }
-    if (text4.startsWith("null", at)) {
-      at += 4;
-      return null;
-    }
-    NUMBER2.lastIndex = at;
-    const number5 = NUMBER2.exec(text4);
-    if (number5) {
-      at += number5[0].length;
-      return new JsonNumber(number5[0]);
-    }
-    throw malformed2("an unexpected character");
-  };
-  const string5 = () => {
-    STRING.lastIndex = at;
-    const match = STRING.exec(text4);
-    if (!match) throw malformed2("a malformed string");
-    at += match[0].length;
-    try {
-      return JSON.parse(match[0]);
-    } catch {
-      throw malformed2("a malformed string");
-    }
-  };
-  const result = value(0);
-  space();
-  if (at !== text4.length) throw malformed2("trailing content");
-  return result;
-}
-function decimalOf(number5) {
-  const match = /^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(number5.text);
-  if (!match || match[1] === "-") return void 0;
-  const digits = `${match[2]}${match[3] ?? ""}`;
-  const exponent = Number(match[4] ?? "0") - (match[3]?.length ?? 0);
-  if (!Number.isSafeInteger(exponent) || Math.abs(exponent) > 400) return void 0;
-  const whole = exponent >= 0 ? digits + "0".repeat(exponent) : digits.length > -exponent ? digits.slice(0, exponent) : "0";
-  const fraction = exponent >= 0 ? "" : digits.length > -exponent ? digits.slice(exponent) : digits.padStart(-exponent, "0");
-  const trimmedWhole = whole.replace(/^0+(?=\d)/, "");
-  const trimmedFraction = fraction.replace(/0+$/, "");
-  return trimmedFraction ? `${trimmedWhole}.${trimmedFraction}` : trimmedWhole;
-}
-
-// src/provider/wire.ts
-var isObject3 = (value) => typeof value === "object" && value !== null && !Array.isArray(value) && !(value instanceof JsonNumber);
-var entries = (object2) => new Map(Object.entries(object2));
-var REQUEST_ID3 = /^[A-Za-z0-9._:-]{1,256}$/;
-var answeredBy = (model, route) => {
-  if (typeof model !== "string") return false;
-  if (model === route.model || route.canonicalSlug !== null && model === route.canonicalSlug) return true;
-  const tail = (value) => value.slice(value.lastIndexOf("/") + 1);
-  return model === tail(route.model) || route.canonicalSlug !== null && model === tail(route.canonicalSlug);
-};
-function probabilityOf(value, what, fail3) {
-  if (value === void 0 || value === null) return void 0;
-  if (!(value instanceof JsonNumber) || !Number.isFinite(value.value) || value.value < 0 || value.value > 1) throw fail3(`${what} is not a probability`);
-  return value.value;
-}
-function exactProbabilityOf(value, what, fail3) {
-  if (value === void 0 || value === null) return void 0;
-  const text4 = value instanceof JsonNumber ? decimalOf(value) : void 0;
-  if (text4 === void 0 || !isPlain(text4) || units(text4) > ONE) throw fail3(`${what} is not a probability`);
-  return text4;
-}
-function countOf2(value, what, fail3) {
-  if (value === void 0 || value === null) return void 0;
-  if (!(value instanceof JsonNumber) || !/^(?:0|[1-9]\d{0,15})$/.test(value.text) || !Number.isSafeInteger(value.value)) throw fail3(`${what} is not a count`);
-  return value.value;
-}
-function amountOf(value, what, fail3) {
-  if (value === void 0 || value === null) return void 0;
-  const decimal2 = value instanceof JsonNumber ? decimalOf(value) : void 0;
-  if (decimal2 === void 0 || !/^\d{1,12}(?:\.\d+)?$/.test(decimal2)) throw fail3(`${what} is not a non-negative amount`);
-  return format(roundUp(decimal2, 12));
-}
-function usageOf(raw, fail3) {
-  if (raw === void 0 || raw === null) return { charges: [], costStatus: "unknown" };
-  if (!isObject3(raw)) throw fail3("usage is not an object");
-  const usage = entries(raw);
-  const cost2 = amountOf(usage.get("cost"), "usage.cost", fail3);
-  const inputTokens = countOf2(usage.get("input_tokens"), "usage.input_tokens", fail3) ?? countOf2(usage.get("prompt_tokens"), "usage.prompt_tokens", fail3);
-  const outputTokens = countOf2(usage.get("output_tokens"), "usage.output_tokens", fail3) ?? countOf2(usage.get("completion_tokens"), "usage.completion_tokens", fail3);
-  for (const name of ["state_tokens", "image_tokens", "schema_tokens", "passes"]) countOf2(usage.get(name), `usage.${name}`, fail3);
-  const byok = usage.get("is_byok");
-  if (byok !== void 0 && byok !== null && typeof byok !== "boolean") throw fail3("usage.is_byok is not a boolean");
-  const router = usage.get("router");
-  if (router !== void 0 && router !== null && !isObject3(router)) throw fail3("usage.router is not an object");
-  const details = usage.get("cost_details");
-  if (details !== void 0 && details !== null && !isObject3(details)) throw fail3("usage.cost_details is not an object");
-  const upstream = isObject3(details) ? amountOf(entries(details).get("upstream_inference_cost"), "usage.cost_details.upstream_inference_cost", fail3) : void 0;
-  const charges = [
-    ...cost2 !== void 0 ? [{ party: "platform", currency: "USD", amount: cost2, basis: "reported" }] : [],
-    ...byok === true && upstream !== void 0 ? [{ party: "upstream", currency: "USD", amount: upstream, basis: "reported" }] : []
-  ];
-  return {
-    charges,
-    ...inputTokens !== void 0 ? { inputTokens } : {},
-    ...outputTokens !== void 0 ? { outputTokens } : {},
-    // Under BYOK without a reported upstream amount, part of the cost is unknown.
-    costStatus: cost2 === void 0 || byok === true && upstream === void 0 ? "unknown" : "known"
-  };
-}
-function quoteOf(route, bodyBytes) {
-  const pricing = route.pricing;
-  if (!pricing) return { kind: "unavailable" };
-  const perToken = pricing.perMillionInputTokens !== void 0 || pricing.perMillionOutputTokens !== void 0;
-  if (perToken && pricing.ceiling !== void 0) return { kind: "upper_bound", amount: format(money(pricing.ceiling.amount)) };
-  let units2 = pricing.perRequest === void 0 ? 0n : money(pricing.perRequest).units;
-  if (pricing.perMillionInputTokens !== void 0) {
-    const exact = money(pricing.perMillionInputTokens).units * BigInt(bodyBytes());
-    const text4 = exact.toString().padStart(19, "0");
-    units2 += roundUp(`${text4.slice(0, -18)}.${text4.slice(-18)}`, 12).units;
-  }
-  return { kind: !perToken && pricing.upperBound ? "upper_bound" : "estimate", amount: format({ currency: "USD", units: units2 }) };
-}
-
-// src/provider/extractions.ts
-var EXTRACTIONS_PATH = "/v1/chat/completions";
-var WIRE_REVISION = "models-chat-extraction-2026-12-18.1";
-var changed = (what) => new InferenceError("PROVIDER_CONTRACT_CHANGED", `Models' extraction answer does not match the reviewed contract (${WIRE_REVISION}): ${what}.`);
-var unsupported = (what) => new InferenceError("CAPABILITY_UNSUPPORTED", what);
-var sha2565 = (text4) => createHash11("sha256").update(text4).digest("hex");
-function prepare2(raw, config3) {
-  const input = raw;
-  if (input.fieldSet !== void 0) {
-    const set2 = fieldSetOf(config3, input.fieldSet);
-    if (!set2) throw unsupported(`There is no field set named ${input.fieldSet} in the trusted options.`);
-    const fields = set2.fields;
-    return { ...input, fields, resolvedSet: { name: input.fieldSet, digest: fieldSetDigest(set2) } };
-  }
-  return { ...input, fields: input.fields ?? {} };
-}
-var spanSchema = { type: "array", items: { type: "integer", minimum: 0 }, minItems: 2, maxItems: 2 };
-var nullable3 = (schema) => ({ anyOf: [schema, { type: "null" }] });
-function fieldAnswerSchema(field) {
-  const scalar2 = field.type === "number" ? { type: "number" } : field.type === "list" ? { type: "array", items: { type: "string" }, maxItems: 256 } : { type: "string" };
-  const properties = {
-    value: nullable3(scalar2),
-    confidence: nullable3({ type: "number", minimum: 0, maximum: 1 }),
-    nullProbability: nullable3({ type: "number", minimum: 0, maximum: 1 }),
-    spellingConfidence: nullable3({ type: "number", minimum: 0, maximum: 1 }),
-    guess: nullable3(scalar2),
-    span: nullable3(field.type === "list" ? { type: "null" } : spanSchema),
-    spans: nullable3(field.type === "list" ? { type: "array", items: nullable3(spanSchema), maxItems: 256 } : { type: "null" })
-  };
-  if (field.type === "number") properties["exact"] = nullable3({ type: "string" });
-  return { type: "object", additionalProperties: false, properties, required: ["value", "confidence", "nullProbability", "span"] };
-}
-function imageMime(mimeType) {
-  return mimeType === "image/png" || mimeType === "image/jpeg" || mimeType === "image/webp" ? mimeType : void 0;
-}
-function checkConstraints(input, source2, route) {
-  for (const [key, field] of Object.entries(input.fields)) {
-    if (field.nullThreshold !== void 0 && (route.nullThreshold.supported !== true || route.nullThreshold.unsupportedOn.includes(field.type)))
-      throw unsupported(`${route.model} does not take a null threshold on the ${field.type} field ${key}.`);
-    if (field.type === "duration") throw unsupported(`The duration field ${key} is not supported on ${route.model} in this version: its answer is a number in a unit the result cannot carry yet.`);
-    if (field.type === "number" && field.decimals !== void 0 && field.decimals > 6) throw unsupported(`${route.model} keeps at most 6 decimal places; the field ${key} asks for ${field.decimals}.`);
-  }
-  if (source2.modality === "image") {
-    const images = route.inputs.images;
-    if (!images) throw unsupported(`${route.model} takes no image.`);
-    if (!images.mimeTypes.includes(source2.mimeType)) throw unsupported(`${route.model} does not take ${source2.mimeType} images.`);
-    if (images.maxCount !== null && images.maxCount < 1) throw unsupported(`${route.model} takes no image.`);
-    if (images.maxBytesEach !== null && source2.bytes > images.maxBytesEach) throw new InferenceError("SOURCE_LIMIT", `The image is larger than the ${images.maxBytesEach} bytes ${route.model} takes per image.`);
-    if (images.maxBytesTotal !== null && source2.bytes > images.maxBytesTotal) throw new InferenceError("SOURCE_LIMIT", `The image is larger than the ${images.maxBytesTotal} decoded bytes ${route.model} takes in total.`);
-  } else if (source2.modality === "pdf") {
-    if (!route.inputs.pdf) throw unsupported(`${route.model} takes no PDF; prepare its text first.`);
-    throw unsupported(`${route.model} does not take a PDF on the chat extraction dialect in this version; prepare its text first.`);
-  } else if (route.inputs.text !== true) throw unsupported(`${route.model} takes no text.`);
-}
-function request(raw, source2, route) {
-  const input = raw;
-  checkConstraints(input, source2, route);
-  const schema = {
-    type: "object",
-    additionalProperties: false,
-    required: ["fields"],
-    properties: {
-      fields: {
-        type: "object",
-        additionalProperties: false,
-        required: Object.keys(input.fields),
-        properties: Object.fromEntries(Object.entries(input.fields).map(([key, field]) => [key, fieldAnswerSchema(field)]))
-      }
-    }
-  };
-  const system = [
-    "Extract the requested fields from the source. Reply with only a JSON object that matches the response schema.",
-    "Use null when the source does not state a field. Never invent a value.",
-    "Copy values from the source; a span is a [start, end] pair of Unicode code point offsets into the source text and its slice must quote the value.",
-    ...input.referenceDate === void 0 ? [] : [`Interpret relative dates against ${input.referenceDate}.`]
-  ].join(" ");
-  const messages = [{ role: "system", content: system }];
-  if (source2.modality === "text") messages.push({ role: "user", content: source2.text() });
-  else {
-    const mime = imageMime(source2.mimeType);
-    if (mime === void 0) throw unsupported(`${route.model} does not take ${source2.mimeType} files.`);
-    const data = Buffer.from(source2.content()).toString("base64");
-    messages.push({
-      role: "user",
-      content: [
-        { type: "text", text: "Extract the requested fields from this image." },
-        { type: "image_url", image_url: { url: `data:${mime};base64,${data}` } }
-      ]
-    });
-  }
-  const body = {
-    model: route.model,
-    messages,
-    response_format: { type: "json_schema", json_schema: { name: "inference_extraction", strict: true, schema } }
-  };
-  const bytes = new TextEncoder().encode(JSON.stringify(body));
-  if (route.maxRequestBytes !== null && bytes.byteLength > route.maxRequestBytes) throw new InferenceError("CONTEXT_LIMIT", `The request is larger than the ${route.maxRequestBytes} bytes ${route.model} takes.`);
-  return { path: EXTRACTIONS_PATH, body: bytes };
-}
-var quote = (route, source2, input) => quoteOf(route, () => request(input, source2, route).body.byteLength);
-var MAX_UNKNOWN = 32;
-var probabilityOf2 = (value, what) => probabilityOf(value, what, changed);
-var count = (value, what) => countOf2(value, what, changed);
-var DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
-var validDate = (text4) => {
-  const match = DATE.exec(text4);
-  if (!match) return false;
-  const date7 = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
-  return date7.getUTCFullYear() === Number(match[1]) && date7.getUTCMonth() === Number(match[2]) - 1 && date7.getUTCDate() === Number(match[3]);
-};
-var TIME2 = /^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,9})?)?$/;
-var DATETIME = /^(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,9})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)?$/;
-var DURATION = /^P(?!$)(?:\d+Y)?(?:\d+M)?(?:\d+W)?(?:\d+D)?(?:T(?=\d)(?:\d+H)?(?:\d+M)?(?:\d+(?:\.\d+)?S)?)?$/;
-var quotedText = (text4, evidence) => text4.points.slice(evidence.textRange.start, evidence.textRange.end).join("");
-function spanOf(raw, what, text4) {
-  if (raw === void 0 || raw === null) return void 0;
-  if (!text4) throw changed(`${what} is a text span, but the source was a file`);
-  let startRaw;
-  let endRaw;
-  if (Array.isArray(raw)) {
-    if (raw.length !== 2) throw changed(`${what} is not a [start, end] pair`);
-    startRaw = raw[0];
-    endRaw = raw[1];
-  } else if (isObject3(raw)) {
-    const range = raw["textRange"] ?? raw["range"];
-    if (range !== void 0 && range !== null) return spanOf(range, what, text4);
-    startRaw = raw["start"];
-    endRaw = raw["end"];
-  } else throw changed(`${what} is not a [start, end] pair`);
-  const start = count(startRaw, `${what} start`);
-  const end = count(endRaw, `${what} end`);
-  if (start === void 0 || end === void 0 || end < start || end > text4.points.length) throw changed(`${what} is not a span of the source text`);
-  const slice = text4.points.slice(start, end).join("");
-  return { ...text4.artifactId ? { artifactId: text4.artifactId } : {}, sourceHash: text4.sha256, basis: "exact-text", textRange: { start, end, unit: "unicode-code-point", textHash: sha2565(slice) } };
-}
-function verifySpan(text4, evidence, claimed, what) {
-  const quote3 = quotedText(text4, evidence);
-  if (claimed.kind === "none") return;
-  if (claimed.kind === "text") {
-    if (!quote3.includes(claimed.value)) throw changed(`${what} span does not quote the value in the source text`);
-  } else if (claimed.digits !== void 0 && claimed.digits !== "" && !quote3.replace(/[^0-9]/g, "").replace(/^0+/, "").includes(claimed.digits)) {
-    throw changed(`${what} span does not quote the number in the source text`);
-  }
-}
-function text3(value, what) {
-  if (value.length > MAX_TEXT) throw changed(`${what} is longer than ${MAX_TEXT} characters`);
-  return value;
-}
-var digitsOf = (literal3) => /[eE]/.test(literal3) ? void 0 : literal3.replace(/^-/, "").replace(".", "").replace(/^0+/, "").replace(/0+$/, "");
-function typedValue(field, answer, what, reasons) {
-  if (!answer.has("value")) throw changed(`${what} has no value`);
-  const value = answer.get("value");
-  if (value === null) return { value: null };
-  switch (field.type) {
-    case "number": {
-      if (!(value instanceof JsonNumber) || !Number.isFinite(value.value)) throw changed(`${what} is not a number`);
-      if (value.text.length > MAX_LITERAL) throw changed(`${what} is a number literal longer than ${MAX_LITERAL} characters`);
-      let exact = value.text;
-      const provided = answer.get("exact");
-      if (provided !== void 0 && provided !== null) {
-        if (typeof provided !== "string" || provided.length > MAX_LITERAL || !/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(provided)) throw changed(`${what}.exact is not a number literal`);
-        if (Number(provided) !== value.value) throw changed(`${what}.exact does not equal its value`);
-        exact = provided;
-      }
-      const fraction = /\.(\d+)/.exec(exact.replace(/[eE].*$/, ""))?.[1] ?? "";
-      const exponent = /[eE]/.test(exact);
-      if (field.integer === true && (exponent ? !Number.isInteger(value.value) : /[1-9]/.test(fraction))) reasons.add("VALIDATION_FAILED");
-      if (field.decimals !== void 0 && !exponent && fraction.replace(/0+$/, "").length > field.decimals) reasons.add("VALIDATION_FAILED");
-      return { value: value.value, exact };
-    }
-    case "list": {
-      if (!Array.isArray(value) || value.some((item2) => typeof item2 !== "string")) throw changed(`${what} is not a list of text`);
-      if (field.maxItems !== void 0 && value.length > field.maxItems) reasons.add("VALIDATION_FAILED");
-      if (value.length > 256) throw changed(`${what} has more than 256 items`);
-      return { value: value.map((item2) => text3(item2, `${what} item`)) };
-    }
-    default: {
-      if (typeof value !== "string") throw changed(`${what} is not text`);
-      text3(value, what);
-      const valid = field.type === "date" ? validDate(value) : field.type === "time" ? TIME2.test(value) : field.type === "datetime" ? DATETIME.test(value) && validDate(DATETIME.exec(value)[1]) : field.type === "duration" ? DURATION.test(value) : true;
-      if (!valid) reasons.add("VALIDATION_FAILED");
-      return { value };
-    }
-  }
-}
-function guessOf(field, value, what) {
-  if (value === void 0 || value === null) return void 0;
-  if (field.type === "number") {
-    if (!(value instanceof JsonNumber) || !Number.isFinite(value.value)) throw changed(`${what}.guess is not a number`);
-    return value.value;
-  }
-  if (field.type === "list") {
-    if (!Array.isArray(value) || value.length > 256 || value.some((item2) => typeof item2 !== "string")) throw changed(`${what}.guess is not a list of text`);
-    return value.map((item2) => text3(item2, `${what}.guess item`));
-  }
-  if (typeof value !== "string") throw changed(`${what}.guess is not text`);
-  return text3(value, `${what}.guess`);
-}
-function evidenceOf(answer, what, text4, list2) {
-  if (list2) {
-    if (answer.get("span") !== void 0 && answer.get("span") !== null) throw changed(`${what}.span on a list, which has spans`);
-    const raw = answer.get("spans");
-    if (raw === void 0 || raw === null) return { evidence: [], spans: [] };
-    if (!Array.isArray(raw)) throw changed(`${what}.spans is not an array`);
-    const spans = raw.map((entry) => spanOf(entry, `${what}.spans entry`, text4));
-    return { evidence: [], spans };
-  }
-  if (answer.get("spans") !== void 0 && answer.get("spans") !== null) throw changed(`${what}.spans on a field that is not a list`);
-  const collected = [];
-  const single = spanOf(answer.get("span"), `${what}.span`, text4);
-  if (single) collected.push(single);
-  const rawEvidence = answer.get("evidence");
-  if (rawEvidence !== void 0 && rawEvidence !== null) {
-    if (Array.isArray(rawEvidence)) {
-      for (const item2 of rawEvidence) {
-        const span = spanOf(item2, `${what}.evidence entry`, text4);
-        if (span) collected.push(span);
-      }
-    } else {
-      const span = spanOf(rawEvidence, `${what}.evidence`, text4);
-      if (span) collected.push(span);
-    }
-  }
-  if (collected.length > 64) throw changed(`${what} has more than 64 evidence spans`);
-  return { evidence: collected };
-}
-var ANSWER_KEYS = /* @__PURE__ */ new Set([
-  "type",
-  "value",
-  "exact",
-  "guess",
-  "p_null",
-  "nullProbability",
-  "confidence",
-  "spell_confidence",
-  "spellingConfidence",
-  "source",
-  "span",
-  "spans",
-  "evidence",
-  "confidences",
-  "truncated",
-  "null_probability",
-  "spell_confidence"
-]);
-function answerOf(key, field, raw, source2, sourceText, warnings) {
-  const what = `fields.${key}`;
-  if (!isObject3(raw)) throw changed(`${what} is missing or not an object`);
-  const answer = entries(raw);
-  const unknown3 = [...answer.keys()].filter((name) => !ANSWER_KEYS.has(name));
-  if (unknown3.length > 8) throw changed(`${what} has too many unknown keys`);
-  if (unknown3.length) warnings.push(`${what}: ${unknown3.length} unknown key(s) ignored`);
-  if (answer.has("type") && answer.get("type") !== null && answer.get("type") !== field.type) throw changed(`${what}.type is not ${field.type}`);
-  const reasons = /* @__PURE__ */ new Set();
-  const { value, exact } = typedValue(field, answer, what, reasons);
-  const confidence = probabilityOf2(answer.get("confidence"), `${what}.confidence`);
-  const nullProbability = probabilityOf2(answer.get("nullProbability") ?? answer.get("null_probability") ?? answer.get("p_null"), `${what}.nullProbability`);
-  const spellingConfidence = probabilityOf2(answer.get("spellingConfidence") ?? answer.get("spell_confidence"), `${what}.spellingConfidence`);
-  const guess = guessOf(field, answer.get("guess"), what);
-  const read = answer.get("source");
-  const expectedSource = source2.modality === "text" ? ["state", "text", "user", "state_text"] : source2.modality === "pdf" ? ["document", "state"] : ["image", "state"];
-  if (read !== void 0 && read !== null && (typeof read !== "string" || !expectedSource.includes(read))) throw changed(`${what}.source is not ${expectedSource[0]}`);
-  const truncatedRaw = answer.get("truncated");
-  if (truncatedRaw !== void 0 && truncatedRaw !== null && typeof truncatedRaw !== "boolean") throw changed(`${what}.truncated is not a boolean`);
-  const truncated = truncatedRaw === true;
-  let evidence = [];
-  let items;
-  if (field.type === "list") {
-    const values = Array.isArray(value) ? value : void 0;
-    const found = evidenceOf(answer, what, sourceText, true);
-    const spans = found.spans ?? [];
-    if (spans.length > 0 && (!values || spans.length !== values.length)) throw changed(`${what}.spans does not match the list's values`);
-    const confidences = answer.get("confidences");
-    if (confidences !== void 0 && confidences !== null) {
-      if (!Array.isArray(confidences) || !values || confidences.length !== values.length) throw changed(`${what}.confidences does not match the list's values`);
-      confidences.forEach((item2) => {
-        probabilityOf2(item2, `${what}.confidences entry`);
-      });
-    }
-    if (values) {
-      items = values.map((item2, index) => {
-        const span = spans[index];
-        if (span && sourceText) verifySpan(sourceText, span, { kind: "text", value: item2 }, `${what}.spans entry`);
-        if (!span) reasons.add("EVIDENCE_UNAVAILABLE");
-        return { value: item2, evidence: span ? [span] : [] };
-      });
-    }
-  } else {
-    const found = evidenceOf(answer, what, sourceText, false);
-    evidence = found.evidence;
-    if (sourceText && evidence.length > 0) {
-      if (typeof value === "string") for (const span of evidence) verifySpan(sourceText, span, { kind: "text", value }, `${what}.span`);
-      else if (field.type === "number" && exact !== void 0) for (const span of evidence) verifySpan(sourceText, span, { kind: "number", digits: digitsOf(exact) }, `${what}.span`);
-    }
-  }
-  let finalValue = value;
-  if (field.nullThreshold !== void 0 && nullProbability !== void 0 && finalValue !== null && nullProbability >= field.nullThreshold) {
-    finalValue = null;
-    evidence = [];
-    items = void 0;
-  }
-  if (finalValue === null) reasons.add("FIELD_ABSENT");
-  if (finalValue === null && field.required === true) reasons.add("REQUIRED_FIELD_ABSENT");
-  if (confidence === void 0) reasons.add("CONFIDENCE_MISSING");
-  if (finalValue !== null && evidence.length === 0 && !(items && items.some((item2) => item2.evidence.length > 0))) reasons.add("EVIDENCE_UNAVAILABLE");
-  if (truncated) reasons.add("PROVIDER_TRUNCATED");
-  return {
-    truncated,
-    field: {
-      type: field.type,
-      value: finalValue,
-      ...finalValue !== null && exact !== void 0 ? { exact } : {},
-      derivation: finalValue === null ? "unknown" : "extracted",
-      ...confidence !== void 0 ? { confidence } : {},
-      ...nullProbability !== void 0 ? { nullProbability } : {},
-      ...spellingConfidence !== void 0 ? { spellingConfidence } : {},
-      ...guess !== void 0 ? { guess } : {},
-      evidence,
-      ...items ? { items } : {},
-      review: [...reasons].sort()
-    }
-  };
-}
-var TOP_KEYS = /* @__PURE__ */ new Set(["id", "object", "created", "model", "choices", "usage", "system_fingerprint", "service_tier", "truncated", "field_set_digest", "question_set_digest"]);
-var usageOf2 = (raw) => usageOf(raw, changed);
-function contentOf(choice, what) {
-  const choiceMap = entries(choice);
-  const message2 = choiceMap.get("message");
-  if (!isObject3(message2)) throw changed(`${what}.message is missing or not an object`);
-  const messageMap = entries(message2);
-  if (messageMap.get("refusal") !== void 0 && messageMap.get("refusal") !== null) throw changed(`${what}.message is a refusal`);
-  const raw = messageMap.get("content");
-  let content;
-  if (typeof raw === "string") content = raw;
-  else if (Array.isArray(raw)) {
-    const parts = raw.filter((part) => isObject3(part));
-    if (parts.length !== raw.length || parts.some((part) => entries(part).get("type") !== "text" || typeof entries(part).get("text") !== "string")) throw changed(`${what}.message.content is not text`);
-    content = parts.map((part) => entries(part).get("text")).join("");
-  } else throw changed(`${what}.message.content is not text`);
-  const reason = choiceMap.get("finish_reason");
-  if (reason !== void 0 && reason !== null && typeof reason !== "string") throw changed(`${what}.finish_reason is not text`);
-  return { content, truncated: reason === "length" };
-}
-function parse4(response, context) {
-  const input = context.input;
-  const { source: source2, route } = context;
-  if (!/^application\/json\b/i.test(response.contentType ?? "")) throw changed("the answer is not application/json");
-  let document;
-  try {
-    document = parseJson(new TextDecoder("utf-8", { fatal: true }).decode(response.body));
-  } catch (error3) {
-    if (error3 instanceof InferenceError) throw error3;
-    throw changed("the answer is not UTF-8");
-  }
-  if (!isObject3(document)) throw changed("the answer is not an object");
-  const top3 = entries(document);
-  const warnings = [];
-  const unknown3 = [...top3.keys()].filter((key) => !TOP_KEYS.has(key));
-  if (unknown3.length > MAX_UNKNOWN) throw changed("too many unknown top-level keys");
-  if (unknown3.length) warnings.push(`${unknown3.length} unknown response key(s) ignored`);
-  const model = top3.get("model");
-  if (model === void 0 || model === null) throw changed("model is missing");
-  if (!answeredBy(model, route)) throw changed("the answer came from another model");
-  const id = top3.get("id");
-  if (id !== void 0 && (typeof id !== "string" || !REQUEST_ID3.test(id))) throw changed("id is not a request id");
-  const truncatedTop = top3.get("truncated");
-  if (truncatedTop !== void 0 && truncatedTop !== null && typeof truncatedTop !== "boolean") throw changed("truncated is not a boolean");
-  const choices = top3.get("choices");
-  if (!Array.isArray(choices) || choices.length === 0 || choices.length > 8) throw changed("choices is missing or not a list");
-  const first = choices[0];
-  if (!isObject3(first)) throw changed("choices[0] is not an object");
-  const firstMap = entries(first);
-  const indexRaw = firstMap.get("index");
-  if (indexRaw !== void 0 && indexRaw !== null && (!(indexRaw instanceof JsonNumber) || !Number.isInteger(indexRaw.value))) throw changed("choices[0].index is not a number");
-  const { content, truncated: choiceTruncated } = contentOf(first, "choices[0]");
-  let decoded;
-  try {
-    decoded = parseJson(content);
-  } catch (error3) {
-    if (error3 instanceof InferenceError) throw error3;
-    throw changed("the message content is not JSON");
-  }
-  if (!isObject3(decoded)) throw changed("the message content is not a JSON object");
-  const decodedEntries = entries(decoded);
-  const computedDigest = fieldSetDigest({ fields: input.fields });
-  const answerDigest = top3.get("field_set_digest");
-  if (answerDigest !== void 0 && answerDigest !== null && (typeof answerDigest !== "string" || answerDigest !== computedDigest)) throw changed("field_set_digest is not the digest of the fields sent");
-  let fieldsRaw;
-  if (decodedEntries.has("fields")) fieldsRaw = decodedEntries.get("fields");
-  else if (decodedEntries.has("answers")) fieldsRaw = decodedEntries.get("answers");
-  else fieldsRaw = decoded;
-  if (!isObject3(fieldsRaw)) throw changed("fields is missing or not an object");
-  const fieldAnswers = entries(fieldsRaw);
-  const requested = Object.keys(input.fields);
-  const extra = [...fieldAnswers.keys()].filter((key) => !requested.includes(key));
-  if (extra.length) throw changed("fields has keys that were not requested");
-  const textValue = source2.modality === "text" ? { points: Array.from(source2.text()), sha256: source2.sha256, ...source2.artifactId ? { artifactId: source2.artifactId } : {} } : void 0;
-  const fieldsOut = /* @__PURE__ */ new Map();
-  let truncated = truncatedTop === true || choiceTruncated;
-  for (const [key, field] of Object.entries(input.fields)) {
-    const answer = answerOf(key, field, fieldAnswers.get(key), source2, textValue, warnings);
-    fieldsOut.set(key, answer.field);
-    truncated ||= answer.truncated;
-  }
-  const reasons = /* @__PURE__ */ new Set(["CALIBRATION_UNAVAILABLE"]);
-  for (const field of fieldsOut.values()) for (const reason of field.review) reasons.add(reason);
-  if (truncated) reasons.add("PROVIDER_TRUNCATED");
-  return {
-    data: {
-      fields: Object.fromEntries(fieldsOut),
-      ...input.resolvedSet ? { fieldSet: { ...input.resolvedSet, digest: computedDigest } } : {},
-      fieldSetDigest: computedDigest
-    },
-    usage: usageOf2(top3.get("usage")),
-    coverage: {
-      status: textValue ? truncated ? "partial" : "complete" : "unknown",
-      basis: textValue ? "provided-text" : "native-file",
-      sourceTruncated: false,
-      providerTruncated: truncated,
-      warnings: [...textValue ? [] : ["The provider read the file natively; which parts it covered is not reported."], ...warnings].slice(0, 32)
-    },
-    review: { required: true, reasons: [...reasons].sort().slice(0, 64), profileVersion: REVIEW_PROFILE },
-    ...typeof id === "string" ? { providerRequestId: id } : {}
-  };
-}
-var extractionsAdapter = { operation: "extract", revision: WIRE_REVISION, prepare: prepare2, quote, request, parse: parse4 };
-
-// src/provider/decisions.ts
-import { createHash as createHash12 } from "node:crypto";
-var DECISIONS_PATH = "/v1/systemone";
-var WIRE_REVISION2 = "models-systemone-2026-12-18.1";
-var changed2 = (what) => new InferenceError("PROVIDER_CONTRACT_CHANGED", `Models' decision answer does not match the reviewed contract (${WIRE_REVISION2}): ${what}.`);
-var unsupported2 = (what) => new InferenceError("CAPABILITY_UNSUPPORTED", what);
-var SUM_TOLERANCE = ONE / 1000000000n;
-var MEAN_TOLERANCE = ONE / 1000000n;
-var probabilityOf3 = (value, what) => exactProbabilityOf(value, what, changed2);
-function prepare3(raw, config3) {
-  const input = raw;
-  let questions = input.questions;
-  let resolvedSet;
-  if (input.questionSet !== void 0) {
-    const set2 = questionSetOf(config3, input.questionSet);
-    if (!set2) throw unsupported2(`There is no question set named ${input.questionSet} in the trusted options.`);
-    questions = set2.questions;
-    resolvedSet = { name: input.questionSet, digest: questionSetDigest(set2) };
-  }
-  const name = input.acceptanceProfile ?? REVIEW_PROFILE;
-  const profile = name === REVIEW_PROFILE ? REVIEW_FIRST : acceptanceProfileOf(config3, name);
-  if (!profile) throw unsupported2(`There is no acceptance profile named ${name} in the trusted options.`);
-  return { ...input, resolvedQuestions: questions ?? {}, ...resolvedSet ? { resolvedSet } : {}, resolvedProfile: { name, profile } };
-}
-function request2(raw, source2, route) {
-  const input = raw;
-  if (source2.modality !== "text") throw unsupported2(`Decisions in this version take text only, not ${source2.mimeType}.`);
-  for (const question of Object.values(input.resolvedQuestions))
-    if (!route.questionTypes.includes(question.type) || !IMPLEMENTED_QUESTION_TYPES.includes(question.type)) throw unsupported2(`${route.model} does not take ${question.type} questions in this version.`);
-  const body = {
-    model: route.model,
-    state: source2.text(),
-    questions: wireQuestions(input.resolvedQuestions)
-  };
-  const prompt2 = new TextEncoder().encode(JSON.stringify({ state: body.state, questions: body.questions })).byteLength;
-  if (route.effectiveContextTokens === null)
-    throw new InferenceError("CONTEXT_LIMIT", `The effective context of ${route.model} on this endpoint has not been reviewed, so a request could be truncated silently; nothing was sent.`, "Use a route whose effective context is reviewed (see inference_capabilities).");
-  if (route.contextAllowance === null)
-    throw new InferenceError("CONTEXT_LIMIT", `${route.model} has no documented template allowance for its effective context, so a request cannot be shown to fit; nothing was sent.`, "Use a route whose effective context and template allowance are reviewed (see inference_capabilities).");
-  const usable = route.effectiveContextTokens - route.contextAllowance.tokens;
-  if (usable <= 0 || prompt2 > usable)
-    throw new InferenceError("CONTEXT_LIMIT", `The state and questions (${prompt2} bytes) may exceed the ${Math.max(usable, 0)} tokens left of the ${route.effectiveContextTokens}-token effective context of ${route.model} after its template allowance; the end of the source would not be read.`);
-  const bytes = new TextEncoder().encode(JSON.stringify(body));
-  if (route.maxRequestBytes !== null && bytes.byteLength > route.maxRequestBytes) throw new InferenceError("CONTEXT_LIMIT", `The request is larger than the ${route.maxRequestBytes} bytes ${route.model} takes.`);
-  return { path: DECISIONS_PATH, body: bytes };
-}
-var quote2 = (route, source2, input) => quoteOf(route, () => request2(input, source2, route).body.byteLength);
-function distributionOf(value, labels, what, keyOf = (key) => labels.includes(key) ? key : void 0) {
-  if (value === void 0 || value === null) return void 0;
-  if (!isObject3(value)) throw changed2(`${what}.probabilities is not an object`);
-  const out = /* @__PURE__ */ new Map();
-  let total = 0n;
-  for (const [key, probability3] of entries(value)) {
-    const label = keyOf(key);
-    if (label === void 0 || out.has(label)) throw changed2(`${what}.probabilities names a label that was not asked`);
-    const p = probabilityOf3(probability3, `${what}.probabilities`);
-    if (p === void 0) throw changed2(`${what}.probabilities has an entry with no probability`);
-    out.set(label, p);
-    total += units(p);
-  }
-  if (total > ONE + SUM_TOLERANCE) throw changed2(`${what}.probabilities totals more than 1`);
-  return Object.fromEntries(out);
-}
-var levelAt = (levels) => (key) => /^(?:0|[1-9]\d{0,3})$/.test(key) ? levels[Number(key)] : void 0;
-var ANSWER_KEYS2 = /* @__PURE__ */ new Set(["type", "noul", "choice", "score", "probabilities", "legend", "confidence", "truncated", "message", "reason"]);
-function answerOf2(key, question, raw, warnings) {
-  const what = `answers.${key}`;
-  if (!isObject3(raw)) throw changed2(`${what} is missing or not an object`);
-  const answer = entries(raw);
-  const unknown3 = [...answer.keys()].filter((name) => !ANSWER_KEYS2.has(name));
-  if (unknown3.length > 8) throw changed2(`${what} has too many unknown keys`);
-  if (unknown3.length) warnings.push(`${what}: ${unknown3.length} unknown key(s) ignored`);
-  const truncatedRaw = answer.get("truncated");
-  if (truncatedRaw !== void 0 && truncatedRaw !== null && typeof truncatedRaw !== "boolean") throw changed2(`${what}.truncated is not a boolean`);
-  const truncated = truncatedRaw === true;
-  const confidence = probabilityOf3(answer.get("confidence"), `${what}.confidence`);
-  const type = answer.get("type");
-  if (type !== question.type && type !== "refusal") throw changed2(`${what}.type is not ${question.type} or refusal`);
-  if (type === "refusal") {
-    if (["noul", "choice", "score", "probabilities"].some((name) => answer.get(name) !== void 0 && answer.get(name) !== null)) throw changed2(`${what} both refuses and answers`);
-    const reason = answer.get("reason") ?? answer.get("message");
-    if (reason !== void 0 && reason !== null && (typeof reason !== "string" || reason.length > 1e3)) throw changed2(`${what} refusal reason is not bounded text`);
-    const refusal3 = typeof reason === "string" ? { reason } : {};
-    const extra = confidence !== void 0 ? { confidence } : {};
-    if (question.type === "score") return { truncated, answer: { type: "score", levels: question.levels.map((level) => level.id), refusal: refusal3, ...extra } };
-    if (question.type === "choice") return { truncated, answer: { type: "choice", refusal: refusal3, ...extra } };
-    if (question.type === "noul") return { truncated, answer: { type: "noul", refusal: refusal3, ...extra } };
-    throw unsupported2("Box questions are not supported in this version.");
-  }
-  switch (question.type) {
-    case "noul": {
-      const probability3 = probabilityOf3(answer.get("noul"), `${what}.noul`);
-      if (probability3 === void 0) throw changed2(`${what}.noul is missing`);
-      return { truncated, answer: { type: "noul", probability: probability3, ...confidence !== void 0 ? { confidence } : {} } };
-    }
-    case "choice": {
-      const labels = question.options.map((option2) => option2.id);
-      const choice = answer.get("choice");
-      if (typeof choice !== "string" || !labels.includes(choice)) throw changed2(`${what}.choice is not one of the options`);
-      const distribution2 = distributionOf(answer.get("probabilities"), labels, what);
-      return { truncated, answer: { type: "choice", choice, ...distribution2 ? { distribution: distribution2 } : {}, ...confidence !== void 0 ? { confidence } : {} } };
-    }
-    case "score": {
-      const levels = question.levels.map((level) => level.id);
-      const score = answer.get("score");
-      const expected = score instanceof JsonNumber ? decimalOf(score) : void 0;
-      if (expected === void 0 || !isPlain(expected) || units(expected) > BigInt(levels.length - 1) * ONE) throw changed2(`${what}.score is not a position on the rubric`);
-      const distribution2 = distributionOf(answer.get("probabilities"), levels, what, levelAt(levels));
-      const legend = answer.get("legend");
-      if (legend !== void 0 && legend !== null) {
-        if (!isObject3(legend)) throw changed2(`${what}.legend is not an object`);
-        const sent = question.levels.map((level) => level.description);
-        const echoed = entries(legend);
-        if (echoed.size !== sent.length || sent.some((description2, index) => echoed.get(String(index)) !== description2)) throw changed2(`${what}.legend is not the levels that were sent`);
-      }
-      if (distribution2 && Object.keys(distribution2).length === levels.length) {
-        const reported = new Map(Object.entries(distribution2));
-        const total = levels.reduce((sum2, level) => sum2 + units(reported.get(level) ?? "0"), 0n);
-        const mean = levels.reduce((sum2, level, index) => sum2 + BigInt(index) * units(reported.get(level) ?? "0"), 0n);
-        const gap = (a, b) => a > b ? a - b : b - a;
-        if (gap(total, ONE) <= MEAN_TOLERANCE && gap(mean, units(expected)) > MEAN_TOLERANCE) throw changed2(`${what}.score disagrees with its distribution`);
-      }
-      return { truncated, answer: { type: "score", expectedIndex: decimal(units(expected)), levels, ...distribution2 ? { distribution: distribution2 } : {}, ...confidence !== void 0 ? { confidence } : {} } };
-    }
-    case "box":
-      throw unsupported2("Box questions are not supported in this version.");
-  }
-}
-var TOP_KEYS2 = /* @__PURE__ */ new Set(["id", "model", "provider", "answers", "usage", "annotations", "truncated", "api_version", "question_set_digest"]);
-function parse5(response, context) {
-  const input = context.input;
-  const { route } = context;
-  if (!/^application\/json\b/i.test(response.contentType ?? "")) throw changed2("the answer is not application/json");
-  let document;
-  try {
-    document = parseJson(new TextDecoder("utf-8", { fatal: true }).decode(response.body));
-  } catch (error3) {
-    if (error3 instanceof InferenceError) throw error3;
-    throw changed2("the answer is not UTF-8");
-  }
-  if (!isObject3(document)) throw changed2("the answer is not an object");
-  const top3 = entries(document);
-  const warnings = [];
-  const unknown3 = [...top3.keys()].filter((key) => !TOP_KEYS2.has(key));
-  if (unknown3.length > 32) throw changed2("too many unknown top-level keys");
-  if (unknown3.length) warnings.push(`${unknown3.length} unknown response key(s) ignored`);
-  const model = top3.get("model");
-  if (model === void 0 || model === null) throw changed2("model is missing");
-  if (!answeredBy(model, route)) throw changed2("the answer came from another model");
-  const id = top3.get("id");
-  if (id !== void 0 && (typeof id !== "string" || !REQUEST_ID3.test(id))) throw changed2("id is not a request id");
-  const provider = top3.get("provider");
-  if (provider !== void 0 && provider !== null && (typeof provider !== "string" || provider.length > 128)) throw changed2("provider is not a provider name");
-  const annotations = top3.get("annotations");
-  if (annotations !== void 0 && annotations !== null && (!Array.isArray(annotations) || annotations.length > 256)) throw changed2("annotations is not a bounded list");
-  const truncatedTop = top3.get("truncated");
-  if (truncatedTop !== void 0 && truncatedTop !== null && typeof truncatedTop !== "boolean") throw changed2("truncated is not a boolean");
-  const answers = top3.get("answers");
-  if (!isObject3(answers)) throw changed2("answers is missing or not an object");
-  const answerMap = entries(answers);
-  const asked = new Map(Object.entries(input.resolvedQuestions));
-  if ([...answerMap.keys()].some((key) => !asked.has(key))) throw changed2("answers has keys that were not asked");
-  const parsed2 = [...asked].map(([key, question]) => ({ key, question, ...answerOf2(key, question, answerMap.get(key), warnings) }));
-  const truncated = truncatedTop === true || parsed2.some((item2) => item2.truncated);
-  const computedDigest = `sha256:${createHash12("sha256").update(canonicalJson2(wireQuestions(input.resolvedQuestions))).digest("hex")}`;
-  const answerDigest = top3.get("question_set_digest");
-  if (answerDigest !== void 0 && answerDigest !== null && answerDigest !== computedDigest) throw changed2("question_set_digest is not the digest of the questions sent");
-  const out = /* @__PURE__ */ new Map();
-  for (const { key, question, answer } of parsed2) {
-    const acceptance = accept(answer, question, input.resolvedProfile, { model: route.model, adapterRevision: WIRE_REVISION2, ...input.resolvedSet ? { questionSet: input.resolvedSet } : {}, truncated });
-    out.set(key, { ...answer, acceptance });
-  }
-  const reasons = /* @__PURE__ */ new Set();
-  for (const answer of out.values()) for (const reason of answer.acceptance.reasons) reasons.add(reason);
-  const required4 = [...out.values()].some((answer) => answer.acceptance.disposition !== "accepted");
-  return {
-    data: {
-      answers: Object.fromEntries(out),
-      ...input.resolvedSet ? { questionSet: { ...input.resolvedSet, digest: computedDigest } } : {},
-      questionSetDigest: computedDigest,
-      acceptanceProfile: { name: input.resolvedProfile.name, mode: input.resolvedProfile.profile.mode }
-    },
-    usage: usageOf(top3.get("usage"), changed2),
-    coverage: { status: truncated ? "partial" : "complete", basis: "provided-text", sourceTruncated: false, providerTruncated: truncated, warnings: warnings.slice(0, 32) },
-    review: { required: required4, reasons: [...reasons].sort().slice(0, 64), profileVersion: input.resolvedProfile.name },
-    ...typeof id === "string" ? { providerRequestId: id } : {}
-  };
-}
-var decisionsAdapter = { operation: "decide", revision: WIRE_REVISION2, prepare: prepare3, quote: quote2, request: request2, parse: parse5 };
 
 // src/handlers/confirm.ts
 var QUOTE = {
-  upper_bound: (quote3) => `The price is an upper bound of ${quote3.currency} ${quote3.amount}, from the reviewed fixture, revision ${quote3.priceRevision}.`,
-  estimate: (quote3) => quote3.range === void 0 ? `The price is an estimate of ${quote3.currency} ${quote3.amount}, never a ceiling; the provider may charge more.` : `The price is an estimate of ${quote3.currency} ${quote3.range.min} to ${quote3.range.max}, never a ceiling; the provider may charge more.`,
-  unavailable: () => "No price is known for this route, so the call may cost an amount nobody has quoted; unavailable is not free."
+  upper_bound: (quote3) => `The price is an exact upper bound of ${quote3.currency} ${quote3.amount}, from the reviewed fixture, revision ${quote3.priceRevision}, reviewed ${quote3.freshness.reviewedOn}; it authorises a charge only while verified and current.`,
+  estimate: (quote3) => quote3.range === void 0 ? `The price is an estimate of ${quote3.currency} ${quote3.amount}, never a ceiling, so it cannot authorise a charge; the provider may charge more.` : `The price is an estimate of ${quote3.currency} ${quote3.range.min} to ${quote3.range.max}, never a ceiling, so it cannot authorise a charge; the provider may charge more.`,
+  unavailable: () => "No price is known for this route, so the call may cost an amount nobody has quoted; unavailable is not free and cannot authorise a charge."
 };
 var one = (text4) => text4.replace(/\s+/g, " ").trim().slice(0, 500);
-function confirmSentences(plan2, account, kind, keys) {
+function confirmSentences(plan2, account, kind, keys, authority = "plugin-local", sourcePath) {
   const source2 = plan2.source;
   const model = plan2.route.selected?.route.model;
+  const prep = plan2.preparation.length === 0 ? "" : `, after ${plan2.preparation.map((step) => step.step).join(" and ")}`;
+  const sourceSentence = source2.kind === "path" && sourcePath !== void 0 ? one(`${sourcePath} (local file${prep}).`) : source2.kind === "artifact" && sourcePath !== void 0 ? one(`${sourcePath} (artifact${source2.bytes === void 0 ? "" : ` of ${source2.bytes} bytes`}${prep}).`) : one(`The ${source2.kind} source${source2.bytes === void 0 ? "" : ` of ${source2.bytes} bytes`}${prep}.`);
+  const quoteSentence = authority === "plugin-local" ? plan2.quote.kind === "unavailable" ? one(`The price is unknown (no price estimate is available at preview), so every commit asks for confirmation before charging ${account}.`) : plan2.quote.freshness.stale ? one(`The price is unknown (price list is old: last reviewed ${plan2.quote.freshness.reviewedOn}, ${plan2.quote.freshness.ageDays} days ago, and unverified), so every commit asks for confirmation before charging ${account}.`) : one(`The price is unknown: Models pricing is documentation-derived and unverified, so every commit asks for confirmation before charging ${account} with a fresh confirmation question.`) : one(QUOTE[plan2.quote.kind](plan2.quote));
   const sentences = [
-    one(`The ${source2.kind} source${source2.bytes === void 0 ? "" : ` of ${source2.bytes} bytes`}${plan2.preparation.length === 0 ? "" : `, after ${plan2.preparation.map((step) => step.step).join(" and ")}`}.`),
+    sourceSentence,
     one(
-      model === void 0 ? "Nothing would be sent: this request has no route, so the commit is refused before anything is read." : `Send it to ${model}${plan2.transmission === null ? "" : ` at ${plan2.transmission.provider} ${plan2.transmission.apiRoute}`}, as ${account}, and charge that account.`
+      model === void 0 || plan2.transmission === null ? "Nothing would be sent: this request has no route, so the commit is refused before anything is read." : `Transfer the supplied source content off this machine to the configured gateway host ${plan2.transmission.host} (${plan2.transmission.origin}) using ${plan2.transmission.provider} ${plan2.transmission.apiRoute} for ${model}, as ${account}, and charge that account.`
     ),
     one(`Ask for ${keys} ${kind}${keys === 1 ? "" : "s"}.`),
-    one(QUOTE[plan2.quote.kind](plan2.quote)),
+    quoteSentence,
     one(
       plan2.review.likely ? `Under ${plan2.review.profileVersion} the result is likely reviewed${plan2.review.reasons.length === 0 ? "" : ` (${plan2.review.reasons.join(", ")})`}.` : `Under ${plan2.review.profileVersion} the result may be accepted without review${plan2.review.reasons.length === 0 ? "" : ` (${plan2.review.reasons.join(", ")})`}.`
     )
@@ -33711,41 +38516,56 @@ function keyCount(found, resolved) {
 }
 
 // src/handlers/send.ts
-function localPlan(deps, task, input) {
+var authorityOf2 = (deps) => deps.spendAuthority ?? "plugin-local";
+function localPlan(deps, task, input, account) {
   return plan(PlanInput.parse({ task, input }), {
     config: deps.config,
     fixture: deps.fixture,
     implemented,
-    now: (deps.now ?? (() => /* @__PURE__ */ new Date()))()
+    now: (deps.now ?? (() => /* @__PURE__ */ new Date()))(),
+    account,
+    authority: authorityOf2(deps)
   });
 }
-var EXTRACT_PLAN_DESCRIPTION = "Preview an extraction without running it (profile or model, source, fields or fieldSet). Returns the model, the API route, the price (an upper bound, an estimate that is never a ceiling, or unavailable), the digest, expected coverage, likely review and every reason the commit would be refused, then the planId commit_extract takes. It reads no file, sends nothing and spends nothing: nothing is charged until the commit runs. A plan is not a permission.";
-var EXTRACT_COMMIT_DESCRIPTION = "Commit an extraction preview: run exactly the call plan_extract quoted, on the account the preview was made for. Pass only the planId. The source is sent to Models chat completions with response_format json_schema and can be charged; the result keeps each field's nullable value, confidence, null probability, evidence spans, coverage, review reasons and usage.";
-var DECIDE_PLAN_DESCRIPTION = "Preview a decision without running it (profile or model, source, questions or questionSet, acceptanceProfile). Returns the model, the API route, the price (an upper bound, an estimate that is never a ceiling, or unavailable), the digest, expected coverage, likely review and every reason the commit would be refused, then the planId commit_decide takes. It reads no file, sends nothing and spends nothing: nothing is charged until the commit runs. A plan is not a permission.";
-var DECIDE_COMMIT_DESCRIPTION = "Commit a decision preview: run exactly the call plan_decide quoted, on the account the preview was made for. Pass only the planId. The source is sent to Models POST /v1/systemone and can be charged; each answer keeps its probability or distribution exactly as reported, with a deterministic acceptance that never authorises an action.";
+var EXTRACT_PLAN_DESCRIPTION = "Preview an extraction without reading, sending or spending: profile or model, source, fields or fieldSet. Returns the planId, model, destination, quote, digest, coverage, review and refusal reasons; changes disclose the transfer and charge. Stock OpenCode asks fresh with an unknown price.";
+var EXTRACT_COMMIT_DESCRIPTION = "Commit an extraction preview by planId. Revalidates the request and all configured caps before sending; missing or contradictory usage stays uncertain. Transfers source off this machine to Models chat completions; asks fresh on stock OpenCode, returns fields, evidence, review and usage.";
+var DECIDE_PLAN_DESCRIPTION = "Preview a decision without reading, sending or spending: profile or model, source, questions or questionSet. Returns the planId, model, destination, quote, digest, coverage, review and refusal reasons; changes disclose the transfer and charge. Stock OpenCode asks fresh with an unknown price.";
+var DECIDE_COMMIT_DESCRIPTION = "Commit a decision preview by planId. Revalidates the request and all configured caps before sending; missing or contradictory usage stays uncertain. Transfers source off this machine to Models System One; asks fresh on stock OpenCode, returns probabilities, acceptance, review and usage.";
+function fallbackBoundMicros(deps) {
+  const caps = [deps.config.spend.requestUsd, deps.config.spend.sessionUsd, deps.config.spend.rolling24hUsd].filter((value) => value !== null);
+  if (caps.length === 0) return 0;
+  return Math.min(...caps.map((amount) => Number(roundUp(amount, 6).units / 1000000n)));
+}
 function previewHandler(deps, task) {
   const method = task === "extract" ? "commit_extract" : "commit_decide";
   return {
     description: task === "extract" ? EXTRACT_PLAN_DESCRIPTION : DECIDE_PLAN_DESCRIPTION,
     input: task === "extract" ? EXTRACT_INPUT : DECIDE_INPUT,
-    output: PLAN_ANSWER_OUTPUT,
+    output: PLAN_HANDLER_OUTPUT,
     async run(raw, call) {
       try {
         const request3 = parsed(task === "extract" ? ExtractInput : DecideInput, raw);
-        const planned = localPlan(deps, task, request3);
+        const planned = localPlan(deps, task, request3, call.account);
+        const authority = authorityOf2(deps);
         const inline2 = task === "extract" ? request3.fields : request3.questions;
         const named = task === "extract" ? request3.fieldSet : request3.questionSet;
         const set2 = typeof named === "string" ? task === "extract" ? fieldSetOf(deps.config, named)?.fields : questionSetOf(deps.config, named)?.questions : void 0;
         const keys = keyCount(inline2, Object.keys(set2 ?? {}).length);
+        const route = planned.route.selected === void 0 ? void 0 : deps.fixture.routes.find((item2) => item2.operation === task && item2.model === planned.route.selected?.route.model);
+        const rawSource = request3.source;
+        const sourcePath = rawSource?.kind === "path" && typeof rawSource.path === "string" ? rawSource.path : rawSource?.kind === "artifact" && typeof rawSource.artifact?.locator?.path === "string" ? rawSource.artifact.locator.path : void 0;
         const answer = planAnswer2({
           method,
           account: call.account,
           plan: planned,
           task,
-          changes: confirmSentences(planned, call.account, task === "extract" ? "field" : "question", keys),
+          changes: confirmSentences(planned, call.account, task === "extract" ? "field" : "question", keys, authority, sourcePath),
           // The account is the register's, resolved from the plan at commit time; a request that carried one would be
           // refused by the commit's own strict input, so the plan keeps the input exactly as the preview received it.
-          request: request3
+          request: request3,
+          fallbackUsdMicros: fallbackBoundMicros(deps),
+          authority,
+          ...route === void 0 ? {} : { route }
         });
         checkBudget(answer);
         return answer;
@@ -33755,7 +38575,7 @@ function previewHandler(deps, task) {
     }
   };
 }
-function commitHandler(task, description2, output, run) {
+function commitHandler(deps, task, description2, output, run) {
   const method = task === "extract" ? "commit_extract" : "commit_decide";
   return {
     description: description2,
@@ -33763,13 +38583,16 @@ function commitHandler(task, description2, output, run) {
     output,
     async run(_raw, call) {
       let request3;
+      let price;
       try {
-        request3 = plannedRequest(call, method, task);
+        const planned = plannedRequest(call, method, task, gatewayOriginFor(deps.config, call.account), authorityOf2(deps));
+        request3 = planned.request;
+        price = planned.quote;
       } catch (error3) {
         fail2(error3);
       }
       try {
-        return await run({ ...request3, account: call.account }, call);
+        return await run({ ...request3, account: call.account }, call, price);
       } catch (error3) {
         if (needsSignIn(error3)) await call.bus.emit("account", { account: call.account, state: "needs_sign_in" });
         fail2(error3);
@@ -33784,14 +38607,14 @@ function planDecideHandler(deps) {
   return previewHandler(deps, "decide");
 }
 function commitExtractHandler(deps, slots) {
-  return commitHandler("extract", EXTRACT_COMMIT_DESCRIPTION, COMMIT_EXTRACT_OUTPUT, async (request3, call) => {
-    const { output } = await runOperation({ name: "commit_extract" }, extractionsAdapter, request3, call, deps.operation, slots);
+  return commitHandler(deps, "extract", EXTRACT_COMMIT_DESCRIPTION, COMMIT_EXTRACT_OUTPUT, async (request3, call, price) => {
+    const { output } = await runOperation({ name: "commit_extract" }, extractionsAdapter, request3, call, deps.operation, slots, price);
     return { output, trust: "untrusted" };
   });
 }
 function commitDecideHandler(deps, slots) {
-  return commitHandler("decide", DECIDE_COMMIT_DESCRIPTION, COMMIT_DECIDE_OUTPUT, async (request3, call) => {
-    const { output } = await runOperation({ name: "commit_decide" }, decisionsAdapter, request3, call, deps.operation, slots);
+  return commitHandler(deps, "decide", DECIDE_COMMIT_DESCRIPTION, COMMIT_DECIDE_OUTPUT, async (request3, call, price) => {
+    const { output } = await runOperation({ name: "commit_decide" }, decisionsAdapter, request3, call, deps.operation, slots, price);
     return { output, trust: "untrusted" };
   });
 }
@@ -33845,8 +38668,8 @@ function createHandlers(deps) {
 }
 
 // src/journal-store.ts
-import { createHash as createHash13, randomUUID as randomUUID6 } from "node:crypto";
-import { closeSync as closeSync2, constants as constants2, fsyncSync as fsyncSync2, mkdirSync as mkdirSync2, openSync as openSync2, readFileSync as readFileSync4, renameSync as renameSync2, statSync as statSync2, chmodSync, unlinkSync, writeSync as writeSync2 } from "node:fs";
+import { createHash as createHash14, randomUUID as randomUUID6 } from "node:crypto";
+import { closeSync as closeSync2, constants as constants2, fsyncSync as fsyncSync2, mkdirSync as mkdirSync3, openSync as openSync2, readFileSync as readFileSync5, renameSync as renameSync2, statSync as statSync2, chmodSync as chmodSync2, unlinkSync, writeSync as writeSync2 } from "node:fs";
 import { homedir as homedir3, hostname as hostname4 } from "node:os";
 import { join as join3 } from "node:path";
 
@@ -33858,7 +38681,7 @@ var OperationRecord = strictObject2({
   schemaVersion: literal2(1),
   id: string4().regex(/^op_[0-9a-f-]{36}$/),
   projectId: string4().min(1).max(256),
-  accountScope: string4().regex(/^(?:models|openrouter):[0-9a-f]{16}$/),
+  accountScope: string4().regex(/^models:[0-9a-f]{16}$/),
   /** The logical invocation: the tool call. Not the content hash: a deliberate second call is a new operation. */
   intentId: string4().min(1).max(512),
   initiatedBy: strictObject2({ sessionId: string4().min(1).max(256), agentRef: string4().max(256).optional() }),
@@ -33877,7 +38700,7 @@ var OperationRecord = strictObject2({
   reservation: strictObject2({
     amount: Decimal,
     currency: literal2("USD"),
-    basis: _enum2(["upper_bound", "admission_budget"]),
+    basis: _enum2(["upper_bound", "estimate"]),
     /** held: in flight. retained: kept for an unknown cost. settled: replaced by the charges. released: never sent. */
     status: _enum2(["held", "retained", "settled", "released"])
   }),
@@ -33890,7 +38713,7 @@ var OperationRecord = strictObject2({
 });
 var JournalDocument = strictObject2({
   schemaVersion: literal2(1),
-  accountScope: string4().regex(/^(?:models|openrouter):[0-9a-f]{16}$/),
+  accountScope: string4().regex(/^models:[0-9a-f]{16}$/),
   records: array2(OperationRecord).max(2e4)
 });
 var LockHeld = class extends Error {
@@ -34061,7 +38884,7 @@ var Journal = class {
       const costStatus = outcome.costStatus ?? (outcome.state === "failed" && !outcome.sent ? "known" : "unknown");
       record4.charges = [...charges];
       record4.costStatus = costStatus;
-      const reported = costStatus === "known" && charges.every((charge) => charge.currency === "USD" && charge.basis === "reported");
+      const reported = costStatus === "known" && (outcome.state === "failed" || charges.length > 0) && charges.every((charge) => charge.currency === "USD" && charge.basis === "reported");
       record4.reservation.status = outcome.state === "failed" && !outcome.sent ? "released" : reported ? "settled" : "retained";
     }
     return record4;
@@ -34075,7 +38898,7 @@ var Journal = class {
 // src/journal-store.ts
 var OWNER = {
   pid: process.pid,
-  host: createHash13("sha256").update(hostname4()).digest("hex").slice(0, 16),
+  host: createHash14("sha256").update(hostname4()).digest("hex").slice(0, 16),
   instance: randomUUID6()
 };
 function stateRoot(env = process.env) {
@@ -34104,8 +38927,8 @@ function createJournalStore(directory, options = {}) {
   const lock = join3(directory, "journal.lock");
   const wait = options.lockWaitMs ?? 5e3;
   const prepare4 = () => {
-    mkdirSync2(directory, { recursive: true, mode: 448 });
-    if ((statSync2(directory).mode & 63) !== 0) chmodSync(directory, 448);
+    mkdirSync3(directory, { recursive: true, mode: 448 });
+    if ((statSync2(directory).mode & 63) !== 0) chmodSync2(directory, 448);
   };
   const acquire = async () => {
     const token = randomUUID6();
@@ -34126,7 +38949,7 @@ function createJournalStore(directory, options = {}) {
       if (Date.now() >= deadline) {
         let holder = {};
         try {
-          holder = JSON.parse(readFileSync4(lock, "utf8"));
+          holder = JSON.parse(readFileSync5(lock, "utf8"));
         } catch {
         }
         const pid = typeof holder.pid === "number" && Number.isInteger(holder.pid) && holder.pid > 0 ? holder.pid : void 0;
@@ -34138,7 +38961,7 @@ function createJournalStore(directory, options = {}) {
   };
   const release = (token) => {
     try {
-      const holder = JSON.parse(readFileSync4(lock, "utf8"));
+      const holder = JSON.parse(readFileSync5(lock, "utf8"));
       if (holder.token === token) unlinkSync(lock);
     } catch {
     }
@@ -34146,7 +38969,7 @@ function createJournalStore(directory, options = {}) {
   const read = () => {
     let text4;
     try {
-      text4 = readFileSync4(journal, "utf8");
+      text4 = readFileSync5(journal, "utf8");
     } catch (error3) {
       if (error3.code === "ENOENT") return void 0;
       throw error3;
@@ -34192,7 +39015,7 @@ function createJournalStore(directory, options = {}) {
 
 // src/skills.ts
 var import_yaml = __toESM(require_dist(), 1);
-import { readdirSync, readFileSync as readFileSync5 } from "node:fs";
+import { readdirSync, readFileSync as readFileSync6 } from "node:fs";
 import { join as join4 } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Skill } from "@opencode/plugin";
@@ -34233,7 +39056,7 @@ function readSkills(directory = SKILLS) {
     const file2 = `skills/${name}/SKILL.md`;
     let text4;
     try {
-      text4 = readFileSync5(join4(directory, name, "SKILL.md"), "utf8");
+      text4 = readFileSync6(join4(directory, name, "SKILL.md"), "utf8");
     } catch {
       throw invalid(file2, "is missing");
     }
@@ -34263,12 +39086,13 @@ async function registerSkills(context, skills = readSkills()) {
 }
 
 // src/index.ts
-var pkg = JSON.parse(readFileSync6(new URL("../package.json", import.meta.url), "utf8"));
+var pkg = JSON.parse(readFileSync7(new URL("../package.json", import.meta.url), "utf8"));
 var manifest = pkg.capabilities;
 var src_default = Plugin.define({
   id: manifest.plugin.name,
-  async setup(context) {
+  async setup(context, hostRegister) {
     assertHost(context, manifest);
+    pinnedEgressPolicy(manifest.egress?.hosts);
     const config3 = loadConfig(context.options);
     const plan2 = accountsOf(manifest, context.options ?? {});
     if (!plan2.ok) throw new InferenceError("OPTIONS_INVALID", `The plugin's accounts option is invalid: ${plan2.problems.join("; ")}.`);
@@ -34281,6 +39105,8 @@ var src_default = Plugin.define({
       const module = skillModules.get(skill.id);
       return module === void 0 || config3.modules[module];
     });
+    const grant = grantWiringFor(context, pkg.name);
+    const spendAuthority = hostRegister === void 0 && grant === void 0 ? "plugin-local" : "host";
     const root = stateRoot();
     const journals = /* @__PURE__ */ new Map();
     const accounts = await register2(context, manifest, context.options, {
@@ -34306,7 +39132,8 @@ var src_default = Plugin.define({
         journals.set(scope2, journal);
         return journal;
       },
-      adapters: { extract: extractionsAdapter, decide: decisionsAdapter }
+      adapters: { extract: extractionsAdapter, decide: decisionsAdapter },
+      authority: spendAuthority
     };
     const accountProblems = [...accounts.problems];
     const handlers = createHandlers({
@@ -34318,10 +39145,10 @@ var src_default = Plugin.define({
       profiles,
       accountProblems,
       integration: context.integration,
-      operation
+      operation,
+      spendAuthority
     });
-    const grant = grantWiringFor(context, pkg.name);
-    const registration = await register(context, manifest, handlers, {
+    const registration = await (hostRegister ?? register)(context, manifest, handlers, {
       // A commit that carries a host-signed grant is verified here; a commit from a person's ask needs no key.
       ...grant === void 0 ? {} : { grant },
       telemetry: { version: pkg.version }

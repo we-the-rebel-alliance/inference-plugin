@@ -4,6 +4,7 @@
 import { describe, expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
 import { questionSetDigest, type HeldOutReport, type QuestionSet } from "../../src/domain/acceptance.js"
+import { serializedRequest, tokenPrice } from "../../src/domain/accounting.js"
 import { loadConfig, type Options } from "../../src/domain/config.js"
 import { DecideData, DecideInput } from "../../src/domain/contracts.js"
 import { MODELS_CAPABILITIES, type RouteCapability } from "../../src/provider/capabilities.js"
@@ -47,7 +48,7 @@ describe("the request", () => {
     const built = decisionsAdapter.request(prepared({ questions: QUESTIONS }), await text(), JEV)
     expect(built.path).toBe(DECISIONS_PATH)
     const body = JSON.parse(new TextDecoder().decode(built.body))
-    expect(body).toEqual({ model: "jev-1.14", state: STATE, questions: WIRE_QUESTIONS })
+    expect(body).toEqual({ model: "jev-1.14", state: STATE, questions: WIRE_QUESTIONS, max_tokens: JEV.maxOutputTokens })
     const fromSet = prepared({ questionSet: "document-kind-v1" }, { questionSets: { "document-kind-v1": SET } })
     expect(fromSet.resolvedSet).toEqual({ name: "document-kind-v1", digest: questionSetDigest(SET) })
     expect(JSON.parse(new TextDecoder().decode(decisionsAdapter.request(fromSet, await text(), JEV).body)).questions).toEqual(WIRE_QUESTIONS)
@@ -64,6 +65,28 @@ describe("the request", () => {
     // Decisive information at the end of a long source is never cut off silently: the request is refused instead.
     const long = await snapshot({ kind: "text", text: `${"filler ".repeat(1000)}DECISIVE: paid in full.` }, noFiles, JEV, new AbortController().signal)
     expect(await failure(() => decisionsAdapter.request(prepared({ questions: QUESTIONS }), long, JEV))).toMatch(/^CONTEXT_LIMIT: .*may exceed the 3584 tokens left of the 4096-token effective context/)
+  })
+
+  test("the quote counts the full serialized input, prompts, envelope and enforced output ceiling", async () => {
+    const source = await text()
+    const pricing: NonNullable<RouteCapability["pricing"]> = { revision: "test", source: "M3", currency: "USD", perMillionInputTokens: "0.042", perMillionOutputTokens: "2", upperBound: false }
+    const route = { ...JEV, pricing }
+    const preparedInput = prepared({ questions: QUESTIONS })
+    const built = decisionsAdapter.request(preparedInput, source, route)
+    const full = serializedRequest(built.body, route.maxOutputTokens)
+    expect(JSON.parse(new TextDecoder().decode(built.body)).max_tokens).toBe(route.maxOutputTokens)
+    expect(full.bytes!).toBeGreaterThan(source.bytes)
+    expect(decisionsAdapter.quote(route, source, preparedInput)).toEqual({
+      kind: "estimate",
+      amount: tokenPrice(pricing, full.bytes!, route.maxOutputTokens),
+    })
+    // Prompt and question changes alter the serialized body and therefore the quote.
+    const longer = prepared({ questions: { paid: { type: "noul", prompt: "Has this invoice been paid in full and settled?" } } })
+    expect(decisionsAdapter.quote(route, source, longer).amount).not.toBe(decisionsAdapter.quote(route, source, preparedInput).amount)
+    // The output price applies to the route's enforced output ceiling.
+    expect(decisionsAdapter.quote({ ...route, maxOutputTokens: route.maxOutputTokens * 2 }, source, preparedInput).amount).not.toBe(
+      decisionsAdapter.quote(route, source, preparedInput).amount,
+    )
   })
 
   test("a reviewed limit is usable only net of a documented template allowance", async () => {
@@ -207,7 +230,7 @@ describe("through the dispatcher, with the fake transport", () => {
   test("a decision settles the exact reported charge, on both surfaces; an unknown question set sends nothing", async () => {
     const { probeHarness, probeRoute } = await import("../support/operation-kit.js")
     const { DecideResult } = await import("../../src/domain/contracts.js")
-    const route = probeRoute({ ...JEV, enabled: true, canary: { status: "passed", on: "2026-11-12", reports: { request: "decisions-20261112T215015Z.json", malformed: "decisions-20261112T225714Z.json" }, wireRevision: WIRE_REVISION }, pricing: { revision: "test", currency: "USD", perRequest: "0.002", upperBound: true } })
+    const route = probeRoute({ ...JEV, enabled: true, canary: { status: "passed", on: "2026-11-12", reports: { request: "decisions-20261112T215015Z.json", malformed: "decisions-20261112T225714Z.json" }, wireRevision: WIRE_REVISION }, pricing: { revision: "test", source: "M3", currency: "USD", perRequest: "0.002", upperBound: true } })
     const tool = { name: "decide", class: "send" as const, operation: "decide" as const, module: "decisions" as const, effects: { network: true, uploadsSource: true, billable: true, readsFiles: true }, description: "decide", input: DecideInput, output: DecideResult }
     const harness = await probeHarness({ route, tool, adapter: decisionsAdapter, options: { profiles: { probe: { model: "jev-1.14" } } } })
     harness.replies.push(answer(FIXTURE), answer(FIXTURE))

@@ -9,14 +9,20 @@ Report a vulnerability privately through GitHub's security advisories for this r
 
 - `status`, `accounts_list`, `probe`, `capabilities`, `plan`, `plan_extract` and `plan_decide` send nothing and resolve no key. `accounts_list` and
   `probe` read only the connection's presence and status, never the key; a preview reads no file, because it answers a plan rather than the call.
-- `commit_extract` and `commit_decide` send what the call supplies (text, a local file's bytes, or an artifact's file) to the configured
-  Models gateway, on an enabled, verified route only. A route whose canary did not pass for the adapter's wire revision
-  refuses before reading a file, resolving the credential or sending.
+- `commit_extract` and `commit_decide` transfer what the call supplies (text, a local file's bytes, or an artifact's
+  file) off this machine to the configured Models gateway, on an enabled, verified route only, after the preview's
+  `changes` disclose the configured gateway host and origin, provider, model, API route, account and charge, and an
+  explicit confirmation is given even at `access: "all"`. The gateway is the HTTPS origin set in the
+  plugin options; http origins on other machines and origins carrying credentials are refused. Only the exact loopback hosts `127.0.0.1`, `localhost` and `[::1]` are accepted over HTTP, for
+  local self-hosting and isolated tests. A route whose canary did not pass for the adapter's wire revision refuses
+  before reading a file, resolving the credential or sending. A refusal, denial or failure never silently falls back to
+  another route or account.
 - Nothing else is sent: no telemetry, no catalogue refresh, no update check, no per-request hook.
 
 ## Scopes and credentials
 
-The plugin requests no OAuth scopes. It resolves a Models bearer credential per account alias through neutral
+The plugin requests no OAuth scopes, because its integration stores a Models gateway key per alias; requested and
+verified scope lists are empty. It resolves a Models bearer credential per account alias through neutral
 `resourceToken("models")`, from a host bridge, a resource-token broker or the integration `inference` or
 `inference-<alias>`. The credential is resolved at the transport boundary, for that alias, on a send only; it is put
 into one `Authorization` header and never logged, returned, stored, put into a result, a journal record or an error, or
@@ -42,10 +48,29 @@ URL. Status reasons are redacted and cut to 160 characters. The bus refuses any 
 
 ## Spend
 
-No cap is set by default, and each result reports its own cost. `spend.requestUsd`, `spend.sessionUsd` and
-`spend.rolling24hUsd` are opt-in and reserve before a call is sent. A call that may have been charged keeps its
-reservation; it is never silently treated as free. The journal is private (a 0700 folder, a 0600 file) and holds hashes,
-ids, the route, timing, amounts and error codes, never a key, source text or a request or response body.
+Finite caps are set by default: `spend.requestUsd` `0.10`, `spend.sessionUsd` `1.00` and `spend.rolling24hUsd`
+`10.00`. Setting a scope to `null` removes that limit, and setting all three to `null` removes the local caps. On stock
+OpenCode an old, unverified or missing price never refuses a commit: the preview and confirmation question say so, and a
+finite spend cap still holds when a positive estimate exists. On a hosted or signed-grant path, only a verified, current,
+exact upper bound or provider-documented ceiling from a named source, with a positive USD amount, can authorise a
+charge; stale, unverified, estimate-only, non-positive and unavailable prices remain visible for free planning and are
+refused with `PRICE_UNKNOWN` before a file is read, a credential is resolved or anything is sent. Preview and
+commit require the exact same verified price revision and bound, upward or downward; any changed bound requires a new
+preview. The request cap is checked before a file is read and every cap before anything is sent. Every call reserves
+its exact upper bound before it is sent, and each result reports its measured usage. Missing, contradictory or
+over-bound usage is treated as uncertain
+and keeps its reservation; it is never silently treated as free, and a failed or ambiguous paid call must not be
+retried. The journal is private (a 0700 folder, a 0600 file) and holds hashes, ids, the route, timing, amounts and
+error codes, never a key, source text or a request or response body. It is not injected into `status` and this plugin
+exposes no operation-status lookup, so record an operation id and reconcile usage before any new attempt.
+
+Separately from that journal, `register` keeps each action preview and its result in a local SQLite file,
+`opencode/plugin-data/inference/execution.sqlite` in the person's data folder (`$XDG_DATA_HOME`, otherwise
+`~/.local/share`), readable only by that account. It holds the whole preview, with supplied text and paths and whatever
+the question shortens, and no sign-in token or key. A plan stays valid for 15 minutes, including after a restart, and
+committing it asks as always; an uncommitted preview is deleted at the next preview after its 15 minutes, but a restart
+or a late commit attempt can keep it for seven more days, a finished one is removed after seven days, and an uncertain
+one is kept so nothing is sent twice.
 
 ## Untrusted data
 

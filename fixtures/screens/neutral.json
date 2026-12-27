@@ -1,0 +1,20 @@
+{
+  "$comment": "Neutral connection screen fixture for the Inference key sign-in. Synthetic account, empty requested scopes and no host brand.",
+  "name": "neutral",
+  "input": {
+    "stage": "review",
+    "account": "work",
+    "scopes": []
+  },
+  "expect": {
+    "stage": "review",
+    "provider": "Inference",
+    "title": "Connect Inference",
+    "bodyContains": "off this machine",
+    "accountLabel": "Inference account",
+    "account": "work",
+    "access": [],
+    "contains": ["Inference"],
+    "excludes": ["Harbour", "Orchard"]
+  }
+}

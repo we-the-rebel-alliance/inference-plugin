@@ -2,21 +2,19 @@ import { InferenceError } from "../domain/errors.js"
 import { add, compare, format, min, money, sum, zero, type Money } from "../domain/money.js"
 import type { OperationRecord } from "./journal.js"
 
-// Budgets (handoff §11.2, §12). Every cap is opt-in: with none set (the default) a call is admitted at any price, and
-// each result still reports what it cost. A cap that is set works as follows. Operation-keyed reservations, never a
-// session's "last estimate":
+// Budgets (handoff §11.2, §12). Finite caps are set by default and every call reports what it measured; options refuse
+// an all-null uncapped configuration, and an explicit null may unset one scope only while another cap remains.
+// Operation-keyed reservations, never a session's "last estimate":
 //
-// - Before dispatch, each operation reserves an amount and the journal persists it, under the journal's process mutex
-//   and cross-process lock, after checking committed plus pending spend at every scope that has a cap: the request,
-//   the session and the rolling 24 hours. Two processes cannot both admit reservations that together pass a scope.
-// - The amount is the route's upper bound when one is known. An estimate is not a cap, so with only an estimate (or no
-//   price, when the options allow that) the operation reserves the whole effective per-request budget when one is set,
-//   which is then an admission limit, not a spend ceiling: the provider enforces no ceiling of ours. With no
-//   per-request budget, it reserves the top of the estimate, so a session or rolling cap can be overrun by the
-//   estimate's error (the docs recommend a request cap alongside); an unpriced call is refused while a session or
-//   rolling cap is set, because nothing could count it against that cap, and reserves nothing otherwise.
-// - Settlement replaces the reservation with the reported charges. A call whose cost cannot be determined keeps its
-//   reservation ("retained"): failure does not mean zero cost. Only a call that certainly never left releases it.
+// - Before dispatch, each operation reserves an exact upper bound and the journal persists it, under the journal's
+//   process mutex and cross-process lock, after checking committed plus pending spend at every scope that has a cap:
+//   the request, the session and the rolling 24 hours. Two processes cannot both admit reservations that together pass
+//   a scope.
+// - Only a verified, current, exact upper bound or documented ceiling authorises a charge. An estimate is not a
+//   ceiling, and an unavailable or unverified price is not free: all are refused before dispatch and reserve nothing.
+// - Settlement replaces the reservation with the independently reported charges. A call whose cost is missing,
+//   contradictory or otherwise cannot be verified keeps its reservation ("retained"): failure does not mean zero cost.
+//   Only a call that certainly never left releases it.
 //
 // The caps are trusted options and budgets, not prices. Their scope is this machine's journal for one Models
 // connection: not an account-wide limit across machines or other clients, and Models' own workspace budgets and caps
@@ -27,46 +25,95 @@ export interface SpendLimits {
   readonly requestUsd: string | null
   readonly sessionUsd: string | null
   readonly rolling24hUsd: string | null
-  readonly requirePricedRoute: boolean
-  readonly requireUpperBound: boolean
 }
 
 /** What the adapter can say about a call's price before sending it. */
 export interface Quote {
   readonly kind: "upper_bound" | "estimate" | "unavailable"
-  /** The upper bound, or the top of the estimate. USD. */
+  /** The exact upper bound, or an estimate's top. USD. */
   readonly amount?: string
 }
 
 export interface Reservation {
   readonly amount: Money
-  /**
-   * `upper_bound`: the route's own ceiling. `admission_budget`: what is reserved without one: the effective per-request
-   * budget, reserved whole, when one is set; otherwise the top of the estimate, or nothing for an unpriced call.
-   */
-  readonly basis: "upper_bound" | "admission_budget"
+  /** `upper_bound`: the route's exact verified ceiling on a hosted path; `estimate`: stock OpenCode's local bound. */
+  readonly basis: "upper_bound" | "estimate"
+}
+
+export interface SpendContext {
+  readonly records: readonly OperationRecord[]
+  readonly sessionId: string
+  readonly now: Date
 }
 
 export const ROLLING_WINDOW_MS = 24 * 60 * 60 * 1000
 
-/** The per-request reservation, or the refusal: PRICE_UNKNOWN in strict modes, BUDGET_EXCEEDED over the request cap. */
+interface ScopeState {
+  readonly name: string
+  readonly limit: Money
+  readonly used: Money
+  readonly remaining: Money
+}
+
+function scopeStates(limits: SpendLimits, context?: SpendContext): ScopeState[] {
+  const since = context === undefined ? 0 : context.now.getTime() - ROLLING_WINDOW_MS
+  const definitions = [
+    {
+      name: "session",
+      limit: limits.sessionUsd,
+      records: (records: readonly OperationRecord[]) =>
+        context === undefined ? [] : records.filter((record) => record.initiatedBy.sessionId === context.sessionId),
+    },
+    {
+      name: "rolling 24-hour",
+      limit: limits.rolling24hUsd,
+      records: (records: readonly OperationRecord[]) =>
+        context === undefined ? [] : records.filter((record) => Date.parse(record.createdAt) >= since),
+    },
+  ]
+  return definitions.flatMap((definition) => {
+    if (definition.limit === null) return []
+    const limit = money(definition.limit)
+    const used = context === undefined ? zero() : sum(definition.records(context.records).map(counted))
+    const remaining = { currency: "USD", units: limit.units > used.units ? limit.units - used.units : 0n }
+    return [{ name: definition.name, limit, used, remaining }]
+  })
+}
+
+const smallest = (values: readonly Money[]): Money | undefined => (values.length === 0 ? undefined : values.reduce((left, right) => min(left, right)))
+
+/** The exact per-request reservation, or the refusal: PRICE_UNKNOWN without an exact upper bound, BUDGET_EXCEEDED over a cap. */
 export function reservationFor(quote: Quote, limits: SpendLimits, requested?: string): Reservation {
   // A tool input can lower the trusted per-request budget, never raise it; with none set, the input's is the budget.
   const caps = [limits.requestUsd, requested].filter((value): value is string => value !== undefined && value !== null).map((value) => money(value))
-  const cap = caps.length === 0 ? undefined : caps.reduce((left, right) => min(left, right))
-  if (quote.kind === "unavailable" || quote.amount === undefined) {
-    if (limits.requirePricedRoute || limits.requireUpperBound) throw new InferenceError("PRICE_UNKNOWN", "No price is known for this route, and the spend options require one.")
-    if (cap !== undefined) return { amount: cap, basis: "admission_budget" }
-    if (limits.sessionUsd !== null || limits.rolling24hUsd !== null)
-      throw new InferenceError("PRICE_UNKNOWN", "No price is known for this route, so nothing could count it against the session or rolling 24-hour cap you set; set spend.requestUsd to admit it.")
-    return { amount: zero(), basis: "admission_budget" }
-  }
-  if (quote.kind === "estimate" && limits.requireUpperBound)
-    throw new InferenceError("PRICE_UNKNOWN", "This route has only an estimate, not an upper bound, and spend.requireUpperBound is on.")
+  const requestCap = smallest(caps)
+  if (quote.kind !== "upper_bound" || quote.amount === undefined)
+    throw new InferenceError(
+      "PRICE_UNKNOWN",
+      `This route's price is ${quote.kind === "estimate" ? "only an estimate, not an exact upper bound or provider-documented ceiling" : "unavailable"}; only a verified, current, exact upper bound can authorise a charge.`,
+    )
   const quoted = money(quote.amount)
-  if (cap !== undefined && compare(quoted, cap) > 0)
-    throw new InferenceError("BUDGET_EXCEEDED", `This call's ${quote.kind === "upper_bound" ? "upper bound" : "estimate"} of USD ${format(quoted)} is over the per-request budget of USD ${format(cap)}.`)
-  return quote.kind === "upper_bound" ? { amount: quoted, basis: "upper_bound" } : { amount: cap ?? quoted, basis: "admission_budget" }
+  if (quoted.units <= 0n)
+    throw new InferenceError("PRICE_UNKNOWN", "A zero-dollar price is not an exact paid-call bound; only a positive verified, current upper bound can authorise a charge.")
+  if (requestCap !== undefined && compare(quoted, requestCap) > 0)
+    throw new InferenceError("BUDGET_EXCEEDED", `This call's exact upper bound of USD ${format(quoted)} is over the per-request budget of USD ${format(requestCap)}.`)
+  return { amount: quoted, basis: "upper_bound" }
+}
+
+/**
+ * The local reservation for stock OpenCode's unverified price: the call's conservative estimate bounds every configured
+ * per-request, session and rolling cap, and is reserved in USD under the journal's own amount so the configured spend
+ * limits still refuse overspend. It is recorded as an estimate, never labelled a verified upper bound.
+ */
+export function localReservationFor(quote: Quote, limits: SpendLimits, requested?: string): Reservation {
+  const caps = [limits.requestUsd, requested].filter((value): value is string => value !== undefined && value !== null).map((value) => money(value))
+  const requestCap = smallest(caps)
+  if (quote.kind === "unavailable" || quote.amount === undefined) return { amount: zero(), basis: "estimate" }
+  const quoted = money(quote.amount)
+  if (quoted.units <= 0n) return { amount: zero(), basis: "estimate" }
+  if (requestCap !== undefined && compare(quoted, requestCap) > 0)
+    throw new InferenceError("BUDGET_EXCEEDED", `This call's estimated bound of USD ${format(quoted)} is over the per-request budget of USD ${format(requestCap)}.`)
+  return { amount: quoted, basis: "estimate" }
 }
 
 /** What one record counts against a scope, in USD. */
@@ -103,17 +150,11 @@ export function totals(records: readonly OperationRecord[]): SpendTotals {
  * step for every process sharing the journal.
  */
 export function admit(records: readonly OperationRecord[], draft: { readonly sessionId: string; readonly amount: Money }, limits: SpendLimits, now: Date) {
-  const since = now.getTime() - ROLLING_WINDOW_MS
-  const scopes = [
-    { name: "session", limit: limits.sessionUsd, records: () => records.filter((record) => record.initiatedBy.sessionId === draft.sessionId) },
-    { name: "rolling 24-hour", limit: limits.rolling24hUsd, records: () => records.filter((record) => Date.parse(record.createdAt) >= since) },
-  ].flatMap((scope) => (scope.limit === null ? [] : [{ name: scope.name, limit: money(scope.limit), records: scope.records() }]))
-  for (const scope of scopes) {
-    const used = sum(scope.records.map(counted))
-    if (compare(add(used, draft.amount), scope.limit) > 0)
+  for (const scope of scopeStates(limits, { records, sessionId: draft.sessionId, now })) {
+    if (compare(add(scope.used, draft.amount), scope.limit) > 0)
       throw new InferenceError(
         "BUDGET_EXCEEDED",
-        `This call would reserve USD ${format(draft.amount)}, but USD ${format(used)} of the ${scope.name} budget of USD ${format(scope.limit)} is already committed, reserved or unknown.`,
+        `This call would reserve USD ${format(draft.amount)}, but USD ${format(scope.used)} of the ${scope.name} budget of USD ${format(scope.limit)} is already committed, reserved or unknown.`,
       )
   }
 }

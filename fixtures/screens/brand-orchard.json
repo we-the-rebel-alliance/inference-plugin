@@ -1,0 +1,21 @@
+{
+  "$comment": "Second alternate synthetic host brand fixture, with an alternate accent and dark theme.",
+  "name": "brand-orchard",
+  "input": {
+    "stage": "review",
+    "account": "personal",
+    "scopes": [],
+    "theme": "dark",
+    "brand": { "name": "Orchard", "accent": "#2f7d4a" }
+  },
+  "expect": {
+    "stage": "review",
+    "provider": "Inference",
+    "title": "Connect Inference",
+    "accountLabel": "Inference account",
+    "account": "personal",
+    "access": [],
+    "contains": ["Orchard", "#2f7d4a", "data-theme=\"dark\""],
+    "excludes": ["Harbour"]
+  }
+}

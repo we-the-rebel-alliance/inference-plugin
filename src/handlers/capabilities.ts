@@ -8,7 +8,7 @@ import { parsed } from "./input.js"
 import { CAPABILITIES_INPUT, CAPABILITIES_OUTPUT } from "./schemas.js"
 
 const DESCRIPTION =
-  "List what this version implements and what each reviewed Models route documents: inputs, field and question kinds, limits, price when known and why it cannot run now. Filter by operation (extract, decide, read) or model. The data is a dated, documentation-derived fixture; nothing is refreshed or called."
+  "List implemented operations and reviewed Models routes: inputs, kinds, limits, prices and why each cannot run now. Filter by operation or model. The fixture stays unverified; stock OpenCode discloses unknown prices and hosted paths keep verified bounds. Nothing is refreshed, called or charged."
 
 export function capabilitiesHandler(deps: HandlerDeps): MethodHandler {
   return {
@@ -24,6 +24,7 @@ export function capabilitiesHandler(deps: HandlerDeps): MethodHandler {
           operations: OPERATION_INFO,
           implemented,
           now: (deps.now ?? (() => new Date()))(),
+          authority: deps.spendAuthority ?? "plugin-local",
         }) satisfies CapabilitiesResult
       } catch (error) {
         fail(error)

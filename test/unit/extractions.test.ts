@@ -4,10 +4,11 @@
 import { describe, expect, test } from "bun:test"
 import { createHash } from "node:crypto"
 import { readFileSync } from "node:fs"
+import { serializedRequest, tokenPrice } from "../../src/domain/accounting.js"
 import { ExtractData, ExtractInput } from "../../src/domain/contracts.js"
 import { loadConfig } from "../../src/domain/config.js"
 import { fieldSetDigest, type FieldSet } from "../../src/domain/fields.js"
-import { format, money, roundUp } from "../../src/domain/money.js"
+import { money, roundUp } from "../../src/domain/money.js"
 import { MODELS_CAPABILITIES, type RouteCapability } from "../../src/provider/capabilities.js"
 import { EXTRACTIONS_PATH, extractionsAdapter, WIRE_REVISION, type PreparedExtraction } from "../../src/provider/extractions.js"
 import { snapshot, type FileAccess, type Snapshot } from "../../src/runtime/sources.js"
@@ -156,6 +157,13 @@ describe("the answer", () => {
     expect((await parse(replaceUsage({ cost: 0.0001, is_byok: true }))).usage.costStatus).toBe("unknown")
     expect((await parse(replaceUsage(undefined))).usage).toEqual({ charges: [], costStatus: "unknown" })
     for (const cost of ['"0.1"', "-0.1", "1e400"]) await contractFailure(parse(FIXTURE.replace("0.000012345678901234", cost)))
+    // Contradictory duplicate or router token counts are a contract failure, never silently one of them.
+    for (const usage of [
+      { prompt_tokens: 61, input_tokens: 62, cost: 0.0001 },
+      { completion_tokens: 40, output_tokens: 41, cost: 0.0001 },
+      { prompt_tokens: 61, completion_tokens: 40, cost: 0.0001, router: { tokens: { input: 62, output: 40 } } },
+      { input_tokens: 61, output_tokens: 40, cost: 0.0001, router: { tokens: { input: 61, output: 41 } } },
+    ]) await contractFailure(parse(replaceUsage(usage)))
   })
 
   test("deterministic checks mark review, never repair: integer, decimals, calendar dates, list size; hallucinated spans are refused", async () => {
@@ -271,27 +279,49 @@ describe("the quote", () => {
   test("no price is unavailable; a per-request ceiling is an exact upper bound", async () => {
     const text = await textSource()
     expect(extractionsAdapter.quote(priced(null), text, prepared())).toEqual({ kind: "unavailable" })
-    expect(extractionsAdapter.quote(priced({ revision: "t", currency: "USD", perRequest: "0.002", upperBound: true }), text, prepared())).toEqual({ kind: "upper_bound", amount: "0.002" })
-    expect(extractionsAdapter.quote(priced({ revision: "t", currency: "USD", perRequest: "0.002", upperBound: false }), text, prepared())).toEqual({ kind: "estimate", amount: "0.002" })
+    expect(extractionsAdapter.quote(priced({ revision: "t", source: "M3", currency: "USD", perRequest: "0.002", upperBound: true }), text, prepared())).toEqual({ kind: "upper_bound", amount: "0.002" })
+    expect(extractionsAdapter.quote(priced({ revision: "t", source: "M3", currency: "USD", perRequest: "0.002", upperBound: false }), text, prepared())).toEqual({ kind: "estimate", amount: "0.002" })
   })
 
-  test("a per-token price is an estimate, computed exactly and rounded up, never an upper bound by itself", async () => {
+  test("a per-token price counts the full serialized provider input and output ceiling, computed exactly and rounded up", async () => {
     const text = await textSource()
-    const route = priced({ revision: "t", currency: "USD", perRequest: "0.001", perMillionInputTokens: "0.333333333333", upperBound: true })
-    const bytes = BigInt(extractionsAdapter.request(prepared(), text, route).body.byteLength)
-    const exact = money("0.333333333333").units * bytes
-    const expected = money("0.001").units + (exact + 999_999n) / 1_000_000n
+    const route = priced({ revision: "t", source: "M3", currency: "USD", perRequest: "0.001", perMillionInputTokens: "0.333333333333", upperBound: true })
+    const built = extractionsAdapter.request(prepared(), text, route)
+    const full = serializedRequest(built.body, route.maxOutputTokens)
     const quoted = extractionsAdapter.quote(route, text, prepared())
-    expect(quoted).toEqual({ kind: "estimate", amount: format({ currency: "USD", units: expected }) })
-    expect(money(quoted.amount!).units * 1_000_000n).toBeGreaterThanOrEqual(money("0.001").units * 1_000_000n + exact)
+    expect(quoted).toEqual({ kind: "estimate", amount: tokenPrice(route.pricing!, full.bytes!, 0) })
+    // The full body includes the protocol envelope, system prompt, schema and escaping, so it is larger than the source alone.
+    expect(full.bytes!).toBeGreaterThan(text.bytes)
+    expect(money(quoted.amount!).units).toBeGreaterThanOrEqual(money(tokenPrice({ ...route.pricing!, perRequest: undefined }, text.bytes!, 0)).units)
+    // A changed schema and JSON escaping change the serialized body and the quote.
+    const described = extractionsAdapter.prepare!(
+      input({ ...FIELDS, reference_field: { type: "text" } }, { referenceDate: "2026-12-23" }),
+      loadConfig({}),
+    ) as PreparedExtraction
+    const other = extractionsAdapter.request(described, text, route)
+    expect(serializedRequest(other.body, route.maxOutputTokens).bytes!).toBeGreaterThan(full.bytes!)
+    const quotedOther = extractionsAdapter.quote(route, text, described).amount!
+    expect(money(quotedOther).units).toBeGreaterThan(money(quoted.amount!).units)
+    const escaped = await textSource('Invoice "AB\\\\72"\nTotal\tEUR 120.00.')
+    const escapedBody = extractionsAdapter.request(prepared(), escaped, route)
+    expect(escapedBody.body.byteLength).toBeGreaterThan(escaped.bytes)
+    expect(extractionsAdapter.quote(route, escaped, prepared()).amount).toBe(
+      tokenPrice(route.pricing!, escapedBody.body.byteLength, 0),
+    )
+    // The output price applies to the enforced output token ceiling.
+    const withOutput = { ...route, pricing: { ...route.pricing!, perMillionOutputTokens: "1" } }
+    const outputQuote = extractionsAdapter.quote(withOutput, text, prepared())
+    expect(outputQuote).toEqual({ kind: "estimate", amount: tokenPrice(withOutput.pricing!, full.bytes!, withOutput.maxOutputTokens) })
+    expect(outputQuote.amount).not.toBe(quoted.amount)
+    // The request enforces that ceiling.
+    expect(JSON.parse(new TextDecoder().decode(built.body)).max_tokens).toBe(route.maxOutputTokens)
     expect(roundUp("0.0000000000001").units).toBe(1n)
-    expect(extractionsAdapter.quote({ ...route, pricing: { ...route.pricing!, perMillionOutputTokens: "1" } }, text, prepared()).kind).toBe("estimate")
     expect(extractionsAdapter.quote(route, imageSource(16), prepared({ name: { type: "text" } })).kind).toBe("estimate")
   })
 
   test("only a provider-documented ceiling, with its source, makes a per-token price an upper bound", async () => {
     const text = await textSource()
-    const route = priced({ revision: "t", currency: "USD", perMillionInputTokens: "0.5", upperBound: false, ceiling: { amount: "0.03", source: "M3" } })
+    const route = priced({ revision: "t", source: "M3", currency: "USD", perMillionInputTokens: "0.5", upperBound: false, ceiling: { amount: "0.03", source: "M3" } })
     expect(extractionsAdapter.quote(route, text, prepared())).toEqual({ kind: "upper_bound", amount: "0.03" })
   })
 })
@@ -300,7 +330,7 @@ describe("through the dispatcher, with the fake transport", () => {
   test("a text extraction settles the exact reported charge against an exact upper-bound reservation, on both surfaces", async () => {
     const { probeHarness, probeRoute } = await import("../support/operation-kit.js")
     const { ExtractResult } = await import("../../src/domain/contracts.js")
-    const route = probeRoute({ ...DEEPSEEK, enabled: true, pricing: { revision: "test", currency: "USD", perRequest: "0.004", upperBound: true } })
+    const route = probeRoute({ ...DEEPSEEK, enabled: true, pricing: { revision: "test", source: "M3", currency: "USD", perRequest: "0.004", upperBound: true } })
     const tool = { name: "extract", class: "send" as const, operation: "extract" as const, module: "extractions" as const, effects: { network: true, uploadsSource: true, billable: true, readsFiles: true }, description: "extract", input: ExtractInput, output: ExtractResult }
     const harness = await probeHarness({ route, tool, adapter: extractionsAdapter, options: { profiles: { probe: { model: "deepseek-v4.1-flash" } } } })
     harness.replies.push(answer(FIXTURE), answer(FIXTURE))
@@ -335,7 +365,7 @@ describe("duration is not adopted", () => {
     const { writeFileSync } = await import("node:fs")
     const { join } = await import("node:path")
     const tool = { name: "extract", class: "send" as const, operation: "extract" as const, module: "extractions" as const, effects: { network: true, uploadsSource: true, billable: true, readsFiles: true }, description: "extract", input: ExtractInput, output: ExtractResult }
-    const route = probeRoute({ ...DEEPSEEK, enabled: true, pricing: { revision: "test", currency: "USD", perRequest: "0.004", upperBound: true } })
+    const route = probeRoute({ ...DEEPSEEK, enabled: true, pricing: { revision: "test", source: "M3", currency: "USD", perRequest: "0.004", upperBound: true } })
     const harness = await probeHarness({ route, tool, adapter: extractionsAdapter, options: { profiles: { probe: { model: "deepseek-v4.1-flash" } } } })
     writeFileSync(join(harness.project, "invoice.txt"), "Paid within 30 days.")
     const error = await Promise.resolve(harness.model({ profile: "probe", source: { kind: "path", path: "invoice.txt" }, fields: { took: { type: "duration" } } })).then(() => undefined, (caught: Error) => caught)

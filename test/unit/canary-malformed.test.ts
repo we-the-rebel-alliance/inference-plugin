@@ -49,7 +49,7 @@ test("a one-option choice is refused locally: no answer can be a decision, nothi
   expect(DecideInput.safeParse({ model: "jev-1.14", source: { kind: "text", text: "Paid." }, questions: { size: { type: "score", prompt: "How?", levels: [{ id: "only", description: "only" }] } } }).success).toBe(false)
   const { probeHarness, probeRoute } = await import("../support/operation-kit.js")
   const jev = MODELS_CAPABILITIES.routes.find((route) => route.model === "jev-1.14")!
-  const route = probeRoute({ ...jev, enabled: true, canary: { status: "passed", on: "2026-12-18", reports: { request: "decisions-20261218T000000Z.json", malformed: "decisions-20261218T000001Z.json" }, wireRevision: DECISIONS_REVISION }, effectiveContextTokens: 4096, contextAllowance: { tokens: 512, source: "test" }, pricing: { revision: "test", currency: "USD", perRequest: "0.002", upperBound: true } })
+  const route = probeRoute({ ...jev, enabled: true, canary: { status: "passed", on: "2026-12-18", reports: { request: "decisions-20261218T000000Z.json", malformed: "decisions-20261218T000001Z.json" }, wireRevision: DECISIONS_REVISION }, effectiveContextTokens: 4096, contextAllowance: { tokens: 512, source: "test" }, pricing: { revision: "test", source: "M3", currency: "USD", perRequest: "0.002", upperBound: true } })
   const tool = { name: "decide", class: "send" as const, operation: "decide" as const, module: "decisions" as const, effects: { network: true, uploadsSource: true, billable: true, readsFiles: true }, description: "decide", input: DecideInput, output: DecideResult }
   const harness = await probeHarness({ route, tool, adapter: decisionsAdapter, options: { profiles: { probe: { model: "jev-1.14" } } } })
   const error = await Promise.resolve(harness.model({ profile: "probe", source: { kind: "text", text: "Paid." }, questions: one })).then(() => undefined, (caught: Error) => caught)
@@ -59,7 +59,7 @@ test("a one-option choice is refused locally: no answer can be a decision, nothi
 })
 
 test("both canaries' dry runs name what the malformed request breaks, and send nothing", () => {
-  const base = Object.fromEntries(Object.entries(process.env).filter(([name]) => name !== "CI" && name !== "MODELS_CANARY_KEY" && name !== "OPENROUTER_CANARY_KEY"))
+  const base = Object.fromEntries(Object.entries(process.env).filter(([name]) => name !== "CI" && name !== "MODELS_CANARY_KEY"))
   for (const [script, endpoint] of [["canary-extractions", "extractions"], ["canary-decisions", "decisions"]] as const) {
     const child = Bun.spawnSync([process.execPath, new URL(`../../scripts/${script}.ts`, import.meta.url).pathname, "--yes-spend", "--budget-usd", "0.10", "--per-call-usd", "0.02", "--only", "malformed", "--dry-run"], {
       env: { ...base, MODELS_CANARY_KEY: "test-key-value" } as Record<string, string>,

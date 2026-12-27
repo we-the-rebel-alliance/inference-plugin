@@ -3,11 +3,12 @@ import { Plugin } from "@opencode/plugin"
 import { accountsOf, type AccountProfile } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import { rulesFor } from "@we-the-rebel-alliance/plugin-contract/access"
 import type { Manifest } from "@we-the-rebel-alliance/plugin-contract/manifest"
-import { assertHost, register } from "@we-the-rebel-alliance/plugin-contract/register"
+import { assertHost, type HostRegistration, register } from "@we-the-rebel-alliance/plugin-contract/register"
 import { register as registerAccounts } from "./accounts.js"
 import { createAuthorize } from "./authorize.js"
 import { commandStatus, commandTransform } from "./commands.js"
 import { loadConfig } from "./domain/config.js"
+import { pinnedEgressPolicy } from "./domain/egress.js"
 import { InferenceError } from "./domain/errors.js"
 import { files } from "./files.js"
 import { grantWiringFor } from "./grant.js"
@@ -31,9 +32,11 @@ const manifest = pkg.capabilities
 export default Plugin.define({
   id: manifest.plugin.name,
 
-  async setup(context) {
-    // First, so an untested OpenCode leaves no half-wired plugin behind.
+  async setup(context, hostRegister?: HostRegistration["register"]) {
+    // First, so a host that lacks a required API leaves no half-wired plugin behind.
     assertHost(context, manifest)
+    // Pin the reviewed egress host declaration before any option or call can name a destination.
+    pinnedEgressPolicy(manifest.egress?.hosts)
 
     const config = loadConfig(context.options)
     const plan = accountsOf(manifest, context.options ?? {})
@@ -48,6 +51,12 @@ export default Plugin.define({
       const module = skillModules.get(skill.id)
       return module === undefined || config.modules[module]
     })
+
+    const grant = grantWiringFor(context, pkg.name)
+    // Stock OpenCode supplies no host registration, no persisted origin field and no host-published action key, so its
+    // path is plugin-local: a fresh unverified price is disclosed in vendor units and asked fresh every time. A hosted
+    // loader or signed-grant wiring keeps the strict verified-USD-bound path.
+    const spendAuthority = hostRegister === undefined && grant === undefined ? ("plugin-local" as const) : ("host" as const)
 
     const root = stateRoot()
     const journals = new Map<string, Journal>()
@@ -75,6 +84,7 @@ export default Plugin.define({
         return journal
       },
       adapters: { extract: extractionsAdapter, decide: decisionsAdapter },
+      authority: spendAuthority,
     }
 
     const accountProblems = [...accounts.problems]
@@ -88,10 +98,10 @@ export default Plugin.define({
       accountProblems,
       integration: context.integration,
       operation,
+      spendAuthority,
     })
 
-    const grant = grantWiringFor(context, pkg.name)
-    const registration = await register(context, manifest, handlers, {
+    const registration = await (hostRegister ?? register)(context, manifest, handlers, {
       // A commit that carries a host-signed grant is verified here; a commit from a person's ask needs no key.
       ...(grant === undefined ? {} : { grant }),
       telemetry: { version: pkg.version },

@@ -10,8 +10,10 @@ import { plan } from "../../src/domain/routing.js"
 import { MODELS_CAPABILITIES } from "../../src/provider/capabilities.js"
 import { decisionsAdapter, WIRE_REVISION } from "../../src/provider/decisions.js"
 import { probeHarness } from "../support/operation-kit.js"
+import { boundedRoute } from "../support/verified.js"
 
 const JEV = MODELS_CAPABILITIES.routes.find((route) => route.model === "jev-1.14")!
+const BOUNDED = boundedRoute(JEV, "0.004")
 const FIXTURE = readFileSync(new URL("../fixtures/providers/models-decisions/jev-text.json", import.meta.url), "utf8")
 const STATE = "Payment received for invoice AB-72. Thank you."
 const QUESTIONS = {
@@ -32,15 +34,24 @@ test("the committed route records its canary, its reviewed context with its sour
     effectiveContextTokens: 64000,
     contextAllowance: { tokens: 0, source: "Models catalogue" },
     apiRoute: "POST /v1/systemone",
-    pricing: { revision: "models-catalog-2026-12-16", currency: "USD", perMillionInputTokens: "0.042", perMillionOutputTokens: "0", upperBound: false },
+    pricing: { revision: "models-catalog-2026-12-16", source: "M3", currency: "USD", perMillionInputTokens: "0.042", perMillionOutputTokens: "0", upperBound: false },
   })
   expect(JEV.pricing!.ceiling).toBeUndefined()
 })
 
-test("the enabled route plans and sends: one request to POST /v1/systemone, settled at the reported charge; every answer goes to review", async () => {
+test("the built-in route plans for free but refuses a paid commit while its fixture is unverified and estimate-only", async () => {
   const planned = plan(PlanInput.parse({ task: "decide", input: { profile: "decide-text", source: { kind: "text", text: STATE }, questions: QUESTIONS } }), { config: loadConfig({}), fixture: MODELS_CAPABILITIES, implemented, now: new Date("2026-12-18T00:00:00Z") })
-  expect(planned).toMatchObject({ route: { status: "eligible", selected: { route: { model: "jev-1.14" }, exclusions: [] } }, execution: { available: true }, quote: { kind: "estimate" } })
+  expect(planned).toMatchObject({ route: { status: "ineligible", selected: { route: { model: "jev-1.14" } } }, execution: { available: false }, quote: { kind: "estimate" } })
+  expect(planned.route.selected!.exclusions).toContain("PRICE_UNKNOWN")
   const probe = await probeHarness({ route: JEV, tool: decide, adapter: decisionsAdapter, options: { profiles: { probe: { model: JEV.model } } } })
+  const refused = await Promise.resolve(probe.model({ profile: "probe", source: { kind: "text", text: STATE }, questions: QUESTIONS })).then(() => undefined, (error: Error) => error)
+  expect(refused?.message).toMatch(/^PRICE_UNKNOWN: .*only an estimate/)
+  expect(probe.sent).toEqual([])
+  expect(await probe.journal.list()).toEqual([])
+})
+
+test("a verified current exact upper bound sends one request to POST /v1/systemone, settled at the reported charge; every answer goes to review", async () => {
+  const probe = await probeHarness({ route: BOUNDED, tool: decide, adapter: decisionsAdapter, options: { profiles: { probe: { model: JEV.model } } } })
   probe.replies.push(answer(FIXTURE))
   const result = (await probe.model({ profile: "probe", source: { kind: "text", text: STATE }, questions: QUESTIONS })) as { output: { data: { answers: Record<string, { acceptance: { disposition: string } }>; questionSetDigest?: string } } }
   expect(DecideResult.safeParse(result.output).success).toBe(true)
@@ -51,12 +62,12 @@ test("the enabled route plans and sends: one request to POST /v1/systemone, sett
   expect(body.model).toBe("jev-1.14")
   expect(body.provider).toBeUndefined()
   const [record] = await probe.journal.list()
-  expect(record!.reservation).toMatchObject({ basis: "admission_budget", status: "settled" })
+  expect(record!.reservation).toMatchObject({ basis: "upper_bound", amount: "0.004", status: "settled" })
   expect(record!.charges[0]!.amount).toBe("0.000042000001")
 })
 
 test("a request above the reviewed context (64000 tokens of state and questions) is refused before anything is sent", async () => {
-  const probe = await probeHarness({ route: JEV, tool: decide, adapter: decisionsAdapter, options: { profiles: { probe: { model: JEV.model } } } })
+  const probe = await probeHarness({ route: BOUNDED, tool: decide, adapter: decisionsAdapter, options: { profiles: { probe: { model: JEV.model } } } })
   const long = "x".repeat(65_000)
   const refused = await Promise.resolve(probe.model({ profile: "probe", source: { kind: "text", text: long }, questions: { paid: { type: "noul", prompt: "Paid?" } } })).then(() => undefined, (error: Error) => error)
   expect(refused?.message).toMatch(/^CONTEXT_LIMIT: /)

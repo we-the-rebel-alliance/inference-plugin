@@ -35,7 +35,7 @@ export const OperationRecord = z.strictObject({
   schemaVersion: z.literal(1),
   id: z.string().regex(/^op_[0-9a-f-]{36}$/),
   projectId: z.string().min(1).max(256),
-  accountScope: z.string().regex(/^(?:models|openrouter):[0-9a-f]{16}$/),
+  accountScope: z.string().regex(/^models:[0-9a-f]{16}$/),
   /** The logical invocation: the tool call. Not the content hash: a deliberate second call is a new operation. */
   intentId: z.string().min(1).max(512),
   initiatedBy: z.strictObject({ sessionId: z.string().min(1).max(256), agentRef: z.string().max(256).optional() }),
@@ -54,7 +54,7 @@ export const OperationRecord = z.strictObject({
   reservation: z.strictObject({
     amount: Decimal,
     currency: z.literal("USD"),
-    basis: z.enum(["upper_bound", "admission_budget"]),
+    basis: z.enum(["upper_bound", "estimate"]),
     /** held: in flight. retained: kept for an unknown cost. settled: replaced by the charges. released: never sent. */
     status: z.enum(["held", "retained", "settled", "released"]),
   }),
@@ -69,7 +69,7 @@ export type OperationRecord = z.infer<typeof OperationRecord>
 
 export const JournalDocument = z.strictObject({
   schemaVersion: z.literal(1),
-  accountScope: z.string().regex(/^(?:models|openrouter):[0-9a-f]{16}$/),
+  accountScope: z.string().regex(/^models:[0-9a-f]{16}$/),
   records: z.array(OperationRecord).max(20_000),
 })
 export type JournalDocument = z.infer<typeof JournalDocument>
@@ -291,9 +291,14 @@ export class Journal {
       const costStatus = outcome.costStatus ?? (outcome.state === "failed" && !outcome.sent ? "known" : "unknown")
       record.charges = [...charges]
       record.costStatus = costStatus
-      // Never sent: nothing to pay. Cost known and reported in USD: the charges count. Anything else keeps the
+      // Never sent: nothing to pay. Cost known and reported in USD: the charges count; a completed operation also needs
+      // at least one reported charge so an empty or missing measurement never settles work as free. A known-zero
+      // failed answer such as a rejected credential settles at zero. Missing or non-USD measurements keep the
       // reservation, because failure does not mean zero cost and credits are never added to dollars.
-      const reported = costStatus === "known" && charges.every((charge) => charge.currency === "USD" && charge.basis === "reported")
+      const reported =
+        costStatus === "known" &&
+        (outcome.state === "failed" || charges.length > 0) &&
+        charges.every((charge) => charge.currency === "USD" && charge.basis === "reported")
       record.reservation.status = outcome.state === "failed" && !outcome.sent ? "released" : reported ? "settled" : "retained"
     }
     return record
