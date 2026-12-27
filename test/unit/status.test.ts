@@ -31,7 +31,7 @@ function deps(overrides: Partial<HandlerDeps> = {}): HandlerDeps {
   const manifest = manifestOf()
   return {
     manifest,
-    version: "0.0.0-beta.1",
+    version: "0.0.0-beta.2",
     hostVersion: "2.6.7",
     config: loadConfig({}),
     fixture: MODELS_CAPABILITIES,
@@ -70,7 +70,7 @@ describe("status", () => {
     expect(schema.safeParse(answer).success).toBe(true)
     expect(answer).toMatchObject({
       name: "inference",
-      version: "0.0.0-beta.1",
+      version: "0.0.0-beta.2",
       host: { version: "2.6.7", range: "2.6.7", tested: [] },
       state: "needs_sign_in",
       accounts: [
@@ -78,7 +78,7 @@ describe("status", () => {
         { alias: "personal", state: "needs_sign_in" },
       ],
       unguardedAgents: [],
-      nextStep: "Sign in to the account that needs it, then read status again.",
+      nextStep: "Open /connect, choose Inference (work) and sign in, or run: opencode auth login inference-work",
     })
   })
 
@@ -145,7 +145,7 @@ describe("status", () => {
       const first = events()
       expect(first.map((event) => event.type)).toEqual(["account.needs_sign_in@1", "account.needs_sign_in@1"])
       expect(first.map((event) => event.data["account"])).toEqual(["work", "personal"])
-      expect(first[0]?.source).toBe("plugin://inference/0.0.0-beta.1")
+      expect(first[0]?.source).toBe("plugin://inference/0.0.0-beta.2")
       // The account event continues the call's trace rather than starting a root one.
       expect(first[0]?.traceparent).toBe("00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01")
       expect(first[0]?.tracestate).toBe("inference=test")

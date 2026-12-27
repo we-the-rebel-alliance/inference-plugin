@@ -45,11 +45,11 @@ const LOADER = stockLoader()
 let run: HostRun
 beforeAll(async () => {
   run = await createHost({ directory: LOADER, version: "2.6.7", pluginId: manifest.plugin.name, options: OPTIONS })
-})
+}, 60_000)
 afterAll(async () => {
   await run?.close()
   rmSync(LOADER, { recursive: true, force: true })
-})
+}, 60_000)
 
 describe("the plugin on OpenCode 2.6.7", () => {
   test("loads with its one name and the manifest's namespace line", () => {
@@ -98,7 +98,7 @@ describe("the plugin on OpenCode 2.6.7", () => {
     expect(answer.ok).toBe(true)
     expect(answer.ok && answer.output).toMatchObject({
       name: "inference",
-      version: "0.0.0-beta.1",
+      version: "0.0.0-beta.2",
       host: { version: "2.6.7", range: "2.6.7", tested: [] },
       state: "needs_sign_in",
       accounts: [

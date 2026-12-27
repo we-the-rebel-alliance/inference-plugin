@@ -23,12 +23,12 @@ asks every repository to state the same five lines; this page is the full versio
   - `conformance.json`, the plugin-contract v0 conformance report;
   - `SHA256SUMS`, the SHA-256 digest of both files.
 
-  `v0.0.0-beta.1` is a beta release for OpenCode 2.6.7. The docs site is published separately to GitHub Pages from
+  `v0.0.0-beta.2` is a beta release for OpenCode 2.6.7. The docs site is published separately to GitHub Pages from
   `master`, not as a release artefact.
 
 - **Consumes:** from other repositories and the vendor, each pinned as follows:
 
-  - [`@we-the-rebel-alliance/plugin-contract`](https://github.com/we-the-rebel-alliance/plugin-contract) v0.0.0-beta.2, commit `e6eb2d0715665d27fbe5f921171c5de224d2c3bd` (pinned in `package-lock.json`). It is a development
+  - [`@we-the-rebel-alliance/plugin-contract`](https://github.com/we-the-rebel-alliance/plugin-contract) v0.0.0-beta.3, commit `adf52f959f68bab604d8a28c457f7d60a1517986` (pinned in `package-lock.json`). It is a development
     dependency; the modules the plugin uses are bundled into `dist/index.js`.
   - OpenCode's `@opencode/plugin` 2.6.7 host API, pinned exactly in `devDependencies`; the plugin supports exact host
     release 2.6.7, and its `tested` list is empty pending stock binary qualification.
@@ -40,7 +40,7 @@ asks every repository to state the same five lines; this page is the full versio
 
 - **Run by:** the OpenCode hosts that install it. For the hosted product, `deploy` pins a release in its environment
   and the OpenCode host installs it; `deploy` does not run the plugin itself. A person installs the release in their own
-  OpenCode with `opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.0-beta.1`.
+  OpenCode with `opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.0-beta.2`.
 
 ## The line in code
 
