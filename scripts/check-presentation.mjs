@@ -29,12 +29,24 @@ try {
   const stage = presentation.connection ? "review" : "ready"
   const input = { presentation, providerIcon, stage }
   const plain = connectionPage(input)
-  const branded = connectionPage({ ...input, brand: { name: "Sample host", accent: "#3454bc" } })
-  assert.ok(plain.includes(providerIcon) && branded.includes(providerIcon))
-  assert.ok(!plain.includes("Sample host") && branded.includes("Sample host"))
+  const harbour = connectionPage({ ...input, brand: { name: "Harbour", accent: "#3454bc" } })
+  const orchard = connectionPage({ ...input, brand: { name: "Orchard", accent: "#2f7d4a" }, theme: "dark" })
+  assert.ok(plain.includes(providerIcon) && harbour.includes(providerIcon) && orchard.includes(providerIcon))
+  assert.ok(!plain.includes("Harbour") && !plain.includes("Orchard"))
+  assert.ok(harbour.includes("Harbour") && !harbour.includes("Orchard"))
+  assert.ok(orchard.includes("Orchard") && !orchard.includes("Harbour"))
   assert.equal(connectionView(input).stage, stage)
   if (presentation.connection) {
     assert.equal(connectionView({ ...input, stage: "connected" }).stage, "verifying")
+    const target = { host: "host-synthetic", subject: "subject-work", workspace: "workspace-synthetic", provider: "inference", alias: "work", attempt: "attempt-1" }
+    const wrong = connectionView({
+      ...input,
+      stage: "connected",
+      target,
+      observation: { target: { ...target, alias: "personal", subject: "subject-personal" }, state: "ready", grantedScopes: [] },
+    })
+    assert.equal(wrong.stage, "failed")
+    assert.equal(wrong.account, undefined)
   } else {
     assert.throws(() => connectionView({ ...input, stage: "review" }))
   }

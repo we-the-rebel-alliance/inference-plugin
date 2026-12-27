@@ -4,14 +4,15 @@ import { type CapabilitiesInput, Exclusion, FIELD_TYPES, ModelId, OPERATIONS, Pr
 import { METHOD_CLASSES, type MethodClass } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import { MODULES, type Module } from "./ids.js"
 import { OPERATION_MODULE } from "./registry.js"
-import { CapabilityFixture, fixtureAgeDays, RouteCapability, STALE_AFTER_DAYS } from "../provider/capabilities.js"
+import { CapabilityFixture, CapabilityFixtureMeta, fixtureAgeDays, priceProblems, RouteCapability, STALE_AFTER_DAYS, unhostedPriceProblems } from "../provider/capabilities.js"
+import type { SpendAuthority } from "./spend.js"
 
 // The capabilities answer: what this version implements, what the reviewed fixture documents for each route, why each
 // route cannot run, and the trusted limits. Local only.
 
 export const CapabilitiesResult = z.strictObject({
   schemaVersion: z.literal(1),
-  fixture: CapabilityFixture.omit({ routes: true }).extend({
+  fixture: CapabilityFixtureMeta.extend({
     ageDays: z.number().int().nonnegative(),
     stale: z.boolean().describe(`True after ${STALE_AFTER_DAYS} days: routes may have changed since review.`),
   }),
@@ -39,7 +40,7 @@ export const CapabilitiesResult = z.strictObject({
     concurrency: z.number().int().positive(),
     maxFields: z.number().int().positive(),
     deadlineMs: z.number().int().positive(),
-    spend: z.strictObject({ requestUsd: z.string().nullable(), sessionUsd: z.string().nullable(), rolling24hUsd: z.string().nullable(), requirePricedRoute: z.boolean(), requireUpperBound: z.boolean() }),
+    spend: z.strictObject({ requestUsd: z.string().nullable(), sessionUsd: z.string().nullable(), rolling24hUsd: z.string().nullable() }),
     requireZdr: z.boolean(),
   }),
   routing: z.strictObject({ mode: z.literal("explicit"), fallbacks: z.array(z.string()).max(0) }),
@@ -60,6 +61,7 @@ export interface CapabilitiesContext {
   readonly operations: readonly OperationInfo[]
   readonly implemented: (operation: Operation) => boolean
   readonly now: Date
+  readonly authority?: SpendAuthority | undefined
 }
 
 export function capabilities(input: z.infer<typeof CapabilitiesInput>, context: CapabilitiesContext): CapabilitiesResult {
@@ -73,7 +75,8 @@ export function capabilities(input: z.infer<typeof CapabilitiesInput>, context: 
     if (!route.enabled) reasons.push("ROUTE_DISABLED")
     if (!context.implemented(route.operation)) reasons.push("NOT_IMPLEMENTED")
     if (!config.modules[OPERATION_MODULE[route.operation]]) reasons.push("MODULE_DISABLED")
-    if ((config.spend.requirePricedRoute && route.pricing === null) || (config.spend.requireUpperBound && route.pricing?.upperBound !== true)) reasons.push("PRICE_UNKNOWN")
+    const priceBlocked = context.authority === "plugin-local" ? unhostedPriceProblems(route, fixture, now).length > 0 : priceProblems(route, fixture, now).length > 0
+    if (priceBlocked) reasons.push("PRICE_UNKNOWN")
     if (config.data.requireZdr && route.zdr !== "supported") reasons.push("ZDR_UNKNOWN")
     return reasons
   }

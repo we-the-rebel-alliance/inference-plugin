@@ -1,0 +1,20 @@
+{
+  "$comment": "Alternate synthetic host brand fixture. The production sidecar remains neutral and the host supplies this brand.",
+  "name": "brand-harbour",
+  "input": {
+    "stage": "review",
+    "account": "work",
+    "scopes": [],
+    "brand": { "name": "Harbour", "accent": "#3454bc" }
+  },
+  "expect": {
+    "stage": "review",
+    "provider": "Inference",
+    "title": "Connect Inference",
+    "accountLabel": "Inference account",
+    "account": "work",
+    "access": [],
+    "contains": ["Harbour", "#3454bc"],
+    "excludes": ["Orchard"]
+  }
+}

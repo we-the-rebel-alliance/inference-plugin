@@ -26,7 +26,7 @@ src/
 
 `src/index.ts` reads `package.json` from the package root at load time (one level above `src/` or `dist/`), so the
 manifest the kit reads from disk is the manifest the handlers answer with. It calls `assertHost(ctx, manifest)` first, so
-an OpenCode outside `>=2.5.1 <2.7.0` leaves no half-wired plugin.
+a host that lacks a required API leaves no half-wired plugin.
 
 ## One register call
 
@@ -38,18 +38,24 @@ the access rules into every agent, registers one tool per method in the `inferen
 
 ## The provider client
 
-`src/provider/http.ts` is the only module that resolves a credential or calls `fetch`. It names the one trusted Models origin from `gatewayUrl` (loopback is accepted for tests and local self-hosting) and
-the reviewed API paths exactly (`/v1/chat/completions` and `/v1/systemone`). The credential is resolved at dispatch
+`src/provider/http.ts` is the only module that resolves a credential or calls `fetch`. It allows any bare HTTPS origin
+configured in plugin options, or an exact documented loopback host (`127.0.0.1`, `localhost` or `[::1]`) over HTTP or
+HTTPS for tests and local self-hosting, and the reviewed API paths exactly (`/v1/chat/completions` and `/v1/systemone`).
+Plans disclose that configured gateway host and origin, and a plan's digest binds the destination so a commit cannot
+move to another origin. The credential is resolved
+at dispatch
 through neutral `resourceToken("models")` for the account alias, put into one `Authorization` header and nowhere else. Redirects are never followed, so the key cannot reach another origin; a
 deadline, a request-byte cap, a response-byte cap and the call's cancellation all apply. Every failure says whether the
 request can have been sent, which is what the journal records.
 
 `src/provider/capabilities.ts` is the reviewed fixture: each route's inputs, field and question kinds, limits, price and
-canary. A route runs only when it is enabled and its canary's wire revision is the adapter's own, so a changed adapter
-cannot keep a route enabled without a new canary. `catalog.ts` compares the fixture with the Models catalogue;
-`extractions.ts` and `decisions.ts` are the two wire adapters: chat completions with `response_format: json_schema`
-and System One, each with a quote, the exact request, and a strict parse that verifies spans and never repairs a
-malformed answer into success.
+canary. The built-in fixture is documentation-derived and unverified, and its per-token prices are estimates. On stock
+OpenCode an old, unverified or missing price never refuses a commit: the preview and confirmation question say so, and a
+finite spend cap still holds when a positive estimate exists. On a hosted or signed-grant path, stale, unverified,
+estimate-only and unavailable prices stay visible to the free planner and are refused before a file is read, a
+credential is resolved or anything is sent. `catalog.ts` compares the fixture with the Models catalogue; `extractions.ts` and `decisions.ts` are the two wire
+adapters: chat completions with `response_format: json_schema` and System One, each with a quote, the exact request,
+and a strict parse that verifies spans, consistent measured usage and never repairs a malformed answer into success.
 
 ## The operation pipeline
 
@@ -74,12 +80,23 @@ register on `<alias>:<operation>` before the handler ran, so the pipeline adds o
 
 ## Budget and journal
 
-`runtime/budget.ts` is opt-in and operation-keyed: a call reserves before it sends, and a cap is checked against
-committed, reserved and unknown spend at the request, session and rolling 24-hour scopes. `runtime/journal.ts` persists
-hashes, ids, the route, timing, amounts and error codes; `src/journal-store.ts` keeps the journal private (0700 folder,
-0600 file) and replaces it atomically under an exclusive lock. The journal never holds a key, source text, a request or
-response body, a URL or a query string. An account's journal folder is keyed on a hash of its connection, so two aliases
-never share a reservation ledger.
+`runtime/budget.ts` is operation-keyed: a call checks the request cap before locating or reading a file, reserves its
+estimate, or on a hosted path its verified upper bound, before it sends, and checks a cap against committed, reserved and unknown spend at the
+request, session and rolling 24-hour scopes. On a hosted path, estimates, unavailable prices and zero or non-positive
+prices are refused before reservation. The defaults are finite (`0.10`, `1.00` and `10.00` USD); an explicit `null` removes the limit on that scope, and
+setting all three to `null` removes the local caps. On stock OpenCode an old, unverified or missing price never refuses a
+commit: the question says so, and any finite cap the person set still holds when a positive estimate exists. A hosted
+path requires a verified price revision and approved bound to match before execution.
+`runtime/journal.ts` persists hashes, ids, the route, timing, amounts and error codes;
+`src/journal-store.ts` keeps the journal private (0700 folder, 0600 file) and replaces it atomically under an exclusive
+lock. A completed call settles only on consistent, reported USD usage within the approved bound; missing,
+contradictory, non-USD or over-bound usage is uncertain and keeps the reservation. The journal never holds a key,
+source text, a request or response body, a URL or a query string. An account's journal folder is keyed on a hash of its
+connection, so two aliases never share a reservation ledger.
+
+**No operation-status lookup:** this plugin does not inject its journal into `status` and exposes no operation-status
+or recovery method; `status` stays the contract's account and host shape. Record an operation id and do not resubmit
+an uncertain call.
 
 ## Accounts and access
 
@@ -109,15 +126,16 @@ into a session for people who work in the terminal.
 
 - **No source, cursor or scope.** The plugin reads what a call supplies. There is no feed to page through and no cursor
   to bind, so no source is declared.
-- **No result cache.** A repeated call is a repeated send and a repeated charge; the journal is for reconciliation, not
-  for reuse.
+- **No result cache, and no silent fallback.** A new call is a new send and a new charge; a completed `planId` replay
+  returns its first result without a second charge. A disabled, failed or uncertain route is not replaced by another
+  route or account, and the private journal is not exposed as an operation-status API.
 - **No per-request hook.** The fixed context is the manifest's summary and the three skills; cost is in each result.
 - **No compatibility path.** The contract v0 shape is the only shape. `scripts/build.mjs` is the plugin's only build, and
   no other script, key or RPC shape is kept beside it.
 
 ## OpenCode APIs used
 
-Public `@opencode/plugin` 2.6.4 only: `ctx.app.version` for the host gate, `ctx.tool`, `ctx.rpc`, `ctx.session`,
+Public `@opencode/plugin` 2.6.7 only: `ctx.app.version` for the host gate, `ctx.tool`, `ctx.rpc`, `ctx.session`,
 `ctx.agent`, `ctx.permission`, `ctx.integration`, `ctx.skill`, `ctx.command` and `ctx.location`. The contract's
 `register` narrows those types structurally, so the plugin's published declarations name no host type. No internal
 OpenCode module is imported.

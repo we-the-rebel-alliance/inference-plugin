@@ -10,7 +10,7 @@ job fails `ci` as well.
 
 | Job | Runs |
 |---|---|
-| `plugin` | the organisation's reusable plugin CI: lint, typecheck, the committed bundle, `npm test` on Node, `npx plugin-kit check`, the generated docs check, `mkdocs build --strict`, actionlint and an OpenCode install smoke test |
+| `plugin` | the organisation's reusable plugin CI: lint, typecheck, the committed bundle, `npm test` on Node, `npx plugin-kit check`, the generated docs check, `mkdocs build --strict`, actionlint and an OpenCode 2.6.7 install smoke test |
 | `suite` | the Bun suites: `test:unit` (`bun test test/unit`), `test:conformance`, `test:host` and `test:pack` |
 | `docs` | builds the site strictly and proves it carries its self-hosted OpenMono and Inter faces, sets code in OpenMono, and asks no font host |
 | `brand` | proves no file names another product, and that the guard fails on a planted name and passes an ordinary word that ends in the same letters |
@@ -38,11 +38,8 @@ last line prints the version in use, so the log names the Bun that ran the suite
 
 ## The other workflows
 
-- `release` runs on a tag `v*` and calls the organisation's reusable plugin release. It checks that the tag is on
-  `master` and names `package.json`'s version, runs `plugin-kit check` against the committed `dist/` without rebuilding
-  it, packs the tarball with the conformance report and bare-filename `SHA256SUMS`, and creates the GitHub Release. Its
-  `verify` job then downloads the published files back and checks them with `sha256sum -c SHA256SUMS`, exactly as a
-  person does. See [Release](release.md).
+- `release` runs on an annotated `v*` tag on a green commit of `master` and calls the organisation's reusable plugin
+  release workflow. See [Release](release.md).
 - `docs` runs on a push to `master`, and on a manual run. It builds the site strictly with `mkdocs build --strict`,
   uploads it with `actions/upload-pages-artifact`, and publishes it to GitHub Pages with `actions/deploy-pages`; the
   deploy job carries `if: github.event_name == 'push' && github.ref == 'refs/heads/master'`, so it never runs in a pull

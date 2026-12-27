@@ -29,14 +29,14 @@ export const FAILURES = {
   AUTH_REQUIRED: ["No Models gateway credential is connected for this account.", "Run /connect and choose the Inference account, then enter a Models gateway key or sign in through the host."],
   AUTH_REJECTED: ["Models did not accept the connected credential.", "Run /connect and choose the Inference account again to replace the credential."],
   PERMISSION_DENIED: ["The host refused access the call needs.", "Allow the read, and the external folder when the source is outside the project, then call again."],
-  PRICE_UNKNOWN: ["No price, or no upper bound, is known for this route, and the spend options require one: requirePricedRoute, requireUpperBound, or a session or rolling cap set without a request cap.", "Select a priced, affordable route; change spend.requirePricedRoute or spend.requireUpperBound in the trusted options; or, under a session or rolling cap with no request cap, set spend.requestUsd or remove that cap."],
+  PRICE_UNKNOWN: ["No usable price can authorise this call on a hosted path: the price must be verified, current and an exact upper bound.", "Preview with a reviewed, verified, current price that has an exact upper bound or provider-documented ceiling."],
   BUDGET_EXCEEDED: ["This call would exceed a spend budget.", "Select a priced, affordable route, wait for the rolling window, or raise the limit in the trusted spend options."],
   JOURNAL_LOCKED: ["The operation journal is locked by another process and was not taken over.", "Make sure no other OpenCode process is using Inference, then remove the lock file named above and retry."],
   JOURNAL_UNREADABLE: ["The operation journal could not be read or written.", "Check the Inference state folder's permissions and free space; do not delete the journal while operations are unsettled."],
-  PROVIDER_ERROR: ["Models answered with an error.", "Retry later; a failed call may still have been charged, so check usage before retrying."],
+  PROVIDER_ERROR: ["Models answered with an error.", "Record the operation id and do not retry the same call; a failed call may still have been charged. Reconcile usage before any new attempt."],
   PROVIDER_CONTRACT_CHANGED: ["Models' response did not match the reviewed contract for this route.", "Disable that adapter revision and update its fixtures and schema; do not retry the same call."],
-  SUBMISSION_UNKNOWN: ["The request may have reached Models, but its outcome is unknown.", "Reconcile the existing operation; do not resubmit."],
-  DEADLINE_EXCEEDED: ["The call ran past its deadline.", "Check whether Models received it before calling again; its reservation is kept."],
+  SUBMISSION_UNKNOWN: ["The request may have reached Models, but its outcome is unknown.", "Record the operation id and do not resubmit; no operation-status lookup exists in this beta."],
+  DEADLINE_EXCEEDED: ["The call ran past its deadline.", "Record the operation id and do not resubmit; its reservation is kept and the outcome is unknown until usage is reconciled."],
   // The preview-then-commit path (§8).
   PLAN_INVALID: ["The plan is not the one this commit's preview answered.", "Preview the call again, then commit the planId it answers."],
 } as const satisfies Record<string, readonly [message: string, hint: string]>

@@ -8,7 +8,7 @@ import { join } from "node:path"
 import { createTransport, TransportError } from "../../src/provider/http.js"
 import { InferenceError } from "../../src/domain/errors.js"
 import { spyNetwork } from "../support/network-spy.js"
-import { ACCOUNT, pathInput, probeAdapter, probeHarness, probeRoute, textInput } from "../support/operation-kit.js"
+import { ACCOUNT, pathInput, probeAdapter, probeFixture, probeHarness, probeRoute, textInput } from "../support/operation-kit.js"
 import { tempRoot } from "../support/temp.js"
 
 let network: ReturnType<typeof spyNetwork>
@@ -112,7 +112,7 @@ describe("the happy path on both surfaces", () => {
   })
 })
 
-describe("authorization", () => {
+describe("authorisation", () => {
   const denyRead = [{ action: "*", resource: "*", effect: "allow" as const }, { action: "read", resource: "*", effect: "deny" as const }]
 
   test("a denied file read: no byte read, no reservation, nothing sent", async () => {
@@ -293,35 +293,101 @@ describe("source integrity", () => {
 })
 
 describe("spend and the journal", () => {
-  test("requirePricedRoute refuses an unpriced route before any file is touched; requireUpperBound refuses an estimate before reserving", async () => {
+  test("unverified, stale, unpriced and estimate-only prices refuse before any file is touched, with no reservation or send", async () => {
     const unpriced = await probeHarness({ route: probeRoute({ pricing: null }) })
     writeFileSync(join(unpriced.project, "a.txt"), "text")
     expect((await failure(unpriced.model(pathInput("a.txt")))).message).toMatch(/^PRICE_UNKNOWN:/)
     expect(unpriced.counts.inspect).toBe(0)
-    const strict = await probeHarness({ options: { spend: { requireUpperBound: true } }, adapter: probeAdapter(() => ({ kind: "estimate", amount: "0.001" })) })
-    expect((await failure(strict.model(textInput()))).message).toMatch(/^PRICE_UNKNOWN:/)
-    expect(await strict.journal.list()).toEqual([])
-    expect(strict.sent).toEqual([])
+    const unverified = await probeHarness({ fixture: { ...probeFixture(), verified: false } })
+    writeFileSync(join(unverified.project, "a.txt"), "text")
+    expect((await failure(unverified.model(pathInput("a.txt")))).message).toMatch(/^PRICE_UNKNOWN: .*not verified against the provider/)
+    expect(unverified.counts.inspect).toBe(0)
+    const stale = await probeHarness({ now: () => new Date("2027-02-01T00:00:00Z") })
+    writeFileSync(join(stale.project, "a.txt"), "text")
+    expect((await failure(stale.model(pathInput("a.txt")))).message).toMatch(/^PRICE_UNKNOWN: .*beyond the 30-day limit/)
+    expect(stale.counts.inspect).toBe(0)
+    const estimate = await probeHarness({ adapter: probeAdapter(() => ({ kind: "estimate", amount: "0.001" })) })
+    expect((await failure(estimate.model(textInput()))).message).toMatch(/^PRICE_UNKNOWN: .*only an estimate/)
+    for (const harness of [unpriced, unverified, stale, estimate]) {
+      expect(await harness.journal.list()).toEqual([])
+      expect(harness.sent).toEqual([])
+    }
   })
 
-  test("with no cap set (the default), an estimate reserves its own top; a tool input's budget still caps the call", async () => {
-    const harness = await probeHarness({ adapter: probeAdapter(() => ({ kind: "estimate", amount: "0.001" })) })
-    await harness.model(textInput())
-    expect((await harness.journal.list())[0]!.reservation).toMatchObject({ amount: "0.001", basis: "admission_budget" })
-    await harness.model({ ...textInput(), limits: { maxEstimatedCostUsd: "0.002" } })
-    expect((await harness.journal.list())[1]!.reservation).toMatchObject({ amount: "0.002" })
-    expect((await failure(harness.model({ ...textInput(), limits: { maxEstimatedCostUsd: "0.0005" } }))).message).toMatch(/^BUDGET_EXCEEDED:/)
-    expect(harness.sent).toHaveLength(2)
+  test("a verified zero-priced route refuses before any file is inspected, read, reserved or sent", async () => {
+    const harness = await probeHarness({ route: probeRoute({ pricing: { revision: "test-1", source: "M3", currency: "USD", perRequest: "0", upperBound: true } }) })
+    writeFileSync(join(harness.project, "zero.txt"), "text")
+    expect((await failure(harness.model(pathInput("zero.txt")))).message).toMatch(/^PRICE_UNKNOWN: .*not a positive USD amount/)
+    expect(harness.counts).toEqual({ inspect: 0, read: 0 })
+    expect(harness.fake.asserted).toEqual([])
+    expect(await harness.journal.list()).toEqual([])
+    expect(harness.sent).toEqual([])
   })
 
-  test("an estimate is not a cap: under a per-request budget you set, it reserves that whole budget; a tool input can only lower it", async () => {
-    const harness = await probeHarness({ options: { spend: { requestUsd: "0.05" } }, adapter: probeAdapter(() => ({ kind: "estimate", amount: "0.001" })) })
+  test("request caps refuse before any file is inspected, read, authorised, reserved or sent", async () => {
+    const trustedCap = await probeHarness({ options: { spend: { requestUsd: "0.005" } } })
+    writeFileSync(join(trustedCap.project, "capped.txt"), "text")
+    expect((await failure(trustedCap.model(pathInput("capped.txt")))).message).toMatch(/^BUDGET_EXCEEDED: .*exact upper bound of USD 0\.01 is over the per-request budget of USD 0\.005/)
+    expect(trustedCap.counts).toEqual({ inspect: 0, read: 0 })
+    expect(trustedCap.fake.asserted).toEqual([])
+    expect(await trustedCap.journal.list()).toEqual([])
+    expect(trustedCap.sent).toEqual([])
+    const callerCap = await probeHarness()
+    writeFileSync(join(callerCap.project, "caller-capped.txt"), "text")
+    expect((await failure(callerCap.model({ ...pathInput("caller-capped.txt"), limits: { maxEstimatedCostUsd: "0.005" } }))).message).toMatch(/^BUDGET_EXCEEDED:/)
+    expect(callerCap.counts).toEqual({ inspect: 0, read: 0 })
+    expect(callerCap.fake.asserted).toEqual([])
+    expect(await callerCap.journal.list()).toEqual([])
+    expect(callerCap.sent).toEqual([])
+  })
+
+  test("finite spend caps are set by default; an exact upper bound reserves itself and a tool input can only lower the cap", async () => {
+    const harness = await probeHarness()
     await harness.model(textInput())
-    expect((await harness.journal.list())[0]!.reservation).toMatchObject({ amount: "0.05", basis: "admission_budget" })
-    await harness.model({ ...textInput(), limits: { maxEstimatedCostUsd: "0.002" } })
-    expect((await harness.journal.list())[1]!.reservation).toMatchObject({ amount: "0.002" })
-    expect((await failure(harness.model({ ...textInput(), limits: { maxEstimatedCostUsd: "0.0005" } }))).message).toMatch(/^BUDGET_EXCEEDED:/)
+    expect((await harness.journal.list())[0]!.reservation).toMatchObject({ amount: "0.01", basis: "upper_bound" })
+    expect((await failure(harness.model({ ...textInput(), limits: { maxEstimatedCostUsd: "0.005" } }))).message).toMatch(/^BUDGET_EXCEEDED:/)
+    expect(harness.sent).toHaveLength(1)
+    await harness.model({ ...textInput(), limits: { maxEstimatedCostUsd: "0.01" } })
     expect(harness.sent).toHaveLength(2)
+    // The trusted per-request cap still refuses a bound above it even when the caller allows more.
+    const over = await probeHarness({ options: { spend: { requestUsd: "0.01" } }, adapter: probeAdapter(() => ({ kind: "upper_bound", amount: "0.02" })) })
+    expect((await failure(over.model(textInput()))).message).toMatch(/^BUDGET_EXCEEDED: .*upper bound of USD 0\.02 is over the per-request budget of USD 0\.01/)
+    expect(over.sent).toEqual([])
+  })
+
+  test("with null requestUsd, an exact upper bound reserves only itself and admission still stops a concurrent call over the session cap", async () => {
+    const harness = await probeHarness({ options: { spend: { requestUsd: null, sessionUsd: "0.015", rolling24hUsd: "10.00" } } })
+    let finish!: () => void
+    harness.replies.push(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve(harness.ok({ fields: { title: "x" }, cost: "0.004" }))
+        }),
+    )
+    const first = harness.model(textInput())
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect((await harness.journal.list())[0]!.reservation).toMatchObject({ amount: "0.01", basis: "upper_bound" })
+    expect((await failure(harness.model(textInput()))).message).toMatch(/^BUDGET_EXCEEDED: .*session budget of USD 0\.015/)
+    expect(harness.sent).toHaveLength(1)
+    finish()
+    await first
+    // After settlement at USD 0.004, the next call reserves its exact USD 0.01 bound in the USD 0.011 room.
+    harness.replies.push(harness.ok({ fields: { title: "y" }, cost: "0.004" }))
+    await harness.model(textInput())
+    const records = await harness.journal.list()
+    expect(records.at(-1)!.reservation).toMatchObject({ amount: "0.01", basis: "upper_bound" })
+    expect(records.at(-1)!.reservation.status).toBe("settled")
+  })
+
+  test("an estimate never authorises a charge under a per-request budget; an exact upper bound reserves only itself", async () => {
+    const estimate = await probeHarness({ options: { spend: { requestUsd: "0.05" } }, adapter: probeAdapter(() => ({ kind: "estimate", amount: "0.001" })) })
+    expect((await failure(estimate.model(textInput()))).message).toMatch(/^PRICE_UNKNOWN:/)
+    expect(await estimate.journal.list()).toEqual([])
+    expect(estimate.sent).toEqual([])
+    const bounded = await probeHarness({ options: { spend: { requestUsd: "0.05" } } })
+    await bounded.model(textInput())
+    expect((await bounded.journal.list())[0]!.reservation).toMatchObject({ amount: "0.01", basis: "upper_bound" })
+    expect(bounded.sent).toHaveLength(1)
   })
 
   test("the session budget counts settled charges and held or retained reservations", async () => {
@@ -336,7 +402,7 @@ describe("spend and the journal", () => {
     const harness = await probeHarness({ options: { spend: { sessionUsd: "0.015" } } })
     harness.replies.push(new TransportError("ambiguous", true))
     const error = await failure(harness.model(textInput()))
-    expect(error.message).toMatch(/^SUBMISSION_UNKNOWN: .*op_[0-9a-f-]{36} keeps its reservation\. Next step: Reconcile the existing operation; do not resubmit\.$/)
+    expect(error.message).toMatch(/^SUBMISSION_UNKNOWN: .*op_[0-9a-f-]{36} keeps its reservation\. Next step: Record the operation id and do not resubmit; no operation-status lookup exists in this beta\.$/)
     const [record] = await harness.journal.list()
     expect(record).toMatchObject({ state: "submission_unknown", costStatus: "unknown", reservation: { status: "retained", amount: "0.01" }, error: { code: "SUBMISSION_UNKNOWN" } })
     expect((await failure(harness.model(textInput()))).message).toMatch(/^BUDGET_EXCEEDED:/)
@@ -399,6 +465,33 @@ describe("spend and the journal", () => {
       expect((await failure(harness.model(textInput()))).message).toMatch(/^PROVIDER_CONTRACT_CHANGED:/)
       expect(harness.sent).toHaveLength(2)
       expect(await harness.journal.list()).toHaveLength(2)
+    }
+  })
+
+  test("missing, empty, contradictory or over-bound usage never settles: the reservation is retained and no retry is sent", async () => {
+    const cases: readonly [string, { charges: { party: "platform"; currency: string; amount: string; basis: string }[]; costStatus: "known" | "unknown"; inputTokens?: number; outputTokens?: number }][] = [
+      ["missing cost", { charges: [], costStatus: "unknown" }],
+      ["empty known cost", { charges: [], costStatus: "known" }],
+      ["over-bound reported cost", { charges: [{ party: "platform", currency: "USD", amount: "0.02", basis: "reported" }], costStatus: "known" }],
+      ["contradictory output tokens", { charges: [{ party: "platform", currency: "USD", amount: "0.004", basis: "reported" }], costStatus: "known", outputTokens: 99_999 }],
+    ]
+    for (const [name, usage] of cases) {
+      const base = probeAdapter()
+      const adapter = { ...base, parse: (...args: Parameters<typeof base.parse>) => ({ ...base.parse(...args), usage: usage as never }) }
+      const harness = await probeHarness({ adapter })
+      if (usage.costStatus === "unknown") {
+        const ok = (await harness.model(textInput())) as { output: { usage: { costStatus: string } }; content: string }
+        expect({ name, costStatus: ok.output.usage.costStatus, retry: ok.content.includes("reconcile") }).toEqual({ name, costStatus: "unknown", retry: true })
+        const [record] = await harness.journal.list()
+        expect({ name, record }).toMatchObject({ name, record: { state: "completed", reservation: { status: "retained", amount: "0.01" }, costStatus: "unknown" } })
+      } else {
+        const error = await failure(harness.model(textInput()))
+        expect({ name, code: error.message.split(":")[0] }).toEqual({ name, code: "PROVIDER_CONTRACT_CHANGED" })
+        expect({ name, kept: error.message.includes("keeps its reservation") }).toEqual({ name, kept: true })
+        const [record] = await harness.journal.list()
+        expect({ name, record }).toMatchObject({ name, record: { state: "failed", reservation: { status: "retained", amount: "0.01" }, costStatus: "unknown" } })
+      }
+      expect({ name, sent: harness.sent.length }).toEqual({ name, sent: 1 })
     }
   })
 

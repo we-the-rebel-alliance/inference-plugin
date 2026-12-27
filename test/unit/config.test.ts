@@ -13,14 +13,14 @@ describe("the plugin options", () => {
     expect(packageOf().capabilities.options).toEqual(OPTIONS_JSON_SCHEMA)
   })
 
-  test("default to no spend cap, with every module except reading on and no secrets", () => {
+  test("default to finite spend caps, with every module except reading on and no secrets", () => {
     const config = loadConfig(undefined)
     expect(config).toEqual({
       access: "all",
       modules: { extractions: true, decisions: true, understanding: false },
       profiles: DEFAULT_PROFILES,
       limits: { concurrency: 2, maxFields: 32, deadlineMs: 60_000 },
-      spend: { requestUsd: null, sessionUsd: null, rolling24hUsd: null, requirePricedRoute: true, requireUpperBound: false },
+      spend: { requestUsd: "0.10", sessionUsd: "1.00", rolling24hUsd: "10.00" },
       data: { requireZdr: false },
       allowUntestedHost: false,
       gatewayUrl: "http://127.0.0.1:8080",
@@ -38,20 +38,26 @@ describe("the plugin options", () => {
       modules: { decisions: false },
       profiles: { "invoice-text": { model: "cloudflare/clairic" } },
       limits: { maxFields: 8 },
-      spend: { requestUsd: "0.01", requireUpperBound: true },
+      spend: { requestUsd: "0.01" },
       data: { requireZdr: true },
     })
     expect(config.access).toBe("ask-changes")
     expect(config.modules).toEqual({ extractions: true, decisions: false, understanding: false })
     expect(config.profiles).toEqual({ "invoice-text": { model: "cloudflare/clairic" } })
     expect(config.limits).toEqual({ concurrency: 2, maxFields: 8, deadlineMs: 60_000 })
-    expect(config.spend).toMatchObject({ requestUsd: "0.01", sessionUsd: null, rolling24hUsd: null, requireUpperBound: true })
-    // Each cap is opt-in: a set one is kept, and null is the same as not setting it.
-    expect(loadConfig({ spend: { sessionUsd: "1.00", rolling24hUsd: null } }).spend).toMatchObject({ requestUsd: null, sessionUsd: "1.00", rolling24hUsd: null })
+    expect(config.spend).toMatchObject({ requestUsd: "0.01", sessionUsd: "1.00", rolling24hUsd: "10.00" })
+    // Any scope may be set to null, including all three for no local spend limit.
+    expect(loadConfig({ spend: { sessionUsd: "1.00", rolling24hUsd: null } }).spend).toMatchObject({ requestUsd: "0.10", sessionUsd: "1.00", rolling24hUsd: null })
+    expect(loadConfig({ spend: { requestUsd: null, sessionUsd: null, rolling24hUsd: null } }).spend).toEqual({ requestUsd: null, sessionUsd: null, rolling24hUsd: null })
+    // Legacy compatibility flags remain accepted.
+    expect(loadConfig({ spend: { requirePricedRoute: false, requireUpperBound: false } }).spend).toEqual({ requestUsd: "0.10", sessionUsd: "1.00", rolling24hUsd: "10.00" })
     expect(config.data.requireZdr).toBe(true)
     expect(loadConfig({ data: { zdrOnly: true } }).data.requireZdr).toBe(true)
     expect(loadConfig({ gatewayUrl: "https://models.example.com/" }).gatewayUrl).toBe("https://models.example.com")
+    expect(loadConfig({ gatewayUrl: "https://models.mycompany.com/" }).gatewayUrl).toBe("https://models.mycompany.com")
     expect(loadConfig({ modelsUrl: "https://models.example.com" }).gatewayUrl).toBe("https://models.example.com")
+    expect(loadConfig({ gatewayUrl: "http://127.0.0.1:8080" }).gatewayUrl).toBe("http://127.0.0.1:8080")
+    expect(() => loadConfig({ gatewayUrl: "http://models.mycompany.com" })).toThrow(/OPTIONS_INVALID: .*https origin/)
   })
 
   test("are strict: an unknown key is named, at any depth", () => {

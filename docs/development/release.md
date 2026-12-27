@@ -3,10 +3,10 @@
 Releases are tags, not npm packages, and this package is private. A consumer pins the tag:
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.14
+opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.0-beta
 ```
 
-`v0.0.14` is the latest release.
+`v0.0.0-beta` is a beta release for OpenCode 2.6.7.
 
 ## Cutting a release
 
@@ -16,8 +16,7 @@ A release is prepared in one pull request, `chore(release): prepare vX.Y.Z`, wit
 - the `CHANGELOG.md` section;
 - `npx plugin-kit docs` if the manifest changed.
 
-The owner pushes the tag after `master`'s CI passed. The release workflow calls the organisation's reusable plugin
-release, which:
+An annotated tag `v<version>` on a green commit of `master` starts `release.yml`, which:
 
 1. checks that the tag is on the default branch and names the package's version;
 2. fetches the contract over HTTPS, runs `npm ci --ignore-scripts` and writes the conformance report from the committed
@@ -30,8 +29,6 @@ The workflow's `verify` job then downloads the published files back and checks t
 
 Each sum names its file by bare name, so `sha256sum -c SHA256SUMS` passes in the folder a person downloads the Release
 into.
-
-Only the owner decides a release; an agent never pushes a tag on its own.
 
 ## The version line
 

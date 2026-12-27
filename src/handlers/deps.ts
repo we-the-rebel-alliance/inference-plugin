@@ -2,6 +2,7 @@ import type { AccountProfile } from "@we-the-rebel-alliance/plugin-contract/acco
 import type { Manifest } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import type { ConnectionHost } from "../accounts.js"
 import type { Config } from "../domain/config.js"
+import type { SpendAuthority } from "../domain/spend.js"
 import type { CapabilityFixture } from "../provider/capabilities.js"
 import type { OperationRuntime } from "../runtime/operation.js"
 
@@ -20,4 +21,6 @@ export interface HandlerDeps {
   readonly integration: ConnectionHost
   readonly operation: OperationRuntime
   readonly now?: (() => Date) | undefined
+  /** Stock OpenCode's plugin-local path allows a fresh unverified price; hosted paths stay strictly USD-bounded. */
+  readonly spendAuthority?: SpendAuthority | undefined
 }

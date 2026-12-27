@@ -16,21 +16,21 @@ interface Action {
   readonly title: string
   readonly description: string
   readonly reversible: boolean
-  readonly effect: "spend"
+  readonly effects: readonly ["spend"]
   readonly preview: string
   readonly commit: string
   readonly input: JsonSchema
   readonly output: JsonSchema
 }
 
-/** The two own sends, as actions: each spends through the account's credential, and each is previewed before it commits. */
+/** The two own sends, as actions: each transfers supplied content off this machine, spends through the account's credential, and is previewed before it commits. */
 export const ACTIONS: readonly Action[] = [
   {
     id: "inference.extract",
     title: "Extract fields",
-    description: "Send a supplied source to Models chat completions for named typed fields, priced before it is sent and charged to the account.",
+    description: "Transfer the supplied source content off this machine to Models chat completions for named typed fields, charged to the account: stock OpenCode discloses an unknown price and asks fresh; hosted paths need a verified exact bound.",
     reversible: false,
-    effect: "spend",
+    effects: ["spend"],
     preview: "plan_extract",
     commit: "commit_extract",
     input: ACTION_EXTRACT_INPUT,
@@ -39,9 +39,9 @@ export const ACTIONS: readonly Action[] = [
   {
     id: "inference.decide",
     title: "Decide questions",
-    description: "Send a supplied source to Models System One for bounded questions, priced before it is sent and charged to the account.",
+    description: "Transfer the supplied source content off this machine to Models System One for bounded questions, charged to the account: stock OpenCode discloses an unknown price and asks fresh; hosted paths need a verified exact bound.",
     reversible: false,
-    effect: "spend",
+    effects: ["spend"],
     preview: "plan_decide",
     commit: "commit_decide",
     input: ACTION_DECIDE_INPUT,

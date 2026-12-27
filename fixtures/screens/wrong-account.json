@@ -1,0 +1,34 @@
+{
+  "$comment": "A callback observation for a different alias and subject must not appear connected and must show no account.",
+  "name": "wrong-account",
+  "input": {
+    "stage": "connected",
+    "target": {
+      "host": "host-synthetic",
+      "subject": "subject-work",
+      "workspace": "workspace-synthetic",
+      "provider": "inference",
+      "alias": "work",
+      "attempt": "attempt-7"
+    },
+    "observation": {
+      "target": {
+        "host": "host-synthetic",
+        "subject": "subject-personal",
+        "workspace": "workspace-synthetic",
+        "provider": "inference",
+        "alias": "personal",
+        "attempt": "attempt-7"
+      },
+      "state": "ready",
+      "grantedScopes": []
+    }
+  },
+  "expect": {
+    "stage": "failed",
+    "title": "Connection failed",
+    "body": "Return to the app to review the account and try again.",
+    "access": [],
+    "excludes": ["Connected", "subject-personal", "personal"]
+  }
+}

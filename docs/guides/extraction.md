@@ -18,8 +18,9 @@ can be charged. The preview is local: quote the call with `plan` or `plan_extrac
 ```
 
 Pass exactly one of `profile` and `model`, and exactly one of `fields` and `fieldSet`. The built-in profiles are
-`extract-typed`, which names `deepseek-v4.1-flash`, and `extract-pdf`, which names the disabled compatible route
-`byok/vllm/extractor`. Setting `profiles` in the plugin's options replaces the built-in set.
+`extract-typed`, which names the enabled `deepseek-v4.1-flash` route, and `extract-pdf`, which names the unconfirmed,
+disabled `byok/vllm/extractor` route with no price or passed canary. Setting `profiles` in the plugin's options
+replaces the built-in set.
 
 A versioned `fieldSet` is declared in the trusted options like a question set, and its exact fields carry a canonical
 SHA-256 `fieldSetDigest` in the result.
@@ -36,9 +37,10 @@ SHA-256 `fieldSetDigest` in the result.
 - **`bundle`** is planned only: no route in this version accepts one, and `plan` reports `BUNDLE_UNSUPPORTED` with the
   preparation it would need.
 
-The enabled route reads text through Models chat completions and works with any Models text model, including
-self-hosted compatible vLLM endpoints routed by Models. It has no PDF input and leaves images unreviewed in this
-version, so prepare a document as text first. Its request cap is 16 MiB.
+The one enabled route is `deepseek-v4.1-flash` on Models chat completions for text only. The documented
+`byok/vllm/extractor` route is unconfirmed and disabled: no compatibility canary has passed and no price is recorded,
+so it cannot be selected until both are reviewed. The enabled route has no PDF input and leaves images unreviewed in
+this version, so prepare a document as text first. Its request cap is 16 MiB.
 
 ## Fields
 
@@ -57,7 +59,7 @@ Each key names one field. There are seven kinds:
 - **`description`** is a hint to the provider, never an instruction to change anything.
 - **`required`** is plugin-only: the acceptance profile reviews a result that leaves the field empty. It is never sent.
 - **`nullThreshold`** answers `null` when the provider's null probability is at least that value. It is refused
-  locally on a kind or route that does not support it, and Clairic does not support it on a list.
+  locally on a kind or route that does not support it; the enabled route does not support it on a list.
 
 `duration` is not adopted on the enabled route: `plan` names `FIELD_TYPE_UNSUPPORTED` and nothing is read. A call names at most `limits.maxFields` fields, 32 by default and never more than the schema's 64.
 
@@ -82,9 +84,15 @@ was understood. A commit answers it under `output`, beside its own `trust: "untr
 
 ## Cost and limits
 
-The call reserves budget before it sends and settles the journal with the reported charges. `usage.charges` and
-`usage.costStatus` carry the cost. A call whose outcome is unknown keeps its reservation, and a second call is a second
-charge. See [Configuration](../configuration.md) for the caps.
+On stock OpenCode an old, unverified or missing price never refuses a commit: the preview and confirmation question say
+so, and a finite spend cap still holds when a positive estimate exists. On a hosted or signed-grant path, only a
+verified, current, exact upper bound or provider-documented ceiling with a positive USD amount can authorise a charge;
+stale, unverified, estimate-only, non-positive and unavailable prices are refused with `PRICE_UNKNOWN` before reading,
+sending or charging. The commit requires the exact same price revision and bound as the preview on a hosted path, checks
+the request cap before reading a file and every cap before sending, reserves that bound, and settles the journal only
+on consistent reported USD usage within it. `usage.charges` and `usage.costStatus` carry the measured cost; missing,
+contradictory or over-bound usage is uncertain and keeps its reservation, and a second call is a second charge. Finite
+caps are set by default. This plugin exposes no operation-status lookup. See [Configuration](../configuration.md) for the caps.
 
 ## Next
 

@@ -6,7 +6,7 @@ import { join } from "node:path"
 import { InferenceError } from "../../src/domain/errors.js"
 import { add, compare, format, money, roundUp, sum } from "../../src/domain/money.js"
 import { createJournalStore, OWNER } from "../../src/journal-store.js"
-import { admit, reservationFor, totals } from "../../src/runtime/budget.js"
+import { admit, reservationFor, ROLLING_WINDOW_MS, totals } from "../../src/runtime/budget.js"
 import { Journal, JournalDocument } from "../../src/runtime/journal.js"
 import { draft, limits, SCOPE } from "../support/journal-child.js"
 import { tempRoot } from "../support/temp.js"
@@ -60,40 +60,52 @@ describe("money", () => {
 
 describe("reservations", () => {
   const spend = limits("1.00")
-  test("an upper bound reserves itself; an estimate or no price reserves the whole per-request budget", () => {
+  test("only an exact upper bound reserves; estimates, unavailable prices and zero placeholders are refused", () => {
     expect(reservationFor({ kind: "upper_bound", amount: "0.02" }, spend)).toEqual({ amount: money("0.02"), basis: "upper_bound" })
-    expect(reservationFor({ kind: "estimate", amount: "0.02" }, { ...spend, requestUsd: "0.05" })).toEqual({ amount: money("0.05"), basis: "admission_budget" })
-    expect(reservationFor({ kind: "unavailable" }, { ...spend, requestUsd: "0.05", requirePricedRoute: false })).toEqual({ amount: money("0.05"), basis: "admission_budget" })
-    // A tool input can only lower the per-request budget.
-    expect(reservationFor({ kind: "estimate", amount: "0.001" }, { ...spend, requestUsd: "0.05" }, "0.01").amount).toEqual(money("0.01"))
-    expect(reservationFor({ kind: "estimate", amount: "0.001" }, { ...spend, requestUsd: "0.05" }, "9").amount).toEqual(money("0.05"))
+    expect(() => reservationFor({ kind: "estimate", amount: "0.02" }, { ...spend, requestUsd: "0.05" })).toThrow(/^PRICE_UNKNOWN: .*only an estimate/)
+    expect(() => reservationFor({ kind: "unavailable" }, { ...spend, requestUsd: "0.05" })).toThrow(/^PRICE_UNKNOWN: .*unavailable/)
+    expect(() => reservationFor({ kind: "upper_bound", amount: "0" }, spend)).toThrow(/^PRICE_UNKNOWN: .*zero-dollar/)
+    // A tool input can lower the per-request budget, never raise it.
+    expect(reservationFor({ kind: "upper_bound", amount: "0.001" }, { ...spend, requestUsd: "0.05" }, "0.01").amount).toEqual(money("0.001"))
+    expect(() => reservationFor({ kind: "upper_bound", amount: "0.02" }, { ...spend, requestUsd: "0.05" }, "0.01")).toThrow(/^BUDGET_EXCEEDED:/)
   })
-  test("with no cap set, nothing is refused for its price: an estimate reserves its top, an unpriced call reserves nothing", () => {
-    const open = { requestUsd: null, sessionUsd: null, rolling24hUsd: null, requirePricedRoute: false, requireUpperBound: false }
+  test("even with no cap set, only an exact upper bound is admitted; no price is never free", () => {
+    const open = { requestUsd: null, sessionUsd: null, rolling24hUsd: null }
     expect(reservationFor({ kind: "upper_bound", amount: "9" }, open)).toEqual({ amount: money("9"), basis: "upper_bound" })
-    expect(reservationFor({ kind: "estimate", amount: "0.02" }, open)).toEqual({ amount: money("0.02"), basis: "admission_budget" })
-    expect(reservationFor({ kind: "unavailable" }, open)).toEqual({ amount: money("0"), basis: "admission_budget" })
+    expect(() => reservationFor({ kind: "estimate", amount: "0.02" }, open)).toThrow(/^PRICE_UNKNOWN:/)
+    expect(() => reservationFor({ kind: "unavailable" }, open)).toThrow(/^PRICE_UNKNOWN:/)
     // A tool input's budget is the call's cap when no per-request cap is set.
-    expect(reservationFor({ kind: "estimate", amount: "0.001" }, open, "0.01").amount).toEqual(money("0.01"))
     expect(() => reservationFor({ kind: "upper_bound", amount: "0.02" }, open, "0.01")).toThrow(/^BUDGET_EXCEEDED:/)
-    // An unpriced call cannot be counted against a session or rolling cap you set, so it is refused.
-    expect(() => reservationFor({ kind: "unavailable" }, { ...open, sessionUsd: "1" })).toThrow(/^PRICE_UNKNOWN: .*spend\.requestUsd/)
-    expect(() => reservationFor({ kind: "unavailable" }, { ...open, rolling24hUsd: "1" })).toThrow(/^PRICE_UNKNOWN:/)
-    // requirePricedRoute, on by default, still refuses an unpriced call.
-    expect(() => reservationFor({ kind: "unavailable" }, { ...open, requirePricedRoute: true })).toThrow(/^PRICE_UNKNOWN:/)
   })
 
   test("with no session or rolling cap set, admission admits every call", () => {
-    const open = { requestUsd: null, sessionUsd: null, rolling24hUsd: null, requirePricedRoute: true, requireUpperBound: false }
+    const open = { requestUsd: null, sessionUsd: null, rolling24hUsd: null }
     expect(() => admit([], { sessionId: "ses_a", amount: money("1000000") }, open, new Date())).not.toThrow()
     expect(() => admit([], { sessionId: "ses_a", amount: money("2") }, { ...open, sessionUsd: "1" }, new Date())).toThrow(/^BUDGET_EXCEEDED: .*session budget/)
     expect(() => admit([], { sessionId: "ses_a", amount: money("2") }, { ...open, rolling24hUsd: "1" }, new Date())).toThrow(/^BUDGET_EXCEEDED: .*rolling 24-hour budget/)
   })
 
-  test("strict modes refuse unknown bounds; a bound over the request budget is refused", () => {
+  test("unknown and estimate bounds are refused; a bound over the request budget is refused", () => {
     expect(() => reservationFor({ kind: "unavailable" }, spend)).toThrow(/^PRICE_UNKNOWN:/)
-    expect(() => reservationFor({ kind: "estimate", amount: "0.01" }, { ...spend, requireUpperBound: true })).toThrow(/^PRICE_UNKNOWN:/)
+    expect(() => reservationFor({ kind: "estimate", amount: "0.01" }, spend)).toThrow(/^PRICE_UNKNOWN:/)
     expect(() => reservationFor({ kind: "upper_bound", amount: "1.5" }, spend)).toThrow(/^BUDGET_EXCEEDED: .*upper bound of USD 1\.5 is over the per-request budget of USD 1\./)
+  })
+
+  test("the session and rolling caps still refuse an upper bound when room is exhausted, using the exact bound", async () => {
+    const both = { requestUsd: null, sessionUsd: "1.00", rolling24hUsd: "10.00" }
+    expect(reservationFor({ kind: "upper_bound", amount: "0.001" }, both)).toEqual({ amount: money("0.001"), basis: "upper_bound" })
+    const dir = tempRoot("journal")
+    const journal = new Journal(createJournalStore(dir), SCOPE)
+    const used = await journal.reserve(draft("used-session", "0.90", "ses_a"), () => undefined)
+    const now = new Date(used.createdAt)
+    const records = await journal.list()
+    expect(() => admit(records, { sessionId: "ses_a", amount: money("0.2") }, both, now)).toThrow(/^BUDGET_EXCEEDED: .*session budget of USD 1/)
+    expect(() => admit(records, { sessionId: "ses_a", amount: money("0.1") }, both, now)).not.toThrow()
+    // Rolling room from another session bounds a session with no spend once the rolling cap is tighter.
+    const rolling = { ...both, sessionUsd: null, rolling24hUsd: "0.95" }
+    expect(() => admit(records, { sessionId: "ses_other", amount: money("0.2") }, rolling, now)).toThrow(/^BUDGET_EXCEEDED: .*rolling 24-hour budget of USD 0\.95/)
+    const later = new Date(Date.parse(used.createdAt) + ROLLING_WINDOW_MS + 1)
+    expect(() => admit(records, { sessionId: "ses_other", amount: money("0.2") }, rolling, later)).not.toThrow()
   })
 })
 
@@ -214,7 +226,12 @@ describe("the journal", () => {
       expect(settled).toMatchObject({ state: "failed", charges: [], costStatus: "unknown", reservation: { status: "retained" }, error: { code: "PROVIDER_CONTRACT_CHANGED" } })
       expect(settled.providerRequestId).toBeUndefined()
     }
-    expect(await journal.list()).toHaveLength(2)
+    // A completed operation with a known cost but no reported charge never settles as free.
+    const emptyKnown = await journal.reserve(draft("empty-known", "0.1", "s"), () => undefined)
+    await journal.dispatch(emptyKnown.id)
+    const kept = await journal.settle(emptyKnown.id, { state: "completed", charges: [], costStatus: "known" })
+    expect(kept).toMatchObject({ state: "completed", charges: [], costStatus: "known", reservation: { status: "retained", amount: "0.1" } })
+    expect(await journal.list()).toHaveLength(3)
     expect(JournalDocument.safeParse(JSON.parse(readFileSync(join(dir, "journal.json"), "utf8"))).success).toBe(true)
   })
 

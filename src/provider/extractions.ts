@@ -1,11 +1,12 @@
 import { createHash } from "node:crypto"
 import type * as z from "zod"
+import { serializedRequest } from "../domain/accounting.js"
 import { fieldSetDigest, type FieldSet } from "../domain/fields.js"
 import { fieldSetOf, type Config } from "../domain/config.js"
 import { MAX_LITERAL, MAX_TEXT, type EvidenceRef, type ExtractField, type ExtractInput, type ExtractedField, type FIELD_REVIEW } from "../domain/contracts.js"
 import { InferenceError } from "../domain/errors.js"
 import { JsonNumber, parseJson, type Json } from "../domain/json.js"
-import { REVIEW_PROFILE } from "../domain/routing.js"
+import { REVIEW_PROFILE } from "../domain/acceptance.js"
 import type { Adapter, AdapterResult } from "../runtime/operation.js"
 import type { Snapshot } from "../runtime/sources.js"
 import type { RouteCapability } from "./capabilities.js"
@@ -15,9 +16,10 @@ import { answeredBy, countOf, entries, isObject, probabilityOf as sharedProbabil
 // The Models chat extraction adapter (POST /v1/chat/completions, ADR 0064).
 //
 // Extraction is schema-constrained through the standard OpenAI-compatible chat wire with
-// `response_format: { type: "json_schema", json_schema: { ... } }`, so every Models text model and every self-hosted
-// `compatible` vLLM endpoint behind Models speaks it. The model returns JSON as the assistant message content; every
-// typed value, exact number literal, confidence, null probability and Unicode code-point evidence span is checked here.
+// `response_format: { type: "json_schema", json_schema: { ... } }`. Only the reviewed deepseek-v4.1-flash route is
+// enabled; other Models text models, including BYOK/vLLM endpoints, remain unconfirmed and disabled until reviewed
+// canaries and prices exist. The model returns JSON as the assistant message content; every typed value, exact number
+// literal, confidence, null probability and Unicode code-point evidence span is checked here.
 // A hallucinated span (out of range, or a slice that does not quote its value), a changed required field or a malformed
 // answer is PROVIDER_CONTRACT_CHANGED, never silently repaired. Money is read from the answer's literal text and rounded
 // UP to 12 places; Models' `usage.cost` is the reported platform charge.
@@ -143,6 +145,7 @@ function request(raw: unknown, source: Snapshot, route: RouteCapability) {
   const body = {
     model: route.model,
     messages,
+    max_tokens: route.maxOutputTokens,
     response_format: { type: "json_schema", json_schema: { name: "inference_extraction", strict: true, schema } },
   }
   const bytes = new TextEncoder().encode(JSON.stringify(body))
@@ -150,7 +153,10 @@ function request(raw: unknown, source: Snapshot, route: RouteCapability) {
   return { path: EXTRACTIONS_PATH, body: bytes }
 }
 
-const quote = (route: RouteCapability, source: Snapshot, input: unknown) => quoteOf(route, () => request(input, source, route).body.byteLength)
+const quote = (route: RouteCapability, source: Snapshot, input: unknown) => {
+  const built = request(input, source, route)
+  return quoteOf(route, serializedRequest(built.body, route.maxOutputTokens))
+}
 
 // --- Response -----------------------------------------------------------------------------------------------------------
 

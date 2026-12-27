@@ -35,12 +35,13 @@ plugin-contract · Models · OpenMono docs
 
 <!-- header:end -->
 
-Inference is an OpenCode plugin on [plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0. It
-sends text, a local file or an artifact that a call supplies to a self-hosted Models gateway, through chat completions
-with `response_format: json_schema` for extraction and `POST /v1/systemone` for bounded decisions, and keeps every
-nullable value, verified evidence span, probability, refusal, coverage and cost in the result. It is for a person who
-works in OpenCode and needs one field, one label or one probability out of a document, an email or a page, with the
-evidence and the price in front of them. Several Models accounts, or host resource-token sessions, can be used at once, one per alias.
+Inference is an OpenCode plugin on [plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0. A
+confirmed commit transfers supplied text, a local file or an artifact off this machine to a self-hosted Models gateway,
+through chat completions with `response_format: json_schema` for extraction and `POST /v1/systemone` for bounded
+decisions, and keeps every nullable value, verified evidence span, probability, refusal, coverage and cost in the
+result. It is for a person who works in OpenCode and needs one field, one label or one probability out of a document, an
+email or a page, with the evidence and the price in front of them. Several Models accounts, or host resource-token
+sessions, can be used at once, one per alias.
 
 ## What it does
 
@@ -48,25 +49,38 @@ evidence and the price in front of them. Several Models accounts, or host resour
   confidence and null probability when reported, evidence as spans of the exact source, and the number as written.
 - Decide bounded questions of three kinds, noul (the probability that a proposition is true), choice among named
   options, and score on an ordered rubric, each with the probability or distribution exactly as reported.
-- Quote a call before it is sent: `plan` names the route and its exclusions, what would be sent and where, the price,
-  the expected coverage and the unknowns, and reads nothing.
+- Quote a call before it is sent: `plan` names the route and its exclusions, the configured gateway host and origin it
+  would call, the actual transfer, the price, the expected coverage and the unknowns, and reads nothing. On stock
+  OpenCode an unverified documentation-derived price is disclosed as `{ kind: "unknown", unit: "tokens" | "calls",
+  limit, note }`, never `usd_micros: 0`, and every metered commit asks freshly with `metadata: { required: true, input }`
+  and no saved answer, even at `access: "all"`. A hosted or signed-grant path keeps the strict verified exact USD bound
+  and refuses unverified pricing. Nothing ever moves to another destination.
 - Check what the installed version implements and what each reviewed route documents, with `capabilities`.
 - Keep several Models accounts apart, each with its own journal and spend ledger, authenticated through `resourceToken("models")` or an account sign-in.
-- Cap spend per request, per session or over a rolling 24 hours, and read the actual cost in every result.
+- Finite spend caps are set per request, per session and over a rolling 24 hours by default. User-configured option
+  limits (`spend.requestUsd`, `spend.sessionUsd`, `spend.rolling24hUsd`, `limits.maxFields`, `limits.deadlineMs` and a
+  call's own lower `limits`) still refuse over-limit calls on stock OpenCode, and a hosted or signed-grant path also
+  refuses unless the price is a verified, current exact upper bound or documented ceiling. On stock OpenCode an old or
+  missing price is disclosed in the preview and confirmation question and never refuses; every result carries its
+  measured cost.
 
 ## Contract
 
 - **For:** typed extraction and bounded decisions over content a call supplies, for a person or agent in OpenCode
   that needs one field, label or probability with its evidence and its price.
-- **Not for:** general chat, media generation, model catalogues or publishing results: `model-plugin` holds the model
-  catalogue and endpoint choice, and `artifacts-plugin` publishes pages, dashboards, decks and apps.
-- **Publishes:** a GitHub Release at tag `vX.Y.Z`, not an npm package: the tarball
-  `we-the-rebel-alliance-inference-plugin-X.Y.Z.tgz` for `@we-the-rebel-alliance/inference-plugin`, with capability
-  manifest version 1 and result `schemaVersion` 1; `conformance.json`, the plugin-contract v0 conformance report; and
-  `SHA256SUMS`, the checksums of both files.
-- **Consumes:** plugin-contract v0.0.0-beta at commit `06404083bb6a9f201e05c95410afefcbee0ca570`, pinned in
-  `package-lock.json`; the OpenCode 2.6.4 plugin API, tested at 2.5.1 within `>=2.5.1 <2.7.0`; and the Models gateway
-  at `POST /v1/chat/completions` and `POST /v1/systemone`, at wire revisions `models-chat-extraction-2026-12-18.1` and
+- **Not for:** general chat, media generation, provider or model routing, model catalogues or publishing results: the
+  `openrouter` tools handle general model calls and routing, the `model` tools hold the gateway catalogue, providers
+  and administration, and the `artifacts` tools publish pages, dashboards, decks and apps. Inference only runs its two
+  reviewed Models actions; "route" means a reviewed endpoint profile, not a general router.
+- **Publishes:** a GitHub Release for each release tag, not an npm package: the tarball
+  `we-the-rebel-alliance-inference-plugin-<version>.tgz` for `@we-the-rebel-alliance/inference-plugin`, with capability
+  manifest version 2 and result `schemaVersion` 1; `conformance.json`, the plugin-contract v0 conformance report; and
+  `SHA256SUMS`, the checksums of both files. `v0.0.0-beta` is a beta release for OpenCode 2.6.7.
+- **Consumes:** plugin-contract v0.0.0-beta.1 at commit `db6f0b6c3d407022e0ec8527df9063589a33fc10`, pinned in
+  `package.json` to `git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta.1` and in
+  `package-lock.json` to that commit; OpenCode's `@opencode/plugin` 2.6.7 API (other versions start and `status`
+  reports them as untested; only a missing host API refuses); and the Models gateway at
+  `POST /v1/chat/completions` and `POST /v1/systemone`, at wire revisions `models-chat-extraction-2026-12-18.1` and
   `models-systemone-2026-12-18.1`.
 - **Run by:** the OpenCode hosts that install it: the hosted OpenCode that `deploy` provisions, and a person's
   OpenCode.
@@ -75,7 +89,7 @@ evidence and the price in front of them. Several Models accounts, or host resour
 
 Hosts can load `./package.json` and `./presentation.v1.json` from the installed package without starting the plugin.
 Use `./icon.svg`, `./icon-128.png` or `./icon-256.png` for the plugin. Supply your own product name, logo and theme through
-[the presentation API](https://github.com/we-the-rebel-alliance/plugin-contract/blob/v0.0.0-beta/docs/reference/presentation.md).
+[the presentation API](https://github.com/we-the-rebel-alliance/plugin-contract/blob/v0.0.0-beta.1/docs/reference/presentation.md).
 The host chooses an available account method and verifies the selected account after approval.
 The package includes an original plugin mark and two PNG sizes rendered from that SVG.
 
@@ -87,9 +101,18 @@ The package includes an original plugin mark and two PNG sizes rendered from tha
   substring of the input text, and a hallucinated span is rejected.
 - **A route runs only on evidence.** It is enabled by a reviewed fixture and a passed canary for the adapter's wire
   revision; anything else refuses before a file is read, a key is resolved or a byte is sent.
-- **Cost is truthful.** Every result reports its own charge, and a call whose outcome is unknown keeps its reservation
-  instead of being counted as free.
-- **Reads are local.** `status`, `accounts_list`, `probe`, `capabilities` and `plan` resolve no key and send nothing.
+- **Cost is truthful.** The built-in fixture keeps `verified: false` and is never relabelled verified. On stock OpenCode
+  a paid preview carries the contract's unknown-price cost in tokens or calls, never `usd_micros: 0`, and the commit
+  asks fresh every time; a hosted or signed-grant path requires a verified, current exact upper bound or documented
+  ceiling before charging. Every result reports its measured usage within its bound; missing, contradictory or unknown
+  usage keeps the reservation instead of being counted as free, and a paid call is never retried blindly.
+- **What works on stock OpenCode.** `status`, `accounts_list`, `probe`, `capabilities`, `plan`, `plan_extract`,
+  `plan_decide`, `commit_extract` and `commit_decide` work on stock OpenCode through the contract's permission ask and
+  plugin-local journal, with forced fresh questions on every commit.
+- **Reads and previews are local.** `status`, `accounts_list`, `probe`, `capabilities`, `plan`, `plan_extract` and
+  `plan_decide` send nothing and spend nothing; previews resolve no credential secret. Only a confirmed commit
+  transfers content off this machine to Models and can charge the account, after a fresh forced question on stock
+  OpenCode or a verified bound on a hosted path.
 - **Two accounts, two journals.** The integration `inference` serves the default account and `inference-<alias>` the
   others, each signed in with `/connect`.
 - **No runtime dependency.** The built entry is committed, so an install needs no build step.
@@ -98,8 +121,7 @@ The package includes an original plugin mark and two PNG sizes rendered from tha
 ## 30-second start
 
 ```sh
-# install the plugin from its release tag
-opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.14
+opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.0-beta
 
 # open OpenCode, run /connect, choose Inference, and sign in or paste a Models gateway
 # credential (or configure a host resource-token bridge); then ask for a field, for example:
@@ -123,7 +145,9 @@ The docs site is <https://we-the-rebel-alliance.github.io/inference-plugin/>.
 ## Capabilities
 
 Every capability is declared in the manifest in `package.json`. The seven reads spend nothing; `commit_extract` and
-`commit_decide` send and can be charged. The table below is generated from the manifest.
+`commit_decide` transfer the supplied source content off this machine to Models and can be charged. The preview's
+`changes` disclose the provider, model, API route, account and charge before anything is sent. The table below is
+generated from the manifest.
 
 <!-- generated:capabilities -->
 ### Methods
@@ -142,12 +166,12 @@ Every capability is declared in the manifest in `package.json`. The seven reads 
 
 ### Sources
 
-| Source | Kind | Reads or output | Method | Cost |
-|---|---|---|---|---|
+| Source | Kind | Reads or output | Method | Category | Private | Operations | Cost |
+|---|---|---|---|---|---|---|---|
 
 ### Actions
 
-| Action | Effect | Preview | Commit |
+| Action | Effects | Preview | Commit |
 |---|---|---|---|
 | `inference.extract` | spend | `plan_extract` | `commit_extract` |
 | `inference.decide` | spend | `plan_decide` | `commit_decide` |
@@ -196,18 +220,16 @@ npm run check
 ```
 
 `npm run check` is the whole gate: lint, typecheck, build the committed bundle, the unit, conformance, host and pack
-suites, the brand guard, `npx plugin-kit check`, and the generated docs. CI runs the gate in the `plugin` and `suite`
+suites, the brand guard, `npm run check:kit` and the generated docs. CI runs the gate in the `plugin` and `suite`
 jobs, a `docs` job builds this site strictly and proves it carries its self-hosted faces, and a `brand` job proves no
 file names another product; the required `ci` check needs all four. [CONTRIBUTING.md](CONTRIBUTING.md) has the pull
 request rules, the manifest-first order for a new capability and the release steps.
 
 ## Release
 
-Releases are tags, not npm packages. A release is prepared in one pull request with the version in `package.json`,
-`package-lock.json` and the `CHANGELOG.md` section; the owner pushes the tag after `master`'s CI passed. The release
-workflow checks that the tag names the version, writes the conformance report from the committed `dist/`, and publishes
-a GitHub Release with the package tarball, `conformance.json` and bare-filename `SHA256SUMS`. A consumer pins
-`github:we-the-rebel-alliance/inference-plugin#vX.Y.Z`.
+Releases are tags, not npm packages. An annotated tag `v<version>` on a green commit of `master` starts `release.yml`,
+which checks that the tag names the version, writes the conformance report from the committed `dist/`, and publishes a
+GitHub Release with the package tarball, `conformance.json` and bare-filename `SHA256SUMS`.
 
 ## Licence
 

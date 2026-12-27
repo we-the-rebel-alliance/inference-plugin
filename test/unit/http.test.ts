@@ -238,11 +238,12 @@ describe("the transport boundary", () => {
     expect(elsewhere.seen).toEqual([])
   })
 
-  test("only the trusted origin and the reviewed paths: anything else is refused before a request exists", async () => {
+  test("accepts any bare HTTPS origin, loopback and the reviewed paths: anything else is refused before a request exists", async () => {
     for (const origin of ["http://models.example.com", "https://models.example.com/v1", "https://models.example.com/", "file:///etc", "https://models.example.com:bad"])
       expect(() => createTransport(integration().integration, origin)).toThrow()
     expect(() => createTransport(integration().integration)).not.toThrow()
     expect(() => createTransport(integration().integration, "https://models.example.com")).not.toThrow()
+    expect(() => createTransport(integration().integration, "https://models.mycompany.com")).not.toThrow()
     const api = await serve((_request, response) => response.end("{}"))
     const transport = createTransport(integration().integration, api.origin)
     const account = (await transport.account("default")) as Account

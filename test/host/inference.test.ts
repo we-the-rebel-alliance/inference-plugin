@@ -1,23 +1,57 @@
-// The built plugin in the real embedded OpenCode 2.6.4 host: its id, namespace, tools, RPC, events, access rules, and
+// The built plugin in the real embedded OpenCode 2.6.7 host: its id, namespace, tools, RPC, events, access rules, and
 // the reads an app can call without a confirmation. The kit's T1 runs the same host and checks the doors, the access
 // matrix, the RPC confirmation and an unsupported host; this suite proves the product behaviour on top.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
-import { fileURLToPath } from "node:url"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { fileURLToPath, pathToFileURL } from "node:url"
 import { createHost, type HostRun } from "@we-the-rebel-alliance/plugin-contract/kit"
 import { evaluate, effectFor } from "@we-the-rebel-alliance/plugin-contract/access"
+import { assertHost } from "@we-the-rebel-alliance/plugin-contract/register"
 import { manifestOf } from "../support/manifest.js"
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url))
 const manifest = manifestOf()
 const OPTIONS = { access: "all", accounts: { work: {}, personal: {} } }
 
+/**
+ * Load the built plugin as plain OpenCode does: call `setup(context)` with one argument only, without the
+ * conformance host's injected second `hostRegister` argument.
+ */
+function stockLoader(): string {
+  const directory = mkdtempSync(join(tmpdir(), "inference-host-loader-"))
+  writeFileSync(
+    join(directory, "package.json"),
+    JSON.stringify({ name: "inference-host-loader", version: "0.0.0", private: true, type: "module", exports: { "./server": "./index.mjs" } }),
+  )
+  const entry = pathToFileURL(join(ROOT, "dist/index.js")).href
+  writeFileSync(
+    join(directory, "index.mjs"),
+    `import definition from ${JSON.stringify(entry)}
+export default {
+  id: definition.id,
+  async setup(context) {
+    return definition.setup(context)
+  },
+}
+`,
+  )
+  return directory
+}
+
+const LOADER = stockLoader()
+
 let run: HostRun
 beforeAll(async () => {
-  run = await createHost({ directory: ROOT, version: "2.6.4", pluginId: manifest.plugin.name, options: OPTIONS })
+  run = await createHost({ directory: LOADER, version: "2.6.7", pluginId: manifest.plugin.name, options: OPTIONS })
 })
-afterAll(() => run?.close())
+afterAll(async () => {
+  await run?.close()
+  rmSync(LOADER, { recursive: true, force: true })
+})
 
-describe("the plugin on OpenCode 2.6.4", () => {
+describe("the plugin on OpenCode 2.6.7", () => {
   test("loads with its one name and the manifest's namespace line", () => {
     expect(run.failure).toBeUndefined()
     expect(run.refusal).toBeUndefined()
@@ -37,7 +71,7 @@ describe("the plugin on OpenCode 2.6.4", () => {
     expect(run.rpc?.events).toEqual(["account"])
   })
 
-  test("generates the access rules into every agent: reads always, sends follow the level", () => {
+  test("generates the access rules into every agent: reads always run, metered commits ask even at all", () => {
     const build = run.agents.find((agent) => agent.id === "build")
     expect(build).toBeDefined()
     for (const method of ["status", "accounts_list", "probe", "capabilities", "plan", "plan_extract", "plan_decide"]) {
@@ -64,8 +98,8 @@ describe("the plugin on OpenCode 2.6.4", () => {
     expect(answer.ok).toBe(true)
     expect(answer.ok && answer.output).toMatchObject({
       name: "inference",
-      version: "0.0.14",
-      host: { version: "2.6.4", range: ">=2.5.1 <2.7.0", tested: ["2.6.4", "2.5.1"] },
+      version: "0.0.0-beta",
+      host: { version: "2.6.7", range: "2.6.7", tested: [] },
       state: "needs_sign_in",
       accounts: [
         { alias: "work", state: "needs_sign_in" },
@@ -87,16 +121,21 @@ describe("the plugin on OpenCode 2.6.4", () => {
     expect(output?.routes.length).toBeGreaterThan(0)
   })
 
-  test("plan quotes an eligible extract without reading or sending anything", async () => {
+  test("plan quotes the reviewed extract for free and notes that the estimate is unverified", async () => {
     const answer = await run.call("plan", {
       task: "extract",
       input: { profile: "extract-typed", source: { kind: "text", text: "Total EUR 120.00" }, fields: { total: { type: "number", decimals: 2 } } },
     })
     expect(answer.ok).toBe(true)
-    const output = answer.ok ? (answer.output as { task: string; route: { status: string; selected?: { route: { model: string } } }; execution: { available: boolean } }) : undefined
+    const output = answer.ok
+      ? (answer.output as { task: string; route: { status: string; selected?: { route: { model: string } } }; quote: { kind: string; unknowns: string[] }; execution: { available: boolean; reasons: string[] } })
+      : undefined
     expect(output?.task).toBe("extract")
     expect(output?.route.selected?.route.model).toBe("deepseek-v4.1-flash")
+    expect(output?.route.status).toBe("eligible")
     expect(output?.execution.available).toBe(true)
+    expect(output?.quote.kind).toBe("estimate")
+    expect(output?.quote.unknowns.join(" ")).toContain("not verified against the provider")
   })
 
   test("plan_extract answers a planId, the commit it names, the price and the confirm sentences, and sends nothing", async () => {
@@ -115,8 +154,8 @@ describe("the plugin on OpenCode 2.6.4", () => {
     expect(output?.output.model).toBe("deepseek-v4.1-flash")
     expect(output?.output.quote.kind).toBe("estimate")
     expect(output?.output.execution.available).toBe(true)
-    expect(output?.changes.length).toBeGreaterThan(0)
-    expect(output?.cost).toEqual(output?.output.quote)
+    expect(output?.changes.join(" ")).toContain("price is unknown")
+    expect(output?.cost).toMatchObject({ kind: "unknown", unit: "tokens" })
   })
 
   test("plan_decide answers its own commit, and both actions are declared for a spend", async () => {
@@ -128,9 +167,9 @@ describe("the plugin on OpenCode 2.6.4", () => {
     })
     expect(answer.ok).toBe(true)
     expect(answer.ok && (answer.output as { method: string }).method).toBe("commit_decide")
-    expect(manifest.actions.map((action) => [action.id, action.effect, action.preview, action.commit])).toEqual([
-      ["inference.extract", "spend", "plan_extract", "commit_extract"],
-      ["inference.decide", "spend", "plan_decide", "commit_decide"],
+    expect(manifest.actions.map((action) => [action.id, action.effects, action.preview, action.commit])).toEqual([
+      ["inference.extract", ["spend"], "plan_extract", "commit_extract"],
+      ["inference.decide", ["spend"], "plan_decide", "commit_decide"],
     ])
   })
 
@@ -154,7 +193,7 @@ describe("the plugin on OpenCode 2.6.4", () => {
 describe("the access levels on the real host", () => {
   for (const level of ["ask-changes", "read-only"] as const) {
     test(`${level} gives every send the contract's effect and keeps the reads on`, async () => {
-      const other = await createHost({ directory: ROOT, version: "2.6.4", pluginId: manifest.plugin.name, options: { ...OPTIONS, access: level } })
+      const other = await createHost({ directory: LOADER, version: "2.6.7", pluginId: manifest.plugin.name, options: { ...OPTIONS, access: level } })
       try {
         expect(other.failure).toBeUndefined()
         for (const agent of other.agents.filter((item) => evaluate(item.permissions, "*", "*") !== "deny")) {
@@ -170,14 +209,36 @@ describe("the access levels on the real host", () => {
   }
 })
 
-describe("an unsupported host", () => {
-  test("2.5.0 refuses with HOST_UNTESTED and a next step", async () => {
-    const refused = await createHost({ directory: ROOT, version: "2.5.0", pluginId: manifest.plugin.name, options: { ...OPTIONS, allowUntestedHost: false } })
-    try {
-      expect(refused.refusal).toStartWith("HOST_UNTESTED:")
-      expect(refused.refusal).toContain("Next step: ")
-    } finally {
-      await refused.close()
-    }
+describe("an untested host", () => {
+  for (const version of ["2.5.0", "2.6.4"]) {
+    test(`${version} starts and reports its untested status`, async () => {
+      const run = await createHost({ directory: LOADER, version, pluginId: manifest.plugin.name, options: { ...OPTIONS, allowUntestedHost: false } })
+      try {
+        expect(run.refusal).toBeUndefined()
+        expect(run.failure).toBeUndefined()
+        const answer = await run.call("status", {})
+        expect(answer.ok).toBe(true)
+        expect(answer.ok && answer.output).toMatchObject({
+          name: "inference",
+          host: {
+            version,
+            range: "2.6.7",
+            tested: [],
+            note: `OpenCode ${version} is untested with inference; supported target 2.6.7, tested releases: none.`,
+          },
+        })
+      } finally {
+        await run.close()
+      }
+    })
+  }
+
+  test("refuses a host missing a required API and names every missing API", () => {
+    expect(() =>
+      assertHost(
+        { app: { version: "2.6.7" }, agent: { list() {}, transform() {} }, tool: {}, session: {}, permission: {}, rpc: {} } as never,
+        manifest,
+      ),
+    ).toThrow(/^UNAVAILABLE: inference needs ctx\.agent\.get, ctx\.tool\.transform, ctx\.session\.get, ctx\.permission\.assert, ctx\.permission\.hook, ctx\.rpc\.register.*Next step:/)
   })
 })

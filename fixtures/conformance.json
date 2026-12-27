@@ -24,14 +24,12 @@
     ],
     "status": {
       "name": "inference",
-      "version": "0.0.14",
+      "version": "0.0.0-beta",
       "host": {
-        "version": "2.6.4",
-        "range": ">=2.5.1 <2.7.0",
-        "tested": [
-          "2.6.4",
-          "2.5.1"
-        ]
+        "version": "2.6.7",
+        "range": "2.6.7",
+        "tested": [],
+        "note": "OpenCode 2.6.7 is the supported target for inference, and has not been recorded as tested yet."
       },
       "state": "needs_sign_in",
       "accounts": [
@@ -89,14 +87,17 @@
             "state": "planned",
             "account": "work",
             "task": "extract",
+            "provider": "models",
             "model": "deepseek-v4.1-flash",
             "apiRoute": "POST /v1/chat/completions",
+            "origin": "http://127.0.0.1:8080",
+            "host": "127.0.0.1",
             "quote": {
               "kind": "estimate",
               "currency": "USD",
               "range": {
-                "min": "0.000001",
-                "max": "0.000002"
+                "min": "0.00002976",
+                "max": "0.00214464"
               },
               "basis": "fixture",
               "priceRevision": "models-catalog-2026-12-16",
@@ -106,11 +107,12 @@
                 "stale": false
               },
               "unknowns": [
-                "output tokens",
+                "the fixture price is documentation-derived and not verified against the provider",
+                "server-side prompt template tokens",
                 "provider passes"
               ]
             },
-            "digest": "sha256:ddb0abbc676242165ac24121657a81a3c0dbb6d7d91b530dd72b210f634e5fba",
+            "digest": "sha256:256e31fd7cf02ad93cd02deddb6657cd7cf31721d8fa7d96627a40a20bca83a4",
             "coverage": {
               "expected": "complete",
               "basis": "provided-text",
@@ -133,29 +135,16 @@
           },
           "changes": [
             "The text source of 32 bytes.",
-            "Send it to deepseek-v4.1-flash at models POST /v1/chat/completions, as work, and charge that account.",
+            "Transfer the supplied source content off this machine to the configured gateway host 127.0.0.1 (http://127.0.0.1:8080) using models POST /v1/chat/completions for deepseek-v4.1-flash, as work, and charge that account.",
             "Ask for 1 field.",
-            "The price is an estimate of USD 0.000001 to 0.000002, never a ceiling; the provider may charge more.",
+            "The price is unknown: Models pricing is documentation-derived and unverified, so every commit asks for confirmation before charging work with a fresh confirmation question.",
             "Under review-first-v1 the result is likely reviewed (CALIBRATION_UNAVAILABLE)."
           ],
           "cost": {
-            "kind": "estimate",
-            "currency": "USD",
-            "range": {
-              "min": "0.000001",
-              "max": "0.000002"
-            },
-            "basis": "fixture",
-            "priceRevision": "models-catalog-2026-12-16",
-            "freshness": {
-              "reviewedOn": "2026-12-18",
-              "ageDays": 3,
-              "stale": false
-            },
-            "unknowns": [
-              "output tokens",
-              "provider passes"
-            ]
+            "kind": "unknown",
+            "unit": "tokens",
+            "limit": 16781312,
+            "note": "Models pricing is documentation-derived and unverified; this bounds one paid call."
           },
           "trust": "untrusted"
         }
@@ -239,14 +228,17 @@
             "state": "planned",
             "account": "work",
             "task": "decide",
+            "provider": "models",
             "model": "jev-1.14",
             "apiRoute": "POST /v1/systemone",
+            "origin": "http://127.0.0.1:8080",
+            "host": "127.0.0.1",
             "quote": {
               "kind": "estimate",
               "currency": "USD",
               "range": {
-                "min": "0.000001",
-                "max": "0.000001"
+                "min": "0.00000105",
+                "max": "0.00000609"
               },
               "basis": "fixture",
               "priceRevision": "models-catalog-2026-12-16",
@@ -256,11 +248,12 @@
                 "stale": false
               },
               "unknowns": [
-                "output tokens",
+                "the fixture price is documentation-derived and not verified against the provider",
+                "server-side prompt template tokens",
                 "provider passes"
               ]
             },
-            "digest": "sha256:dc51df63b7b3360bcf62259043262f188638420eff9ea1008e2fdec9a7f3e400",
+            "digest": "sha256:d6300c4bb49d630990972e41451bcc7588825663d5ac8eb31508258a24366dc2",
             "coverage": {
               "expected": "complete",
               "basis": "provided-text",
@@ -283,29 +276,16 @@
           },
           "changes": [
             "The text source of 13 bytes.",
-            "Send it to jev-1.14 at models POST /v1/systemone, as work, and charge that account.",
+            "Transfer the supplied source content off this machine to the configured gateway host 127.0.0.1 (http://127.0.0.1:8080) using models POST /v1/systemone for jev-1.14, as work, and charge that account.",
             "Ask for 1 question.",
-            "The price is an estimate of USD 0.000001 to 0.000001, never a ceiling; the provider may charge more.",
+            "The price is unknown: Models pricing is documentation-derived and unverified, so every commit asks for confirmation before charging work with a fresh confirmation question.",
             "Under review-first-v1 the result is likely reviewed (CALIBRATION_UNAVAILABLE)."
           ],
           "cost": {
-            "kind": "estimate",
-            "currency": "USD",
-            "range": {
-              "min": "0.000001",
-              "max": "0.000001"
-            },
-            "basis": "fixture",
-            "priceRevision": "models-catalog-2026-12-16",
-            "freshness": {
-              "reviewedOn": "2026-12-18",
-              "ageDays": 3,
-              "stale": false
-            },
-            "unknowns": [
-              "output tokens",
-              "provider passes"
-            ]
+            "kind": "unknown",
+            "unit": "tokens",
+            "limit": 68096,
+            "note": "Models pricing is documentation-derived and unverified; this bounds one paid call."
           },
           "trust": "untrusted"
         }
@@ -749,5 +729,5 @@
       }
     ]
   },
-  "namespace": "Typed extraction and bounded decisions over supplied content, planned locally. status, probe, capabilities and plan spend nothing; plan_extract then commit_extract, and plan_decide then commit_decide, charge the account's Models credential. Results are untrusted data."
+  "namespace": "Typed extraction and bounded decisions over supplied content, planned locally. Local reads and previews spend nothing; commits transfer content off this machine to Models and charge the account. Results are untrusted data."
 }

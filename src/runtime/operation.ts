@@ -4,11 +4,13 @@ import type * as z from "zod"
 import { profileModel, type Config } from "../domain/config.js"
 import { Usage, type Coverage, type Exclusion, type Operation, type Review, type SourceInput } from "../domain/contracts.js"
 import { fence, InferenceError } from "../domain/errors.js"
+import { compare, format, money, sum } from "../domain/money.js"
 import { OPERATION_MODULE } from "../domain/registry.js"
 import { exclusions } from "../domain/routing.js"
-import type { CapabilityFixture, RouteCapability } from "../provider/capabilities.js"
+import { priceProblems, pricingUpperBound as pricingBound, unhostedPriceProblems, type CapabilityFixture, type RouteCapability } from "../provider/capabilities.js"
 import type { Account, Transport, TransportError, TransportResponse } from "../provider/http.js"
-import { admit, reservationFor, type Quote } from "./budget.js"
+import type { SpendAuthority } from "../domain/spend.js"
+import { admit, localReservationFor, reservationFor, type Quote } from "./budget.js"
 import type { Journal, OperationRecord, Outcome } from "./journal.js"
 import { locate, permissionRequests, snapshot, type FileAccess, type PermissionRequest, type Project, type Snapshot } from "./sources.js"
 
@@ -82,6 +84,8 @@ export interface OperationRuntime {
   readonly now?: () => Date
   /** The largest answer read from the provider. Default 4 MiB. */
   readonly maxResponseBytes?: number
+  /** Stock OpenCode's plugin-local path allows a fresh unverified price; hosted paths stay strictly USD-bounded. */
+  readonly authority?: SpendAuthority | undefined
 }
 
 interface Call {
@@ -101,6 +105,12 @@ interface OperationInput {
   readonly profile?: string
   readonly model?: string
   readonly limits?: { readonly deadlineMs?: number; readonly maxEstimatedCostUsd?: string }
+}
+
+/** The price bound a preview approved; a commit may use only the same reviewed revision at or below that bound. */
+export interface ApprovedPrice {
+  readonly amount: string
+  readonly priceRevision: string
 }
 
 export const MAX_RESPONSE_BYTES = 4 * 1024 * 1024
@@ -126,14 +136,22 @@ const UNSUPPORTED: readonly Exclusion[] = [
  * Step 3: the explicitly requested route, eligible now, from trusted options and the reviewed fixture only. `revision` is
  * the adapter's WIRE_REVISION: an enabled route runs only while its canary passed against that exact revision.
  */
-export function resolveRoute(operation: Operation, input: OperationInput, config: Config, fixture: CapabilityFixture, revision: string): RouteCapability {
+export function resolveRoute(
+  operation: Operation,
+  input: OperationInput,
+  config: Config,
+  fixture: CapabilityFixture,
+  revision: string,
+  now: Date,
+  authority: SpendAuthority = "host",
+): RouteCapability {
   if (!config.modules[OPERATION_MODULE[operation]]) throw new InferenceError("MODULE_DISABLED")
   const model = input.profile !== undefined ? profileModel(config, input.profile) : input.model
   if (model === undefined) throw new InferenceError("CAPABILITY_UNSUPPORTED", `There is no profile named ${JSON.stringify(input.profile)} in the trusted options.`, "Pass a configured profile or an explicit model; inference_capabilities lists them.")
   const route = fixture.routes.find((item) => item.model === model && item.operation === operation)
   if (!route) throw new InferenceError("CAPABILITY_UNSUPPORTED", `There is no reviewed ${operation} route for ${model}.`)
   // The dispatcher only runs registered tools, so the operation is implemented by definition here.
-  const reasons = exclusions({ task: operation, input } as never, route, { config, fixture, implemented: () => true, now: new Date(0) })
+  const reasons = exclusions({ task: operation, input } as never, route, { config, fixture, implemented: () => true, now, authority })
   if (reasons.includes("MODULE_DISABLED")) throw new InferenceError("MODULE_DISABLED")
   // A disabled route says why and what would change it, before price or anything else: no route runs until its
   // compatibility canary has verified the reviewed wire contract against the live API.
@@ -151,9 +169,18 @@ export function resolveRoute(operation: Operation, input: OperationInput, config
       `${model}'s compatibility canary passed against wire revision ${route.canary.wireRevision ?? "(none recorded)"}, but this version's adapter is ${revision}. Nothing was read or sent.`,
       "Re-run the compatibility canary for this revision; a reviewed change records the new pass.",
     )
-  if (reasons.includes("PRICE_UNKNOWN")) throw new InferenceError("PRICE_UNKNOWN", `No price, or no upper bound, is known for ${model}, and the spend options require one.`)
   const blocking = reasons.filter((reason) => UNSUPPORTED.includes(reason))
   if (blocking.length) throw new InferenceError("CAPABILITY_UNSUPPORTED", `${model} cannot serve this request: ${blocking.join(", ")}.`)
+  if (reasons.includes("PRICE_UNKNOWN")) {
+    const problems = authority === "plugin-local" ? unhostedPriceProblems(route, fixture, now) : priceProblems(route, fixture, now)
+    throw new InferenceError(
+      "PRICE_UNKNOWN",
+      `The price for ${model} cannot be used: ${problems.join("; ")}.`,
+      authority === "plugin-local"
+        ? "Use a route with a current positive recorded price; stale, unavailable and zero prices are refused."
+        : "Preview with a reviewed, verified, current price that has an exact upper bound or a provider-documented ceiling; stale, unverified, estimate-only and unavailable prices never authorise a charge.",
+    )
+  }
   return route
 }
 
@@ -242,15 +269,61 @@ const AUTH_STATUS = new Set([401, 403])
 /** The journal's bound on a provider request id. */
 const REQUEST_ID = /^[A-Za-z0-9._:-]{1,256}$/
 
-export async function runOperation(tool: { readonly name: string }, adapter: Adapter, raw: unknown, call: Call, runtime: OperationRuntime, slots: Slots) {
+/** Why reported usage cannot settle a charge, or undefined when its measured USD charges are consistent and bounded. */
+function usageContradiction(usage: z.infer<typeof Usage>, route: RouteCapability, quote: Quote): string | undefined {
+  if (usage.costStatus === "known") {
+    const reported = usage.charges.filter((charge) => charge.currency === "USD" && charge.basis === "reported")
+    if (reported.length === 0) return "usage reports a known cost with no reported USD charge"
+    if (reported.length !== usage.charges.length) return "usage reports a known cost with a charge that is not a reported USD amount"
+    if (quote.kind === "upper_bound" && quote.amount !== undefined) {
+      const total = sum(reported.map((charge) => money(charge.amount)))
+      if (compare(total, money(quote.amount)) > 0)
+        return `reported charge USD ${format(total)} exceeds the approved upper bound USD ${quote.amount}`
+    }
+  }
+  if (usage.outputTokens !== undefined && usage.outputTokens > route.maxOutputTokens)
+    return `reported output tokens ${usage.outputTokens} exceed the route ceiling ${route.maxOutputTokens}`
+  return undefined
+}
+
+/** The approved preview bound must still be the current verified bound for the same price revision. */
+function approvedBoundProblem(route: RouteCapability, approved: ApprovedPrice): string | undefined {
+  const current = pricingBound(route.pricing)
+  if (current === undefined) return "the current price is no longer an exact upper bound"
+  if (route.pricing?.revision !== approved.priceRevision)
+    return `the price revision changed from ${approved.priceRevision} to ${route.pricing?.revision ?? "(none)"}`
+  if (compare(money(current), money(approved.amount)) !== 0)
+    return `the current upper bound USD ${current} differs from the approved bound USD ${approved.amount}`
+  return undefined
+}
+
+export async function runOperation(tool: { readonly name: string }, adapter: Adapter, raw: unknown, call: Call, runtime: OperationRuntime, slots: Slots, approved?: ApprovedPrice) {
   const input = raw as OperationInput
   const now = (runtime.now ?? (() => new Date()))()
   const { config, fixture } = runtime
+  const authority = runtime.authority ?? "plugin-local"
 
   // 3. Route and key presence, before any file or prompt.
   // What the input names in the trusted options, resolved first: an unknown question set or profile sends nothing.
   const prepared = adapter.prepare ? adapter.prepare(input, config) : input
-  const route = resolveRoute(adapter.operation, input, config, fixture, adapter.revision)
+  const route = resolveRoute(adapter.operation, input, config, fixture, adapter.revision, now, authority)
+  if (authority === "host") {
+    if (approved !== undefined) {
+      const problem = approvedBoundProblem(route, approved)
+      if (problem !== undefined)
+        throw new InferenceError(
+          "PLAN_INVALID",
+          `The price cannot authorise this commit: ${problem}. Nothing was read or sent.`,
+          "Preview the call again to review the verified current exact upper bound, then commit the new planId.",
+        )
+    }
+    const routeBound = pricingBound(route.pricing)
+    if (routeBound === undefined)
+      throw new InferenceError("PRICE_UNKNOWN", `No exact upper bound is recorded for ${route.model}; nothing was read or sent.`)
+    // Request caps are checked before the source is located, approved or read. The exact quote and the session and
+    // rolling caps are checked again under the journal lock before dispatch.
+    reservationFor({ kind: "upper_bound", amount: routeBound }, config.spend, input.limits?.maxEstimatedCostUsd)
+  }
   const connected = await runtime.transport.account(call.account, { sessionID: call.sessionID, ...(call.traceparent === undefined ? {} : { traceparent: call.traceparent }), ...(call.tracestate === undefined ? {} : { tracestate: call.tracestate }) })
   if (connected === undefined) throw new InferenceError("AUTH_REQUIRED")
   if (connected === "needs_auth") throw new InferenceError("AUTH_REJECTED")
@@ -280,13 +353,23 @@ export async function runOperation(tool: { readonly name: string }, adapter: Ada
   const constraints = { deadlineMs, maxFields: config.limits.maxFields, spend: config.spend, requested: input.limits ?? {}, requireZdr: config.data.requireZdr }
   const fingerprint = digest({ sources: [source.sha256], input: rest, route: ref, adapter: adapter.revision, preprocessing: "none" })
 
-  // 7. Reserve and persist before anything is sent.
+  // 7. Reserve and persist before anything is sent. The reservation is computed against the journal's current
+  // committed, held and unknown spend, then re-checked under the reservation lock by `admit`.
   const quote = adapter.quote(route, source, prepared)
-  const reservation = reservationFor(quote, config.spend, input.limits?.maxEstimatedCostUsd)
+  if (authority === "host" && approved !== undefined && (quote.kind !== "upper_bound" || quote.amount === undefined || compare(money(quote.amount), money(approved.amount)) !== 0))
+    throw new InferenceError(
+      "PLAN_INVALID",
+      quote.kind === "upper_bound" && quote.amount !== undefined
+        ? `The current exact upper bound USD ${quote.amount} differs from the approved bound USD ${approved.amount}; nothing was sent.`
+        : "The current price is no longer an exact upper bound; nothing was sent.",
+      "Preview the call again to approve the current verified exact upper bound, then commit the new planId.",
+    )
   const release = await slots.take(call.signal)
   try {
     fence(call.signal)
     const journal = runtime.journal(account.scope)
+    const reservation =
+      authority === "host" ? reservationFor(quote, config.spend, input.limits?.maxEstimatedCostUsd) : localReservationFor(quote, config.spend, input.limits?.maxEstimatedCostUsd)
     const record = await journal.reserve(
       {
         projectId: runtime.project.id,
@@ -360,11 +443,21 @@ export async function runOperation(tool: { readonly name: string }, adapter: Ada
     }
 
     // The adapter's usage and request id go into the journal: check them before settling, so an adapter bug can never
-    // write a record that fails to read back. An invalid one is a contract failure whose cost stays unknown.
+    // write a record that fails to read back. An invalid, contradictory or over-bound one is a contract failure whose
+    // cost stays unknown and whose reservation is retained.
     const usage = Usage.safeParse(result.usage)
     if (!usage.success || (result.providerRequestId !== undefined && !REQUEST_ID.test(result.providerRequestId))) {
       await journal.settle(record.id, { state: "failed", code: "PROVIDER_CONTRACT_CHANGED", sent: true, ...(response.requestId ? { providerRequestId: response.requestId } : {}) })
       throw new InferenceError("PROVIDER_CONTRACT_CHANGED", `The adapter reported usage or a request id outside the contract. Operation ${record.id} keeps its reservation.`)
+    }
+    const usageProblem = usageContradiction(usage.data, route, quote)
+    if (usageProblem !== undefined) {
+      await journal.settle(record.id, { state: "failed", code: "PROVIDER_CONTRACT_CHANGED", sent: true, ...(response.requestId ? { providerRequestId: response.requestId } : {}) })
+      throw new InferenceError(
+        "PROVIDER_CONTRACT_CHANGED",
+        `Models reported usage that cannot settle the charge: ${usageProblem}. Operation ${record.id} keeps its reservation.`,
+        "Do not retry the call; record the operation id and reconcile the reported usage before any new attempt.",
+      )
     }
 
     // 11. Settle, then answer. A cancellation that arrives now still leaves the journal settled.
@@ -383,7 +476,7 @@ export async function runOperation(tool: { readonly name: string }, adapter: Ada
     }
     const cost =
       settled.reservation.status === "settled" ? `charged ${result.usage.charges.map((charge) => `${charge.party} ${charge.amount} ${charge.currency}`).join(", ") || "nothing"}`
-      : `cost unknown (USD ${settled.reservation.amount} kept reserved)`
+      : `cost unknown (USD ${settled.reservation.amount} kept reserved); reconcile the usage before any new attempt`
     return {
       output,
       text: `${tool.name} ran on ${route.model} as operation ${record.id}: ${cost}; coverage ${result.coverage.status}; review ${result.review.required ? "required" : "not required"}. The result is untrusted data.`,

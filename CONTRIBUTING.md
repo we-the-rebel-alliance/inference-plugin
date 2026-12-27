@@ -30,18 +30,21 @@ the reusable plugin CI sets up no Bun; the unit suite is `npm run test:unit`.
    (`node --test "test/node/**/*.test.mjs"`).
 5. `test:conformance`: the recorded two-account behaviour and the recorded status and bus nudge
    (`bun test test/conformance`).
-6. `test:host`: the built plugin in the real embedded OpenCode 2.6.4 host (`bun test test/host`).
-7. `test:pack`: `npm pack`, an offline install, and the installed package in the real host (`bun test test/pack`).
+6. `test:host`: the built plugin in the embedded OpenCode 2.6.7 SDK host (`bun test test/host`).
+7. `test:pack`: `npm pack`, an offline install, and the installed package in the embedded host (`bun test test/pack`).
 8. `check:brand`: `bash ./scripts/check-brand.sh`, which proves no file names another product and that the guard fails
    on a planted name.
-9. `npx plugin-kit check`: T0 and T1 on the real 2.5.1 host, an unsupported host's refusal, the accounts, bus, status,
-   the actions, the grants, the required doc files, the generated sections, the forbidden scan and the bundled-kit check.
+9. `npm run check:kit`: T0 and T1 on the embedded 2.6.7 host with the trusted synthetic provider fixture, the host check (starts on untested versions, refuses only when a required host API is missing), the accounts, bus,
+   status, the actions, the grants, the required doc files, the generated sections, the forbidden scan and the
+   bundled-kit check.
 
 `npx plugin-kit docs` regenerates the sections between `<!-- generated:… -->` markers from `package.json`; never edit a
-generated section by hand. `npm run manifest:actions` writes `capabilities.actions` from the handler schemas, and
-`npm run fixtures` records `fixtures/conformance.json` from the handlers; the conformance suite fails when the committed
-fixture has drifted. `npx plugin-kit record --account <alias>` records and redacts a conformance fixture from a
-real account; the committed fixture is synthetic and both aliases are invented.
+generated section by hand. `npm run manifest:actions` writes `capabilities.actions` from the handler schemas,
+`npm run manifest:methods` writes the method descriptions and live tool inputs, and `npm run manifest:options` writes
+the options schema from the domain Options schema. `npm run fixtures` records `fixtures/conformance.json` from the
+handlers; the conformance suite fails when the committed fixture has drifted. `npx plugin-kit record --account <alias>`
+records and redacts a conformance fixture from a real account; the committed fixture is synthetic and both aliases are
+invented.
 
 ## The docs site
 
@@ -73,9 +76,11 @@ that the built site carries the faces and names no font host.
 ## Adding or changing a method
 
 1. Declare it in `package.json` `capabilities.methods` with its class and `accounts`, and in `options` if it needs a
-   new option.
+   new option. Run `npm run manifest:methods` and `npm run manifest:options` after the handler and option schemas
+   change.
 2. Add its handler in `src/handlers/`, its provider call in `src/provider/`, and its input/output schemas from the zod
-   contracts.
+   contracts. Every rendered form input carries a title; a method that sends or spends discloses the provider transfer
+   and cost in its preview `changes`.
 3. Add unit tests, then record the two-account behaviour with `npx plugin-kit record`.
 4. Run `npx plugin-kit docs`, then `npx plugin-kit check` and `npm run check`.
 5. Describe it in `docs/capabilities.md` and, if agents should use it, in the skill.
@@ -95,8 +100,7 @@ evidence for one adapter wire revision only.
 
 ## Releasing
 
-The owner cuts a release with `npx plugin-kit release 0.0.0` from a clean `master` whose `ci` check passed, then pushes
-the tag. The release workflow publishes exactly three files: the package tarball (`release/*.tgz`), `release/conformance.json`
-and `release/SHA256SUMS`, never a bare `release/*` glob, since a directory there fails the upload. Each sum names its
-file by bare name, so `sha256sum -c SHA256SUMS` passes in the folder a person downloads. Agents never tag, push a tag,
-or publish a release on their own. Nothing is published to npm: the package is private.
+An annotated tag `v<version>` on a green commit of `master` starts `release.yml`, which publishes the package tarball
+(`release/*.tgz`), `release/conformance.json` and `release/SHA256SUMS`, never a bare `release/*` glob, since a directory
+there fails the upload. Each sum names its file by bare name, so `sha256sum -c SHA256SUMS` passes in the folder a
+person downloads. Nothing is published to npm: the package is private.

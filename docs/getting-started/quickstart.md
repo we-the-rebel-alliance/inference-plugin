@@ -19,7 +19,8 @@ await tools.inference.plan({
 
 The answer names the route and its exclusions, what would be sent and where, the price, the expected coverage, the
 likely review and the unknowns. `plan` mints no plan id, and it is not a permission: it describes a call, and the two
-actions below are what run one.
+actions below are what run one. On stock OpenCode an old, unverified or missing price
+never refuses a commit: the question says so, and the person decides.
 
 Every send is an action with two steps. A preview quotes the call and answers a `planId`; the commit takes only that
 `planId`, and it is the call that spends. Nothing is charged for a preview.

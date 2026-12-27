@@ -2,20 +2,22 @@ import { createHash } from "node:crypto"
 import { canonicalJson } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import type * as z from "zod"
 import { acceptanceProfileOf, fieldSetOf, profileModel, questionSetOf, type Config } from "./config.js"
+import { inputTokenRange, serializedRequest, tokenPrice } from "./accounting.js"
+import { REVIEW_PROFILE } from "./acceptance.js"
 import { FIELD_TYPES, type DecideInput, type Exclusion, type ExtractInput, type Operation, type PlanInput, type PlanResult, type ReadInput, type SourceInput } from "./contracts.js"
+import { gatewayOriginFor, hostOf } from "./egress.js"
+import { IMPLEMENTED_QUESTION_TYPES } from "./question-wire.js"
 import { OPERATION_MODULE } from "./registry.js"
 import { PLUGIN_NAME } from "./ids.js"
-import { fixtureAgeDays, STALE_AFTER_DAYS, type CapabilityFixture, type RouteCapability } from "../provider/capabilities.js"
+import { fixtureAgeDays, priceProblems, STALE_AFTER_DAYS, unhostedPriceProblems, type CapabilityFixture, type RouteCapability } from "../provider/capabilities.js"
+import { decisionsAdapter } from "../provider/decisions.js"
+import { extractionsAdapter } from "../provider/extractions.js"
+import type { SpendAuthority } from "./spend.js"
+import type { Snapshot } from "../runtime/sources.js"
 
 // Deterministic eligibility and the local plan (handoff §5, §15.2). Pure: no file system, no network, no clock except
 // the `now` passed in. Routing is explicit: the requested profile or model is the only candidate; every other reviewed
 // route is listed as an alternative with its reasons and is never chosen automatically.
-
-/** The question types this version implements. Box is documented for Jev but not adopted (no region representation). */
-export const IMPLEMENTED_QUESTION_TYPES: readonly string[] = ["noul", "choice", "score"]
-
-/** The acceptance profile every result uses until a calibrated one exists. */
-export const REVIEW_PROFILE = "review-first-v1"
 
 /** What the planner needs to know about the current process. */
 export interface PlanContext {
@@ -24,7 +26,13 @@ export interface PlanContext {
   /** Whether the operation's tool is registered and implemented in this version. */
   readonly implemented: (operation: Operation) => boolean
   readonly now: Date
+  /** The account alias whose gateway origin is quoted; a preview and its commit use the same plan alias. */
+  readonly account?: string | undefined
+  /** Stock OpenCode allows a fresh unverified price through an unknown-price disclosure; host paths stay strict. */
+  readonly authority?: SpendAuthority | undefined
 }
+
+const authorityOf = (context: PlanContext): SpendAuthority => context.authority ?? "host"
 
 type Modality = "text" | "image" | "pdf" | "unknown"
 type PlanRequest = z.infer<typeof PlanInput>
@@ -59,10 +67,10 @@ export function modalityOf(source: Source): { modality: Modality; mimeType?: str
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex")
 const canonical = (value: unknown) => canonicalJson(value)
 
-/** The task's digest: everything but source content, which a plan never reads beyond supplied text. */
-export function taskDigest(request: PlanRequest) {
+/** The task's digest: everything but source content, plus the plan's bound destination when one is supplied. */
+export function taskDigest(request: PlanRequest, destination?: string) {
   const { source, ...rest } = request.input as Input
-  return `sha256:${sha256(canonical({ task: request.task, source: { kind: source.kind }, ...rest }))}`
+  return `sha256:${sha256(canonical({ task: request.task, source: { kind: source.kind }, ...(destination === undefined ? {} : { destination }), ...rest }))}`
 }
 
 function sourceDescriptor(source: Source): PlanResult["source"] {
@@ -149,7 +157,9 @@ export function exclusions(request: PlanRequest, route: RouteCapability, context
     if (questions.length > config.limits.maxFields) reasons.add("FIELD_LIMIT")
   }
 
-  if ((config.spend.requirePricedRoute && route.pricing === null) || (config.spend.requireUpperBound && route.pricing?.upperBound !== true)) reasons.add("PRICE_UNKNOWN")
+  const priceBlocked =
+    authorityOf(context) === "plugin-local" ? unhostedPriceProblems(route, context.fixture, context.now).length > 0 : priceProblems(route, context.fixture, context.now).length > 0
+  if (priceBlocked) reasons.add("PRICE_UNKNOWN")
   if (config.data.requireZdr && route.zdr !== "supported") reasons.add("ZDR_UNKNOWN")
   return [...reasons]
 }
@@ -162,45 +172,77 @@ const routeRef = (route: RouteCapability, fixture: CapabilityFixture) => ({
   capabilityRevision: fixture.revision,
 })
 
+function textSnapshot(text: string): Snapshot {
+  const bytes = new TextEncoder().encode(text)
+  return {
+    origin: "text",
+    modality: "text",
+    mimeType: "text/plain",
+    bytes: bytes.byteLength,
+    sha256: sha256(text),
+    codePoints: [...text].length,
+    content: () => Uint8Array.from(bytes),
+    text: () => text,
+  }
+}
+
 /** A quote from the fixture's price, if any. A token estimate is an estimate, never a ceiling. */
-export function quoteFor(route: RouteCapability | undefined, source: PlanResult["source"], context: PlanContext): PlanResult["quote"] {
+export function quoteFor(route: RouteCapability | undefined, input: Input, context: PlanContext): PlanResult["quote"] {
   const ageDays = fixtureAgeDays(context.fixture, context.now)
   const freshness = { reviewedOn: context.fixture.reviewedOn, ageDays, stale: ageDays > STALE_AFTER_DAYS }
   const pricing = route?.pricing
+  const priceNotes = [
+    ...(context.fixture.verified !== true ? ["the fixture price is documentation-derived and not verified against the provider"] : []),
+    ...(freshness.stale ? [`the fixture price is stale: last reviewed on ${freshness.reviewedOn}, ${ageDays} days ago`] : []),
+  ]
   if (!route || !pricing) {
-    return { kind: "unavailable", basis: "none", freshness, unknowns: [route ? `no price for ${route.model} in the reviewed sources` : "no route is selected"] }
+    return { kind: "unavailable", basis: "none", freshness, unknowns: [route ? `no price for ${route.model} in the reviewed sources` : "no route is selected", ...priceNotes] }
   }
-  const unknowns: string[] = []
+  const rates = [pricing.perRequest, pricing.perMillionInputTokens, pricing.perMillionOutputTokens].filter((value): value is string => value !== undefined)
+  const positiveAmount = (value: string) => /^(?:0|[1-9]\d{0,11})(?:\.\d{1,12})?$/.test(value) && !/^0(?:\.0+)?$/.test(value)
+  if (rates.length === 0 || !rates.some(positiveAmount) || (pricing.ceiling !== undefined && !positiveAmount(pricing.ceiling.amount))) {
+    return { kind: "unavailable", basis: "none", freshness, unknowns: ["the recorded price is not a positive USD amount", ...priceNotes] }
+  }
+  const unknowns: string[] = [...priceNotes]
+  const perToken = pricing.perMillionInputTokens !== undefined || pricing.perMillionOutputTokens !== undefined
   // A per-token price is a ceiling only through a ceiling the provider documents (see RouteCapability.pricing.ceiling).
-  if ((pricing.perMillionInputTokens !== undefined || pricing.perMillionOutputTokens !== undefined) && pricing.ceiling !== undefined)
+  if (perToken && pricing.ceiling !== undefined)
     return { kind: "upper_bound", currency: "USD", amount: pricing.ceiling.amount, basis: "fixture", priceRevision: pricing.revision, freshness, unknowns }
-  if (pricing.perRequest !== undefined && pricing.perMillionInputTokens === undefined && pricing.perMillionOutputTokens === undefined) {
+  if (!perToken) {
+    const amount = tokenPrice(pricing, 0)
     return pricing.upperBound
-      ? { kind: "upper_bound", currency: "USD", amount: pricing.perRequest, basis: "fixture", priceRevision: pricing.revision, freshness, unknowns }
-      : { kind: "estimate", currency: "USD", amount: pricing.perRequest, basis: "fixture", priceRevision: pricing.revision, freshness, unknowns: ["the provider may charge differently"] }
+      ? { kind: "upper_bound", currency: "USD", amount, basis: "fixture", priceRevision: pricing.revision, freshness, unknowns }
+      : { kind: "estimate", currency: "USD", amount, basis: "fixture", priceRevision: pricing.revision, freshness, unknowns: ["the provider may charge differently", ...unknowns] }
   }
-  if (source.codePoints === undefined || pricing.perMillionInputTokens === undefined) {
-    return { kind: "unavailable", basis: "none", freshness, unknowns: ["input size is unknown until execution reads the source"] }
+  // The same full serialized provider input and enforced output ceiling the commit's quote counts: prompts, schema,
+  // escaping and envelope included. Non-text sources have no known bytes until execution reads them.
+  const source = input.source
+  const adapter = route.operation === "extract" ? extractionsAdapter : route.operation === "decide" ? decisionsAdapter : undefined
+  if (source.kind !== "text" || adapter === undefined)
+    return { kind: "unavailable", basis: "none", freshness, unknowns: ["input size is unknown until execution reads the source", ...priceNotes] }
+  let built: { readonly body: Uint8Array }
+  try {
+    const prepared = adapter.prepare?.(input, context.config) ?? input
+    built = adapter.request(prepared, textSnapshot(source.text), route)
+  } catch {
+    return { kind: "unavailable", basis: "none", freshness, unknowns: ["the provider request cannot be built for this route", ...priceNotes] }
   }
-  // A rough token range from code points: between one token per 6 and one per 2 code points. Output tokens and provider
-  // passes are not known before the call, so they are listed, not guessed.
-  const tokens = { min: Math.ceil(source.codePoints / 6), max: Math.ceil(source.codePoints / 2) }
-  const perRequest = pricing.perRequest === undefined ? 0n : toMicros(pricing.perRequest)
-  const rate = toMicros(pricing.perMillionInputTokens)
-  const cost = (count: number) => fromMicros(perRequest + (rate * BigInt(count) + 999_999n) / 1_000_000n)
-  unknowns.push("output tokens", "provider passes")
-  return { kind: "estimate", currency: "USD", range: { min: cost(tokens.min), max: cost(tokens.max) }, basis: "fixture", priceRevision: pricing.revision, freshness, unknowns }
-}
-
-/** Decimal USD strings to integer micro-dollars and back: money is never added as a binary float. */
-export const toMicros = (value: string) => {
-  const [whole, fraction = ""] = value.split(".")
-  return BigInt(whole!) * 1_000_000n + BigInt((fraction + "000000").slice(0, 6))
-}
-export const fromMicros = (value: bigint) => {
-  const whole = value / 1_000_000n
-  const fraction = (value % 1_000_000n).toString().padStart(6, "0").replace(/0+$/, "")
-  return fraction ? `${whole}.${fraction}` : `${whole}`
+  const accounting = serializedRequest(built.body, route.maxOutputTokens)
+  const tokens = inputTokenRange(accounting)
+  if (tokens === undefined) return { kind: "unavailable", basis: "none", freshness, unknowns: ["input size is unknown until execution reads the source", ...priceNotes] }
+  unknowns.push("server-side prompt template tokens", "provider passes")
+  return {
+    kind: "estimate",
+    currency: "USD",
+    range: {
+      min: tokenPrice(pricing, pricing.perMillionInputTokens === undefined ? 0 : tokens.min, 0),
+      max: tokenPrice(pricing, pricing.perMillionInputTokens === undefined ? 0 : tokens.max, pricing.perMillionOutputTokens === undefined ? 0 : route.maxOutputTokens),
+    },
+    basis: "fixture",
+    priceRevision: pricing.revision,
+    freshness,
+    unknowns,
+  }
 }
 
 const TOOL_OF: { readonly [O in Operation]: string } = { extract: `${PLUGIN_NAME}.commit_extract`, decide: `${PLUGIN_NAME}.commit_decide`, read: `${PLUGIN_NAME}.read` }
@@ -232,7 +274,7 @@ export function plan(request: PlanRequest, context: PlanContext): PlanResult {
 
   const preparation: PlanResult["preparation"] = []
   if (input.source.kind === "path")
-    preparation.push({ step: "authorize-and-snapshot", owner: "inference execution", reason: "Execution asks the host before reading the file, then snapshots, hashes and sniffs it. Plan does not open it." })
+    preparation.push({ step: "authorise-and-snapshot", owner: "inference execution", reason: "Execution asks the host before reading the file, then snapshots, hashes and sniffs it. Plan does not open it." })
   if (input.source.kind === "artifact")
     preparation.push({ step: "verify-artifact", owner: "inference execution", reason: "Execution asserts file access, then checks the file against the artifact's declared size and hash." })
   if (input.source.kind === "bundle") preparation.push({ step: "bundle", owner: "not supported", reason: "No route in this version accepts a bundle of prepared evidence." })
@@ -253,15 +295,24 @@ export function plan(request: PlanRequest, context: PlanContext): PlanResult {
     profileVersion: REVIEW_PROFILE,
   }
   const tool = TOOL_OF[request.task]
+  const priceNotes =
+    chosen !== undefined && selected?.exclusions.includes("PRICE_UNKNOWN")
+      ? authorityOf(context) === "plugin-local"
+        ? unhostedPriceProblems(chosen, fixture, context.now)
+        : priceProblems(chosen, fixture, context.now)
+      : []
   const executionReasons = [
     ...(context.implemented(request.task) ? [] : [`${tool} is not implemented in this version, so nothing can be sent.`]),
     ...(selected && !selected.eligible ? [`The selected route is not eligible: ${selected.exclusions.join(", ")}.`] : []),
+    ...(priceNotes.length > 0 ? [`The price cannot authorise a charge: ${priceNotes.join("; ")}.`] : []),
     ...(reasons.length ? [`The request has no route: ${reasons.join(", ")}.`] : []),
   ]
+  const origin = gatewayOriginFor(config, context.account ?? "default")
+  const host = hostOf(origin)
   return {
     schemaVersion: 1,
     task: request.task,
-    digest: taskDigest(request),
+    digest: taskDigest(request, origin),
     source,
     route: {
       status: reasons.length === 0 && selected?.eligible ? "eligible" : "ineligible",
@@ -272,7 +323,7 @@ export function plan(request: PlanRequest, context: PlanContext): PlanResult {
     },
     preparation,
     transmission: chosen
-      ? { provider: chosen.provider, apiRoute: chosen.apiRoute, representation: modality === "text" ? "text" : modality === "unknown" ? "unknown until execution" : modality, credentialScope: CREDENTIAL_SCOPE }
+      ? { provider: chosen.provider, apiRoute: chosen.apiRoute, representation: modality === "text" ? "text" : modality === "unknown" ? "unknown until execution" : modality, credentialScope: CREDENTIAL_SCOPE, origin, host }
       : null,
     limits: {
       maxFields: config.limits.maxFields,
@@ -289,7 +340,7 @@ export function plan(request: PlanRequest, context: PlanContext): PlanResult {
           }
         : {},
     },
-    quote: quoteFor(chosen, source, context),
+    quote: quoteFor(chosen, input, context),
     coverage,
     review,
     execution: { available: executionReasons.length === 0, tool, reasons: executionReasons },

@@ -27,7 +27,7 @@ const unconnected: ConnectionHost = { connection: { active: async () => undefine
 const deps: HandlerDeps = {
   manifest,
   version,
-  hostVersion: "2.6.4",
+  hostVersion: "2.6.7",
   config: loadConfig({ accounts: { work: {}, personal: {} } }),
   fixture: MODELS_CAPABILITIES,
   profiles: [

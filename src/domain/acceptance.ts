@@ -164,6 +164,7 @@ export interface ResolvedProfile {
   readonly name: string
   readonly profile: AcceptanceProfile
 }
+export const REVIEW_PROFILE = "review-first-v1"
 export const REVIEW_FIRST: AcceptanceProfile = { mode: "review", rules: {} }
 
 type Answer = z.infer<typeof DecidedAnswer>

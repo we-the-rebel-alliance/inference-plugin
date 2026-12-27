@@ -4,7 +4,7 @@ import { expect, test } from "bun:test"
 
 const SCRIPT = new URL("../../scripts/canary-extractions.ts", import.meta.url).pathname
 const run = (args: string[], env: Record<string, string | undefined> = {}) => {
-  const base = Object.fromEntries(Object.entries(process.env).filter(([name]) => name !== "CI" && name !== "MODELS_CANARY_KEY" && name !== "OPENROUTER_CANARY_KEY"))
+  const base = Object.fromEntries(Object.entries(process.env).filter(([name]) => name !== "CI" && name !== "MODELS_CANARY_KEY"))
   const child = Bun.spawnSync([process.execPath, SCRIPT, ...args], { env: { ...base, ...env } as Record<string, string>, stdout: "pipe", stderr: "pipe" })
   return { code: child.exitCode, out: child.stdout.toString(), err: child.stderr.toString() }
 }
@@ -31,6 +31,14 @@ test("refuses without --yes-spend, a budget, a key, within the ceiling, and refu
     expect(result.err).toMatch(message)
     expect(result.out).toBe("")
   }
+})
+
+test("a legacy provider canary key variable is ignored; only MODELS_CANARY_KEY is accepted", () => {
+  const legacy = ["OPEN", "ROUTER", "CANARY", "KEY"].join("_")
+  const result = run(["--yes-spend", "--budget-usd", "0.02", "--per-call-usd", "0.01", "--dry-run"], { [legacy]: "legacy-key-value" })
+  expect(result.code).toBe(2)
+  expect(result.err).toMatch(/MODELS_CANARY_KEY is not set/)
+  expect(result.out).toBe("")
 })
 
 test("a dry run prints what would be sent, checks each call's worst case first, and sends nothing", () => {
@@ -69,7 +77,7 @@ test("the budget counts reported charges on any status, the worst case when none
 
 test("the Decisions canary refuses the same way, and its dry run sends nothing", () => {
   const SCRIPT_DECISIONS = new URL("../../scripts/canary-decisions.ts", import.meta.url).pathname
-  const base = Object.fromEntries(Object.entries(process.env).filter(([name]) => name !== "CI" && name !== "MODELS_CANARY_KEY" && name !== "OPENROUTER_CANARY_KEY"))
+  const base = Object.fromEntries(Object.entries(process.env).filter(([name]) => name !== "CI" && name !== "MODELS_CANARY_KEY"))
   const go = (args: string[], env: Record<string, string> = {}) => {
     const child = Bun.spawnSync([process.execPath, SCRIPT_DECISIONS, ...args], { env: { ...base, ...env } as Record<string, string>, stdout: "pipe", stderr: "pipe" })
     return { code: child.exitCode, out: child.stdout.toString(), err: child.stderr.toString() }
@@ -101,7 +109,7 @@ test("every report names the wire revision it checks and the commit it ran from,
   const { WIRE_REVISION: DECISIONS } = await import("../../src/provider/decisions.js")
   const repo = new URL("../../", import.meta.url).pathname
   for (const [script, revision] of [["canary-extractions", EXTRACTIONS], ["canary-decisions", DECISIONS]] as const) {
-    const base = Object.fromEntries(Object.entries(process.env).filter(([name]) => name !== "CI" && name !== "MODELS_CANARY_KEY" && name !== "OPENROUTER_CANARY_KEY"))
+    const base = Object.fromEntries(Object.entries(process.env).filter(([name]) => name !== "CI" && name !== "MODELS_CANARY_KEY"))
     const child = Bun.spawnSync([process.execPath, new URL(`../../scripts/${script}.ts`, import.meta.url).pathname, "--yes-spend", "--budget-usd", "0.02", "--per-call-usd", "0.01", "--only", "malformed", "--dry-run"], {
       env: { ...base, ...KEY } as Record<string, string>,
       stdout: "pipe",

@@ -98,7 +98,7 @@ test("the adapter's exact refusal: its path, what it expects, and the type found
 })
 
 test("--shape is accepted by both canaries and adds no request: a dry run sends nothing and counts the same", () => {
-  const base = Object.fromEntries(Object.entries(process.env).filter(([name]) => name !== "CI" && name !== "MODELS_CANARY_KEY" && name !== "OPENROUTER_CANARY_KEY"))
+  const base = Object.fromEntries(Object.entries(process.env).filter(([name]) => name !== "CI" && name !== "MODELS_CANARY_KEY"))
   for (const script of ["canary-extractions", "canary-decisions"]) {
     const run = (extra: string[]) => {
       const child = Bun.spawnSync([process.execPath, new URL(`../../scripts/${script}.ts`, import.meta.url).pathname, "--yes-spend", "--budget-usd", "0.10", "--per-call-usd", "0.02", "--dry-run", ...extra], {

@@ -19,7 +19,8 @@ import { act, type ActHost } from "@we-the-rebel-alliance/plugin-contract/act"
 import type { ActGrant, PermissionRule } from "@we-the-rebel-alliance/plugin-contract/access"
 import { signGrant } from "@we-the-rebel-alliance/plugin-contract/grant"
 import { manifestHash } from "@we-the-rebel-alliance/plugin-contract/manifest"
-import { register, type RegisterContext } from "@we-the-rebel-alliance/plugin-contract/register"
+import { createHostExecution, openExecutionJournal } from "@we-the-rebel-alliance/plugin-contract/execution"
+import { createHostRegistration, type RegisterContext } from "@we-the-rebel-alliance/plugin-contract/register"
 import { loadConfig } from "../../src/domain/config.js"
 import { grantWiringFor, type GrantStorage } from "../../src/grant.js"
 import { files as hostFiles } from "../../src/files.js"
@@ -34,11 +35,56 @@ import type { OperationRuntime } from "../../src/runtime/operation.js"
 import { manifestOf, packageOf } from "../support/manifest.js"
 import { FIXTURE_NOW } from "../support/fixture.js"
 import { tempRoot } from "../support/temp.js"
+import { boundedRoute, verifiedFixture } from "../support/verified.js"
 
 const NOW = 1_800_000_000
 const CONSUMER = "consumer:test"
 const manifest = manifestOf()
 const { version } = packageOf()
+
+function hostRegistrar(root: string) {
+  const journal = openExecutionJournal({ path: join(root, "execution.sqlite") })
+  const execution = createHostExecution({
+    journal,
+    authorize(request) {
+      return {
+        operationId: `op:inference-act:${request.method}:${request.planId ?? request.account}`,
+        package: request.package,
+        principal: { actor: { kind: "agent", id: "build" }, onBehalfOf: { kind: "person", id: "acct_act" } },
+        credential: `credential:${request.account}`,
+        policyVersion: "policy:act:1",
+        authority: { grantRev: 1, scope: "act-test" },
+        authorityExpiresAt: 4102444800000,
+        maxCostUsdMicros: 10_000_000,
+        targets: { package: request.package, plugin: request.plugin, account: request.account, resource: request.action ?? "plugin" },
+      }
+    },
+    measure(request) {
+      return {
+        ...request,
+        phase: "result" as const,
+        complete: true as const,
+        calls: [{ id: "call_act_1", complete: true as const, usage: { usd_micros: 100 } }],
+        usage: { usd_micros: 100 },
+      }
+    },
+    measurementAvailable() {
+      return true
+    },
+  })
+  const hostRegistration = createHostRegistration({
+    execution,
+    authenticateInvocation(request) {
+      return { sessionID: request.claimedSessionID, agent: "build", consumer: request.claimedConsumer ?? CONSUMER, messageID: "msg_act_rpc" }
+    },
+  })
+  return {
+    register: hostRegistration.register,
+    close() {
+      journal.close()
+    },
+  }
+}
 
 type RpcHandler = (input: unknown, context: { readonly signal: AbortSignal; error(type: "failed", message: string, data: { readonly code: string; readonly next: string }): unknown }) => Promise<unknown>
 
@@ -75,8 +121,8 @@ function fakeContext() {
       },
     },
     tool: {
-      async transform(callback: (editor: { namespace(namespace: { name: string; description: string }): void; add(tool: unknown): void }) => void) {
-        callback({ namespace: () => {}, add: () => {} })
+      async transform(callback: (editor: { namespace(namespace: { name: string; description: string }): void; add(tool: unknown): void; list(): readonly unknown[] }) => void) {
+        callback({ namespace: () => {}, add: () => {}, list: () => [] })
         return { dispose: async () => {} }
       },
     },
@@ -137,15 +183,17 @@ function fakeContext() {
   return { context, host }
 }
 
+const VERIFIED = verifiedFixture(MODELS_CAPABILITIES.routes.map((route) => (route.enabled ? boundedRoute(route) : route)))
+
 /** A runtime the way src/index.ts builds one, with no signed-in account, so a commit stops before it sends. */
 function runtime(): OperationRuntime {
   const root = tempRoot("actions-act")
   const project = join(root, "project")
   mkdirSync(project, { recursive: true })
-  const journal = new Journal(createJournalStore(join(root, "state", "journal"), { lockWaitMs: 200 }), `models:${"0".repeat(16)}`)
+  const journal = new Journal(createJournalStore(join(root, "state", "journal"), { lockWaitMs: 200 }), `models:${"0".repeat(16)}`, () => FIXTURE_NOW)
   return {
     config: loadConfig({ accounts: { work: {}, personal: {} } }),
-    fixture: MODELS_CAPABILITIES,
+    fixture: VERIFIED,
     project: { id: "prj_act", directory: project, worktree: project },
     files: hostFiles,
     authorize: async () => undefined,
@@ -157,6 +205,8 @@ function runtime(): OperationRuntime {
     },
     journal: () => journal,
     adapters: { extract: extractionsAdapter, decide: decisionsAdapter },
+    now: () => FIXTURE_NOW,
+    authority: "host",
   }
 }
 
@@ -165,9 +215,9 @@ function deps(operation: OperationRuntime): HandlerDeps {
   return {
     manifest,
     version,
-    hostVersion: "2.6.4",
+    hostVersion: "2.6.7",
     config: operation.config,
-    fixture: MODELS_CAPABILITIES,
+    fixture: operation.fixture,
     profiles: [
       { alias: "work", profile: {} },
       { alias: "personal", profile: {} },
@@ -176,6 +226,7 @@ function deps(operation: OperationRuntime): HandlerDeps {
     integration: { connection: { active: async () => undefined } } as never,
     operation,
     now: () => FIXTURE_NOW,
+    spendAuthority: "host",
   }
 }
 
@@ -191,7 +242,8 @@ test("act previews every spend, answers its commit and keeps the plan to its acc
   const spent = new Set<string>()
   let number = 0
   const installed = { package: "@we-the-rebel-alliance/inference-plugin", version, directory: root, manifest, hash: manifestHash(manifest) }
-  const registration = await register(context, manifest, createHandlers(deps(runtime())), {
+  const hostRegistration = hostRegistrar(root)
+  const registration = await hostRegistration.register(context, manifest, createHandlers(deps(runtime())), {
     grant: {
       keys: { keys: { host_test: publicKey } },
       audience: installed.package,
@@ -245,11 +297,13 @@ test("act previews every spend, answers its commit and keeps the plan to its acc
       assert.ok((preview.preview.changes ?? []).length > 0)
       const planId = preview.preview.planId
 
-      // The commit takes the planId and its grant. It then stops at the credential gate this harness leaves empty, so
-      // no charge is attempted; the table below proves the plan is spent once regardless.
+      // The commit takes the planId and its grant. It stops at the credential gate this harness leaves empty, and
+      // the contract passes that refusal on; no charge is attempted and the plan is spent once.
       const committed = await act(host, { installed, action, grant: grant("work", action), consumer: CONSUMER, phase: "commit", planId, grantToken: sign(action, planId, "work") })
       assert.equal(committed.ok, false, `${action}'s commit is refused at the missing credential`)
-      if (!committed.ok) assert.equal(committed.failure.code, "NEEDS_SIGN_IN")
+      if (!committed.ok) {
+        assert.equal(committed.failure.code, "NEEDS_SIGN_IN")
+      }
 
       // The plan is spent: a second commit of the same planId is refused, never a second charge.
       const replay = await act(host, { installed, action, grant: grant("work", action), consumer: CONSUMER, phase: "commit", planId, grantToken: sign(action, planId, "work") })
@@ -266,6 +320,7 @@ test("act previews every spend, answers its commit and keeps the plan to its acc
     }
   } finally {
     await registration.dispose()
+    hostRegistration.close()
     rmSync(root, { recursive: true, force: true })
   }
 })
@@ -275,7 +330,8 @@ test("act refuses a preview with no plan behind it, and a grant signed for anoth
   const { context, host } = fakeContext()
   const { publicKey, privateKey } = generateKeyPairSync("ed25519")
   const installed = { package: "@we-the-rebel-alliance/inference-plugin", version, directory: root, manifest, hash: manifestHash(manifest) }
-  const registration = await register(context, manifest, createHandlers(deps(runtime())), {
+  const hostRegistration = hostRegistrar(root)
+  const registration = await hostRegistration.register(context, manifest, createHandlers(deps(runtime())), {
     grant: { keys: { keys: { host_test: publicKey } }, audience: installed.package, now: () => NOW, store: { async consume() { return true } } },
   })
   try {
@@ -294,6 +350,7 @@ test("act refuses a preview with no plan behind it, and a grant signed for anoth
     void privateKey
   } finally {
     await registration.dispose()
+    hostRegistration.close()
     rmSync(root, { recursive: true, force: true })
   }
 })
@@ -319,7 +376,7 @@ test("act completes preview and commit for both extract and decide via grantWiri
   })
   const operation: OperationRuntime = {
     config: loadConfig({ accounts: { work: {}, personal: {} } }),
-    fixture: MODELS_CAPABILITIES,
+    fixture: VERIFIED,
     project: { id: "prj_act_ok", directory: project, worktree: project },
     files: hostFiles,
     authorize: async () => undefined,
@@ -359,6 +416,8 @@ test("act completes preview and commit for both extract and decide via grantWiri
     },
     journal: () => journal,
     adapters: { extract: extractionsAdapter, decide: decisionsAdapter },
+    now: () => FIXTURE_NOW,
+    authority: "host",
   }
 
   const backing = new Map<string, unknown>()
@@ -372,7 +431,8 @@ test("act completes preview and commit for both extract and decide via grantWiri
   const installed = { package: "@we-the-rebel-alliance/inference-plugin", version, directory: root, manifest, hash: manifestHash(manifest) }
   const grantWiring = grantWiringFor({ storage }, installed.package, () => NOW)
   assert.ok(grantWiring, "grantWiringFor builds verifier from published Ed25519 key")
-  const registration = await register(context, manifest, createHandlers(deps(operation)), { grant: grantWiring })
+  const hostRegistration = hostRegistrar(root)
+  const registration = await hostRegistration.register(context, manifest, createHandlers(deps(operation)), { grant: grantWiring })
   let seq = 0
   const sign = (action: string, planId: string, account: string, jti = `grant_ok_${++seq}`): string => {
     const declared = manifest.actions.find((entry) => entry.id === action)!
@@ -423,6 +483,7 @@ test("act completes preview and commit for both extract and decide via grantWiri
     }
   } finally {
     await registration.dispose()
+    hostRegistration.close()
     if (prior === undefined) delete globals[METAL_KEY]
     else globals[METAL_KEY] = prior
     rmSync(root, { recursive: true, force: true })

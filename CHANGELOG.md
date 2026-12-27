@@ -2,6 +2,43 @@
 
 The release line starts at `v0.0.0`. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.0.0-beta (2026-12-27)
+
+- **Contract:** moves to `plugin-contract` v0.0.0-beta.1, commit `db6f0b6c3d407022e0ec8527df9063589a33fc10`.
+
+`v0.0.0-beta` is a beta release for OpenCode 2.6.7.
+
+- **Host baseline bumped to OpenCode 2.6.7.** The beta baseline targets OpenCode `2.6.7`; other versions start and
+  `status` reports them as untested, and only a missing host API refuses. `tested` stays empty pending stock binary
+  qualification.
+- **Manifest v2.** `capabilities.version` is 2, and the plugin version is `0.0.0-beta`. The two actions declare
+  `effects: ["spend"]`, stay `reversible: false`, and their commits declare `effect: "ask"` so metered sends ask
+  explicitly even at `access: "all"`; classes, operations and preview/commit links are preserved. Any bare HTTPS gateway
+  origin configured in plugin options is accepted, and exact loopback hosts are accepted over HTTP or HTTPS.
+- **Generated metadata.** Method descriptions and live tool inputs come from `npm run manifest:methods`, the options
+  schema and its form labels come from `npm run manifest:options`, and every rendered action input has a title. Action
+  descriptions and preview `changes` explicitly disclose the file or artifact path first, the configured gateway host
+  and origin, the actual transfer off this machine, the account and the charge, with no silent fallback on refusal or
+  uncertainty. `PLAN_ANSWER_OUTPUT` is the public plan answer with `planId` and without private request data, and the
+  plan digest binds the destination. Preview and commit use the same source byte and token accounting, finite request,
+  session and rolling spend caps are set by default (setting all three to `null` removes the local caps, and legacy
+  `spend.requirePricedRoute` and `spend.requireUpperBound` remain accepted), and the BYOK/vLLM and canary copy matches
+  the disabled route. This beta exposes no operation-status lookup.
+- **Synthetic doubles and presentation fixtures.** Unit tests use loopback fake Models gateways with independent call
+  counts to prove free local reads and previews, metered extraction and decision commits, typed evidence and
+  provenance, budget denial, confirmation and refusal, duplicate protection and uncertain outcomes. Neutral and two
+  alternate synthetic brand screen fixtures cover the host-owned key sign-in, empty scope lists, alias changes and a
+  wrong-account refusal. The production sidecar stays neutral.
+- **Pricing and limits.** On stock OpenCode an old, unverified or missing price never refuses a commit: the preview and
+  confirmation question say so, and any finite spend cap the person set still refuses with `BUDGET_EXCEEDED` when a
+  positive estimate exceeds it. On a hosted or signed-grant path, only a verified, current, exact upper bound or
+  provider-documented ceiling from a named source with a positive USD amount can authorise a charge; stale, unverified,
+  estimate-only, non-positive and unavailable prices refuse with `PRICE_UNKNOWN`. Definite refusals keep their own
+  codes, and only an unknown outcome is `UNAVAILABLE`.
+- **Contract pin:** `@we-the-rebel-alliance/plugin-contract` v0.0.0-beta, commit `78e3b630da527a181959529001963477ddd046ba`.
+- **Skills and docs.** Skill descriptions and examples name the two spend actions, the seven local reads, explicit
+  provider transfer and the final refusal rule; generated docs and the presentation copy are refreshed.
+
 ## 0.0.14 (2026-12-21)
 
 Wave 4: both sends become preview-then-commit actions, with host-signed grants and the actions declared in the manifest.
@@ -18,7 +55,7 @@ Wave 4: both sends become preview-then-commit actions, with host-signed grants a
   cannot drift. `npm run fixtures` records it and `npm run manifest:actions` writes the actions from the handler schemas.
 - **The tampered-request test uses a schema-valid field type.** `test/unit/actions.test.ts` now names `type: "text"` in
   its drifted request, so the call passes schema parsing and reaches the task digest check that answers `PLAN_INVALID`.
-- **The contract moves to `v0.0.0-beta`.** The plugin pins `plugin-contract` v0.0.0-beta, commit `06404083bb6a9f201e05c95410afefcbee0ca570`, and
+- **The contract moves to `v0.0.0-beta`.** The plugin pins `plugin-contract` v0.0.0-beta, commit `78e3b630da527a181959529001963477ddd046ba`, and
   records the claim contract with the four project-scoped `resourceToken` cases that a plugin declaring
   `audiences: ["models"]` needs: bound-project success, an unconfirmed project, a revoked membership, and a call with
   no project. The recording is the recorder's own answer, and the `NOTICE` names the contract's new version.
@@ -35,10 +72,10 @@ Wave 4: both sends become preview-then-commit actions, with host-signed grants a
 
 ## 0.0.11 (2026-12-19)
 
-Routes extraction and decisions through a self-hosted Models gateway, adds `fieldSets`, verifies evidence spans exactly
+Sends extraction and decisions through a self-hosted Models gateway, adds `fieldSets`, verifies evidence spans exactly
 and applies the exact 95% Clopper-Pearson gate.
 
-- **Models routing.** `extract` and `decide` call the Models gateway at `POST /v1/chat/completions` and
+- **Models gateway.** `extract` and `decide` call the Models gateway at `POST /v1/chat/completions` and
   `POST /v1/systemone`, and resolve one Models credential per account through `resourceToken("models")`. The gateway
   origin comes from `gatewayUrl` (or its `modelsUrl` alias) or a per-alias profile override.
 - **`fieldSets`.** Versioned field sets, from inline fields or a JSON data file path, may be named by `extract` in place
@@ -105,20 +142,20 @@ plugin declares changed.
   answers over RPC on OpenCode 2.4.1 instead of failing with `rpc.invalid_output`, and it writes `none` rather than an em
   dash in the generated tables. `dist/index.js` is rebuilt from it.
 - **The wave, unchanged.** The `status`, `probe`, `capabilities`, `plan`, `extract` and `decide` methods, the one
-  `account` bus event, the per-alias OpenCode integrations with their own OpenRouter keys, and the contract's generated
+  `account` bus event, the per-alias OpenCode integrations with their own provider keys, and the contract's generated
   access rules all stay as `0.0.0` shipped them. The package is private and publishes nothing to npm.
 
 ## 0.0.0 (2026-12-06)
 
-The first release of `inference` on plugin-contract v0. It sends supplied text, a local file or an artifact to
-OpenRouter's alpha Extractions and Decisions APIs and keeps every nullable value, evidence span, probability, refusal,
+The first release of `inference` on plugin-contract v0. It sends supplied text, a local file or an artifact to the
+provider's alpha Extractions and Decisions APIs and keeps every nullable value, evidence span, probability, refusal,
 coverage and cost in the result.
 
 - **Capability manifest.** `status`, `probe`, `capabilities`, `plan`, `extract` and `decide`; one `account` bus event;
   no sources, actions or pass-through MCP tools. The package has no runtime dependency, and `dist/` is committed so a
   release tag installs with no build.
 - **Accounts.** One OpenCode integration per alias (`inference` for the default, `inference-<alias>` otherwise), each
-  with its own OpenRouter key, journal and permission resources. `extract`, `decide` and `probe` take `account`; the
+  with its own provider key, journal and permission resources. `extract`, `decide` and `probe` take `account`; the
   default is one account.
 - **Access.** The contract's `access` module generates every agent's rules from each method's class: the four reads
   always run, and `extract` and `decide` follow `all`, `ask-changes` or `read-only`.
