@@ -24,7 +24,7 @@
     ],
     "status": {
       "name": "inference",
-      "version": "0.0.0-beta.1",
+      "version": "0.0.0-beta.2",
       "host": {
         "version": "2.6.7",
         "range": "2.6.7",
@@ -45,7 +45,7 @@
         }
       ],
       "unguardedAgents": [],
-      "nextStep": "Sign in to the account that needs it, then read status again."
+      "nextStep": "Open /connect, choose Inference (work) and sign in, or run: opencode auth login inference-work"
     }
   },
   "rpc": {

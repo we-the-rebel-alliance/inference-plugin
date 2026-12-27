@@ -137,7 +137,7 @@ export async function buildFixture(preview: (method: "plan_extract" | "plan_deci
           { alias: "personal", state: "needs_sign_in", reason: "Not signed in yet." },
         ],
         unguardedAgents: [],
-        nextStep: "Sign in to the account that needs it, then read status again.",
+        nextStep: "Open /connect, choose Inference (work) and sign in, or run: opencode auth login inference-work",
       },
     },
     rpc: { inputs: { plan_extract: PREVIEW_INPUTS.plan_extract, plan_decide: PREVIEW_INPUTS.plan_decide } },
