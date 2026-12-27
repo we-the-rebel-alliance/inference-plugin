@@ -75,9 +75,9 @@ sessions, can be used at once, one per alias.
 - **Publishes:** a GitHub Release for each release tag, not an npm package: the tarball
   `we-the-rebel-alliance-inference-plugin-<version>.tgz` for `@we-the-rebel-alliance/inference-plugin`, with capability
   manifest version 2 and result `schemaVersion` 1; `conformance.json`, the plugin-contract v0 conformance report; and
-  `SHA256SUMS`, the checksums of both files. `v0.0.0-beta` is a beta release for OpenCode 2.6.7.
-- **Consumes:** plugin-contract v0.0.0-beta.1 at commit `db6f0b6c3d407022e0ec8527df9063589a33fc10`, pinned in
-  `package.json` to `git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta.1` and in
+  `SHA256SUMS`, the checksums of both files. `v0.0.0-beta.1` is a beta release for OpenCode 2.6.7.
+- **Consumes:** plugin-contract v0.0.0-beta.2 at commit `e6eb2d0715665d27fbe5f921171c5de224d2c3bd`, pinned in
+  `package.json` to `git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta.2` and in
   `package-lock.json` to that commit; OpenCode's `@opencode/plugin` 2.6.7 API (other versions start and `status`
   reports them as untested; only a missing host API refuses); and the Models gateway at
   `POST /v1/chat/completions` and `POST /v1/systemone`, at wire revisions `models-chat-extraction-2026-12-18.1` and
@@ -89,7 +89,7 @@ sessions, can be used at once, one per alias.
 
 Hosts can load `./package.json` and `./presentation.v1.json` from the installed package without starting the plugin.
 Use `./icon.svg`, `./icon-128.png` or `./icon-256.png` for the plugin. Supply your own product name, logo and theme through
-[the presentation API](https://github.com/we-the-rebel-alliance/plugin-contract/blob/v0.0.0-beta.1/docs/reference/presentation.md).
+[the presentation API](https://github.com/we-the-rebel-alliance/plugin-contract/blob/v0.0.0-beta.2/docs/reference/presentation.md).
 The host chooses an available account method and verifies the selected account after approval.
 The package includes an original plugin mark and two PNG sizes rendered from that SVG.
 
@@ -121,7 +121,7 @@ The package includes an original plugin mark and two PNG sizes rendered from tha
 ## 30-second start
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.0-beta
+opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.0-beta.1
 
 # open OpenCode, run /connect, choose Inference, and sign in or paste a Models gateway
 # credential (or configure a host resource-token bridge); then ask for a field, for example:

@@ -12,7 +12,7 @@ const lock = JSON.parse(read("package-lock.json"))
 test("package.json and package-lock.json name the same version", () => {
   assert.equal(lock.version, pkg.version)
   assert.equal(lock.packages[""].version, pkg.version)
-  assert.match(pkg.version, /^\d+\.\d+\.\d+(?:-beta)?$/)
+  assert.match(pkg.version, /^\d+\.\d+\.\d+(?:-beta(?:\.\d+)?)?$/)
 })
 
 // Only executable exports should be imported. The manifest, presentation and icons are static data.
