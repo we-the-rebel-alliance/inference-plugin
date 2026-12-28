@@ -2,6 +2,10 @@
 
 The release line starts at `v0.0.0`. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.0.0-beta.3 (2026-12-28)
+
+- **Contract:** moves to `plugin-contract` v0.0.0-beta.6, commit `c8fbd1b6d9af4bdb8459ef82f6979051c16aed23`.
+
 ## 0.0.0-beta.2 (2026-12-27)
 
 - **Contract:** moves to `plugin-contract` v0.0.0-beta.3, commit `adf52f959f68bab604d8a28c457f7d60a1517986`.

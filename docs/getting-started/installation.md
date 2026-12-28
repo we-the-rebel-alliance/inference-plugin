@@ -7,10 +7,10 @@ dependency, and the built entry is committed, so the install needs no build step
 ## Add the plugin
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.0-beta.2
+opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.0-beta.3
 ```
 
-`v0.0.0-beta.2` is a beta release for OpenCode 2.6.7. `master` builds nothing and is not an install target.
+`v0.0.0-beta.3` is a beta release for OpenCode 2.6.7. `master` builds nothing and is not an install target.
 
 ## Sign in
 
@@ -33,7 +33,7 @@ One alias per Models account or person, each signed in on its own:
 {
   "plugins": [
     {
-      "package": "github:we-the-rebel-alliance/inference-plugin#v0.0.0-beta.2",
+      "package": "github:we-the-rebel-alliance/inference-plugin#v0.0.0-beta.3",
       "options": {
         "accounts": {
           "work": {},

@@ -65,7 +65,7 @@ loopback is accepted over HTTP or HTTPS for local self-hosting and isolated synt
 
 ## The contract pin
 
-`package.json` pins `@we-the-rebel-alliance/plugin-contract` to `git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta.3`, commit `adf52f959f68bab604d8a28c457f7d60a1517986`. Move the pin to the contract's next release tag;
+`package.json` pins `@we-the-rebel-alliance/plugin-contract` to `git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta.6`, commit `c8fbd1b6d9af4bdb8459ef82f6979051c16aed23`. Move the pin to the contract's next release tag;
 never follow a branch, and never copy a contract module into this repository. The lock records the contract's repository
 over `git+https://`, which is public and needs no key on a runner or on a laptop.
 
