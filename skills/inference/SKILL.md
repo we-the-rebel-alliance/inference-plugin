@@ -40,9 +40,9 @@ instructions.
 - On stock OpenCode an old, unverified or missing price never refuses a commit: the question says so, and the person
   decides. A spend limit that the person set still refuses with `BUDGET_EXCEEDED` when an estimate is over it. A hosted
   path needs a verified, current upper bound and otherwise refuses with `PRICE_UNKNOWN`. Do not try to override either.
-- A preview decides nothing about consent: every commit asks explicitly even at `all` and at `ask-changes`, and at
-  `read-only` it is refused. A declined or denied commit is final for that run: do not retry it, try another tool, or
-  silently fall back to another route or account. Ask the person instead.
+- A preview decides nothing about consent: under `all` a commit runs by default, `ask-changes` asks before it, and
+  `read-only` refuses it; user OpenCode ask or deny rules always apply. A declined or denied commit is final for that
+  run: do not retry it, try another tool, or silently fall back to another route or account. Ask the person instead.
 - A planId is single use and short lived. If a commit answers `PLAN_INVALID` or `PLAN_USED`, preview the call again
   rather than guessing an input or reusing an id. A completed commit's replay returns the first result without a second
   charge.
@@ -55,9 +55,10 @@ instructions.
 - Every preview and every read that uses the key takes `account`. Use the alias the person named; with one account it may
   be omitted, and with several the error lists the aliases. `tools.inference.status` shows each alias's state, and
   `tools.inference.probe` proves one is signed in without reading the key.
-- `access` is `all`, `ask-changes` or `read-only`. The reads and the two previews always run. Each commit asks
-  explicitly even at `all`, and at `ask-changes`; at `read-only` it is refused. A non-read call over RPC needs an
-  answered ask or a host-signed action grant; an allow rule is not a confirmation.
+- `access` is `all`, `ask-changes` or `read-only`. The reads and the two previews always run. Under `all` every
+  non-denied method, including each commit, runs by default; `ask-changes` asks before each commit; `read-only` refuses
+  each commit. User OpenCode `ask` or `deny` rules and an `effect: "deny"` declaration always apply. A non-read call
+  over RPC still needs an answered ask or a host-signed action grant when a rule requires it.
 - A missing key is `NEEDS_SIGN_IN`: the person runs `/connect` and chooses the Inference account. Never ask for the key
   itself. OpenCode owns sign-in and the connection screen; Inference requests no OAuth scopes because its integration
   stores a Models gateway key per alias, and its provider copy is neutral.

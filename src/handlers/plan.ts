@@ -11,7 +11,7 @@ import { PLAN_INPUT, PLAN_OUTPUT_SCHEMA } from "./schemas.js"
 // It never opens a file, uploads, calls a provider or spends, and its answer is not a permission.
 
 const DESCRIPTION =
-  "Plan an extract, decide or read call locally: { task, input }. Returns the route, exclusions, preparation, destination, quote, coverage, review and unknowns. Nothing is read, sent or spent. Stock OpenCode asks fresh on an unknown price; hosted paths need a verified bound."
+  "Plan an extract, decide or read call locally: { task, input }. Returns the route, exclusions, preparation, destination, quote, coverage, review and unknowns. Nothing is read, sent or spent. Stock OpenCode discloses an unknown price; hosted paths need a verified bound."
 
 export function planHandler(deps: HandlerDeps): MethodHandler {
   return {

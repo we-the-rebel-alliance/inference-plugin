@@ -1,6 +1,6 @@
 {
   "name": "@we-the-rebel-alliance/inference-plugin",
-  "version": "0.0.0-beta.3",
+  "version": "0.0.15",
   "private": true,
   "description": "Typed extraction and bounded decisions with evidence for an agent, planned locally and sent through Models",
   "keywords": [
@@ -82,7 +82,7 @@
         "access": {
           "default": "all",
           "title": "Access",
-          "description": "How much the plugin's methods may do without asking.",
+          "description": "How much the plugin's methods may do without asking: all allows every non-denied method, ask-changes asks before mutating methods, and read-only denies mutating methods. User OpenCode rules still apply.",
           "type": "string",
           "enum": [
             "all",
@@ -261,17 +261,17 @@
             "requirePricedRoute": {
               "type": "boolean",
               "title": "Require priced route",
-              "description": "Accepted for compatibility; every commit asks for confirmation before spending."
+              "description": "Accepted for compatibility; hosted paths require a verified exact price bound."
             },
             "requireUpperBound": {
               "type": "boolean",
               "title": "Require upper bound",
-              "description": "Accepted for compatibility; every commit asks for confirmation before spending."
+              "description": "Accepted for compatibility; hosted paths require a verified exact price bound."
             }
           },
           "additionalProperties": false,
           "title": "Spend",
-          "description": "The spend caps. Finite defaults apply unless set to null; setting all three to null removes the local caps. Every commit asks for confirmation before spending."
+          "description": "The spend caps. Finite defaults apply unless set to null; setting all three to null removes the local caps. Commits follow the access level and these caps."
         },
         "data": {
           "type": "object",
@@ -1097,7 +1097,7 @@
       },
       "plan": {
         "class": "read",
-        "description": "Plan an extract, decide or read call locally: { task, input }. Returns the route, exclusions, preparation, destination, quote, coverage, review and unknowns. Nothing is read, sent or spent. Stock OpenCode asks fresh on an unknown price; hosted paths need a verified bound.",
+        "description": "Plan an extract, decide or read call locally: { task, input }. Returns the route, exclusions, preparation, destination, quote, coverage, review and unknowns. Nothing is read, sent or spent. Stock OpenCode discloses an unknown price; hosted paths need a verified bound.",
         "input": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -1125,7 +1125,7 @@
       },
       "plan_extract": {
         "class": "read",
-        "description": "Preview an extraction without reading, sending or spending: profile or model, source, fields or fieldSet. Returns the planId, model, destination, quote, digest, coverage, review and refusal reasons; changes disclose the transfer and charge. Stock OpenCode asks fresh with an unknown price.",
+        "description": "Preview an extraction locally: profile or model, source, fields or fieldSet. Returns the planId, model, destination, quote, digest, coverage, review and refusal reasons; changes disclose the transfer and charge. Stock OpenCode discloses an unknown price; hosted paths need a verified bound.",
         "input": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -2168,7 +2168,7 @@
       },
       "commit_extract": {
         "class": "send",
-        "description": "Commit an extraction preview by planId. Revalidates the request and all configured caps before sending; missing or contradictory usage stays uncertain. Transfers source off this machine to Models chat completions; asks fresh on stock OpenCode, returns fields, evidence, review and usage.",
+        "description": "Commit an extraction preview by planId. Revalidates the request and all configured caps before sending; missing or contradictory usage stays uncertain. Transfers source off this machine to Models chat completions; follows the access level and returns fields, evidence, review and usage.",
         "input": {
           "type": "object",
           "properties": {
@@ -2186,12 +2186,11 @@
         "operations": [
           "models.chat"
         ],
-        "commits": "plan_extract",
-        "effect": "ask"
+        "commits": "plan_extract"
       },
       "plan_decide": {
         "class": "read",
-        "description": "Preview a decision without reading, sending or spending: profile or model, source, questions or questionSet. Returns the planId, model, destination, quote, digest, coverage, review and refusal reasons; changes disclose the transfer and charge. Stock OpenCode asks fresh with an unknown price.",
+        "description": "Preview a decision locally: profile or model, source, questions or questionSet. Returns the planId, model, destination, quote, digest, coverage, review and refusal reasons; changes disclose the transfer and charge. Stock OpenCode discloses an unknown price; hosted paths need a verified bound.",
         "input": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -3114,7 +3113,7 @@
       },
       "commit_decide": {
         "class": "send",
-        "description": "Commit a decision preview by planId. Revalidates the request and all configured caps before sending; missing or contradictory usage stays uncertain. Transfers source off this machine to Models System One; asks fresh on stock OpenCode, returns probabilities, acceptance, review and usage.",
+        "description": "Commit a decision preview by planId. Revalidates the request and all configured caps before sending; missing or contradictory usage stays uncertain. Transfers source off this machine to Models System One; follows the access level and returns probabilities, acceptance, review and usage.",
         "input": {
           "type": "object",
           "properties": {
@@ -3132,8 +3131,7 @@
         "operations": [
           "models.systemone"
         ],
-        "commits": "plan_decide",
-        "effect": "ask"
+        "commits": "plan_decide"
       }
     },
     "sources": [],
@@ -3141,7 +3139,7 @@
       {
         "id": "inference.extract",
         "title": "Extract fields",
-        "description": "Transfer the supplied source content off this machine to Models chat completions for named typed fields, charged to the account: stock OpenCode discloses an unknown price and asks fresh; hosted paths need a verified exact bound.",
+        "description": "Transfer the supplied source content off this machine to Models chat completions for named typed fields, charged to the account: stock OpenCode discloses an unknown price; ask-changes or a user ask rule asks before spending, and hosted paths need a verified exact bound.",
         "reversible": false,
         "effects": [
           "spend"
@@ -5417,7 +5415,7 @@
       {
         "id": "inference.decide",
         "title": "Decide questions",
-        "description": "Transfer the supplied source content off this machine to Models System One for bounded questions, charged to the account: stock OpenCode discloses an unknown price and asks fresh; hosted paths need a verified exact bound.",
+        "description": "Transfer the supplied source content off this machine to Models System One for bounded questions, charged to the account: stock OpenCode discloses an unknown price; ask-changes or a user ask rule asks before spending, and hosted paths need a verified exact bound.",
         "reversible": false,
         "effects": [
           "spend"
@@ -7488,7 +7486,7 @@
     "@opentui/core": "0.8.0",
     "@opentui/solid": "0.8.0",
     "@types/bun": "1.4.4",
-    "@we-the-rebel-alliance/plugin-contract": "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta.6",
+    "@we-the-rebel-alliance/plugin-contract": "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.8.3",
     "babel-preset-solid": "1.9.16",
     "esbuild": "0.28.2",
     "solid-js": "1.9.16",

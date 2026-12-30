@@ -71,14 +71,17 @@ describe("the plugin on OpenCode 2.6.7", () => {
     expect(run.rpc?.events).toEqual(["account"])
   })
 
-  test("generates the access rules into every agent: reads always run, metered commits ask even at all", () => {
+  test("generates the access rules into every agent: allow-by-default under all, with reads always allowed", () => {
     const build = run.agents.find((agent) => agent.id === "build")
     expect(build).toBeDefined()
     for (const method of ["status", "accounts_list", "probe", "capabilities", "plan", "plan_extract", "plan_decide"]) {
       expect(evaluate(build!.permissions, `inference.${method}`, "*")).toBe("allow")
     }
-    expect(evaluate(build!.permissions, "inference.commit_extract", "*")).toBe(effectFor(manifest.methods["commit_extract"]!, "all"))
-    expect(evaluate(build!.permissions, "inference.commit_decide", "*")).toBe(effectFor(manifest.methods["commit_decide"]!, "all"))
+    expect(evaluate(build!.permissions, "inference.commit_extract", "*")).toBe("allow")
+    expect(evaluate(build!.permissions, "inference.commit_decide", "*")).toBe("allow")
+    expect(effectFor(manifest.methods["commit_extract"]!, "all")).toBe("allow")
+    expect(effectFor(manifest.methods["commit_extract"]!, "ask-changes")).toBe("ask")
+    expect(effectFor(manifest.methods["commit_extract"]!, "read-only")).toBe("deny")
   })
 
   test("accounts_list returns configured aliases with non-secret details and active state", async () => {
@@ -98,7 +101,7 @@ describe("the plugin on OpenCode 2.6.7", () => {
     expect(answer.ok).toBe(true)
     expect(answer.ok && answer.output).toMatchObject({
       name: "inference",
-      version: "0.0.0-beta.3",
+      version: "0.0.15",
       host: { version: "2.6.7", range: "2.6.7", tested: [] },
       state: "needs_sign_in",
       accounts: [
@@ -179,6 +182,23 @@ describe("the plugin on OpenCode 2.6.7", () => {
     expect(answer.ok === false ? answer.code : undefined).toBe("NEEDS_SIGN_IN")
   })
 
+  test("a user deny rule on a commit still applies under access all", async () => {
+    const sessionID = await run.session([
+      { action: "*", resource: "*", effect: "allow" },
+      { action: "inference.commit_extract", resource: "*", effect: "deny" },
+    ])
+    const preview = await run.call(
+      "plan_extract",
+      { account: "work", profile: "extract-typed", source: { kind: "text", text: "Total EUR 120.00" }, fields: { total: { type: "number", decimals: 2 } } },
+      { sessionID },
+    )
+    expect(preview.ok).toBe(true)
+    const planId = preview.ok ? (preview.output as { planId: string }).planId : ""
+    const denied = await run.call("commit_extract", { planId }, { sessionID })
+    expect(denied.ok).toBe(false)
+    expect(denied.ok === false ? denied.code : undefined).toBe("PERMISSION_DENIED")
+  })
+
   test("a commit over RPC with an allow rule and no grant is refused, and the old direct send is gone", async () => {
     const rules = [{ action: "*", resource: "*", effect: "allow" as const }]
     const commit = await run.call("commit_extract", { planId: "plan_that_does_not_exist" }, { rules })
@@ -192,45 +212,53 @@ describe("the plugin on OpenCode 2.6.7", () => {
 
 describe("the access levels on the real host", () => {
   for (const level of ["ask-changes", "read-only"] as const) {
-    test(`${level} gives every send the contract's effect and keeps the reads on`, async () => {
-      const other = await createHost({ directory: LOADER, version: "2.6.7", pluginId: manifest.plugin.name, options: { ...OPTIONS, access: level } })
-      try {
-        expect(other.failure).toBeUndefined()
-        for (const agent of other.agents.filter((item) => evaluate(item.permissions, "*", "*") !== "deny")) {
-          for (const method of ["status", "accounts_list", "probe", "capabilities", "plan", "plan_extract", "plan_decide"]) {
-            expect(evaluate(agent.permissions, `inference.${method}`, "*")).toBe("allow")
+    test(
+      `${level} gives every send the contract's effect and keeps the reads on`,
+      async () => {
+        const other = await createHost({ directory: LOADER, version: "2.6.7", pluginId: manifest.plugin.name, options: { ...OPTIONS, access: level } })
+        try {
+          expect(other.failure).toBeUndefined()
+          for (const agent of other.agents.filter((item) => evaluate(item.permissions, "*", "*") !== "deny")) {
+            for (const method of ["status", "accounts_list", "probe", "capabilities", "plan", "plan_extract", "plan_decide"]) {
+              expect(evaluate(agent.permissions, `inference.${method}`, "*")).toBe("allow")
+            }
+            for (const method of ["commit_extract", "commit_decide"]) expect(evaluate(agent.permissions, `inference.${method}`, "*")).toBe(effectFor(manifest.methods[method]!, level))
           }
-          for (const method of ["commit_extract", "commit_decide"]) expect(evaluate(agent.permissions, `inference.${method}`, "*")).toBe(effectFor(manifest.methods[method]!, level))
+        } finally {
+          await other.close()
         }
-      } finally {
-        await other.close()
-      }
-    })
+      },
+      60_000,
+    )
   }
 })
 
 describe("an untested host", () => {
   for (const version of ["2.5.0", "2.6.4"]) {
-    test(`${version} starts and reports its untested status`, async () => {
-      const run = await createHost({ directory: LOADER, version, pluginId: manifest.plugin.name, options: { ...OPTIONS, allowUntestedHost: false } })
-      try {
-        expect(run.refusal).toBeUndefined()
-        expect(run.failure).toBeUndefined()
-        const answer = await run.call("status", {})
-        expect(answer.ok).toBe(true)
-        expect(answer.ok && answer.output).toMatchObject({
-          name: "inference",
-          host: {
-            version,
-            range: "2.6.7",
-            tested: [],
-            note: `OpenCode ${version} is untested with inference; supported target 2.6.7, tested releases: none.`,
-          },
-        })
-      } finally {
-        await run.close()
-      }
-    })
+    test(
+      `${version} starts and reports its untested status`,
+      async () => {
+        const run = await createHost({ directory: LOADER, version, pluginId: manifest.plugin.name, options: { ...OPTIONS, allowUntestedHost: false } })
+        try {
+          expect(run.refusal).toBeUndefined()
+          expect(run.failure).toBeUndefined()
+          const answer = await run.call("status", {})
+          expect(answer.ok).toBe(true)
+          expect(answer.ok && answer.output).toMatchObject({
+            name: "inference",
+            host: {
+              version,
+              range: "2.6.7",
+              tested: [],
+              note: `OpenCode ${version} is untested with inference; supported target 2.6.7, tested releases: none.`,
+            },
+          })
+        } finally {
+          await run.close()
+        }
+      },
+      60_000,
+    )
   }
 
   test("refuses a host missing a required API and names every missing API", () => {

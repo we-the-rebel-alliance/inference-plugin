@@ -11,8 +11,9 @@ Report a vulnerability privately through GitHub's security advisories for this r
   `probe` read only the connection's presence and status, never the key; a preview reads no file, because it answers a plan rather than the call.
 - `commit_extract` and `commit_decide` transfer what the call supplies (text, a local file's bytes, or an artifact's
   file) off this machine to the configured Models gateway, on an enabled, verified route only, after the preview's
-  `changes` disclose the configured gateway host and origin, provider, model, API route, account and charge, and an
-  explicit confirmation is given even at `access: "all"`. The gateway is the HTTPS origin set in the
+  `changes` disclose the configured gateway host and origin, provider, model, API route, account and charge. Under
+  `access: "all"` a commit runs by default; `ask-changes` asks before it, `read-only` denies it, and user OpenCode
+  `ask` or `deny` rules always apply. The gateway is the HTTPS origin set in the
   plugin options; http origins on other machines and origins carrying credentials are refused. Only the exact loopback hosts `127.0.0.1`, `localhost` and `[::1]` are accepted over HTTP, for
   local self-hosting and isolated tests. A route whose canary did not pass for the adapter's wire revision refuses
   before reading a file, resolving the credential or sending. A refusal, denial or failure never silently falls back to
@@ -68,7 +69,7 @@ Separately from that journal, `register` keeps each action preview and its resul
 `opencode/plugin-data/inference/execution.sqlite` in the person's data folder (`$XDG_DATA_HOME`, otherwise
 `~/.local/share`), readable only by that account. It holds the whole preview, with supplied text and paths and whatever
 the question shortens, and no sign-in token or key. A plan stays valid for 15 minutes, including after a restart, and
-committing it asks as always; a preview's content is deleted when its commit ends, or at the next preview or start after
+committing it follows the access level; a preview's content is deleted when its commit ends, or at the next preview or start after
 its 15 minutes if nobody commits it; its ids and times and the answer of a successful commit stay for at least seven
 days, and a commit with an unknown outcome stays on record without the content, so nothing is sent twice.
 

@@ -24,7 +24,7 @@
     ],
     "status": {
       "name": "inference",
-      "version": "0.0.0-beta.3",
+      "version": "0.0.15",
       "host": {
         "version": "2.6.7",
         "range": "2.6.7",
@@ -137,7 +137,7 @@
             "The text source of 32 bytes.",
             "Transfer the supplied source content off this machine to the configured gateway host 127.0.0.1 (http://127.0.0.1:8080) using models POST /v1/chat/completions for deepseek-v4.1-flash, as work, and charge that account.",
             "Ask for 1 field.",
-            "The price is unknown: Models pricing is documentation-derived and unverified, so every commit asks for confirmation before charging work with a fresh confirmation question.",
+            "The price is unknown: Models pricing is documentation-derived and unverified, so a commit may charge work an unquoted amount and follows the access level before it runs.",
             "Under review-first-v1 the result is likely reviewed (CALIBRATION_UNAVAILABLE)."
           ],
           "cost": {
@@ -278,7 +278,7 @@
             "The text source of 13 bytes.",
             "Transfer the supplied source content off this machine to the configured gateway host 127.0.0.1 (http://127.0.0.1:8080) using models POST /v1/systemone for jev-1.14, as work, and charge that account.",
             "Ask for 1 question.",
-            "The price is unknown: Models pricing is documentation-derived and unverified, so every commit asks for confirmation before charging work with a fresh confirmation question.",
+            "The price is unknown: Models pricing is documentation-derived and unverified, so a commit may charge work an unquoted amount and follows the access level before it runs.",
             "Under review-first-v1 the result is likely reviewed (CALIBRATION_UNAVAILABLE)."
           ],
           "cost": {

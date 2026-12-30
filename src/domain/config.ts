@@ -49,7 +49,7 @@ export const AccountProfileSchema = z.strictObject({
 
 /** Every option the plugin reads, including the accounts map the contract module owns. */
 export const Options = z.strictObject({
-  access: z.enum(ACCESS_LEVELS).default(DEFAULTS.access).meta({ title: "Access" }).describe("How much the plugin's methods may do without asking."),
+  access: z.enum(ACCESS_LEVELS).default(DEFAULTS.access).meta({ title: "Access" }).describe("How much the plugin's methods may do without asking: all allows every non-denied method, ask-changes asks before mutating methods, and read-only denies mutating methods. User OpenCode rules still apply."),
   accounts: z
     .record(z.string(), AccountProfileSchema)
     .meta({ title: "Accounts" })
@@ -89,12 +89,12 @@ export const Options = z.strictObject({
       requestUsd: Decimal.nullable().default(DEFAULTS.spend.requestUsd).meta({ title: "Per-request limit" }).describe("The most one call may reserve, in USD; null for no limit on this scope."),
       sessionUsd: Decimal.nullable().default(DEFAULTS.spend.sessionUsd).meta({ title: "Session limit" }).describe("The most one session may spend, in USD; null for no limit on this scope."),
       rolling24hUsd: Decimal.nullable().default(DEFAULTS.spend.rolling24hUsd).meta({ title: "Rolling 24 hour limit" }).describe("The most any rolling 24 hours may spend, in USD; null for no limit on this scope."),
-      requirePricedRoute: z.boolean().meta({ title: "Require priced route" }).describe("Accepted for compatibility; every commit asks for confirmation before spending.").optional(),
-      requireUpperBound: z.boolean().meta({ title: "Require upper bound" }).describe("Accepted for compatibility; every commit asks for confirmation before spending.").optional(),
+      requirePricedRoute: z.boolean().meta({ title: "Require priced route" }).describe("Accepted for compatibility; hosted paths require a verified exact price bound.").optional(),
+      requireUpperBound: z.boolean().meta({ title: "Require upper bound" }).describe("Accepted for compatibility; hosted paths require a verified exact price bound.").optional(),
     })
     .partial()
     .meta({ title: "Spend" })
-    .describe("The spend caps. Finite defaults apply unless set to null; setting all three to null removes the local caps. Every commit asks for confirmation before spending.")
+    .describe("The spend caps. Finite defaults apply unless set to null; setting all three to null removes the local caps. Commits follow the access level and these caps.")
     .optional(),
   data: z
     .strictObject({

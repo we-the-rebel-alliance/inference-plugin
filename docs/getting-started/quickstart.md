@@ -88,7 +88,8 @@ permission. See [Decisions](../guides/decisions.md).
 
 The reads are `status`, `accounts_list`, `probe`, `capabilities` and `plan`; the two previews, `plan_extract` and
 `plan_decide`, run at every level too, because they send nothing. The two commits are `commit_extract` and
-`commit_decide`. See [Configuration](../configuration.md) for the level and the spend caps.
+`commit_decide`. Under the default `all` level a commit runs without a forced prompt; user OpenCode `ask` or `deny`
+rules always apply. See [Configuration](../configuration.md) for the level and the spend caps.
 
 ## Next
 

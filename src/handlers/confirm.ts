@@ -38,10 +38,10 @@ export function confirmSentences(
   const quoteSentence =
     authority === "plugin-local"
       ? plan.quote.kind === "unavailable"
-        ? one(`The price is unknown (no price estimate is available at preview), so every commit asks for confirmation before charging ${account}.`)
+        ? one(`The price is unknown (no price estimate is available at preview), so a commit may charge ${account} an unquoted amount and follows the access level before it runs.`)
         : plan.quote.freshness.stale
-          ? one(`The price is unknown (price list is old: last reviewed ${plan.quote.freshness.reviewedOn}, ${plan.quote.freshness.ageDays} days ago, and unverified), so every commit asks for confirmation before charging ${account}.`)
-          : one(`The price is unknown: Models pricing is documentation-derived and unverified, so every commit asks for confirmation before charging ${account} with a fresh confirmation question.`)
+          ? one(`The price is unknown (price list is old: last reviewed ${plan.quote.freshness.reviewedOn}, ${plan.quote.freshness.ageDays} days ago, and unverified), so a commit may charge ${account} an unquoted amount and follows the access level before it runs.`)
+          : one(`The price is unknown: Models pricing is documentation-derived and unverified, so a commit may charge ${account} an unquoted amount and follows the access level before it runs.`)
       : one(QUOTE[plan.quote.kind](plan.quote))
   const sentences = [
     sourceSentence,

@@ -6,7 +6,7 @@ an invalid option is refused with `OPTIONS_INVALID` and every offending key name
 <!-- generated:configuration -->
 | Option | Type | Default | Description |
 |---|---|---|---|
-| `access` | `all` \| `ask-changes` \| `read-only` | `"all"` | How much the plugin's methods may do without asking. |
+| `access` | `all` \| `ask-changes` \| `read-only` | `"all"` | How much the plugin's methods may do without asking: all allows every non-denied method, ask-changes asks before mutating methods, and read-only denies mutating methods. User OpenCode rules still apply. |
 | `accounts` | object | none | One profile per account alias; the sign-in or host resource token holds the Models credential for that alias. |
 | `allowUntestedHost` | boolean | `false` | Accepted and has no effect. The plugin starts on any OpenCode version; status reports versions other than 2.6.7 as untested. |
 | `gatewayUrl` | string | none | The Models gateway origin: any https origin, or a loopback http or https address for local self-hosting and tests. Defaults to the local bare-metal Models address. |
@@ -15,7 +15,7 @@ an invalid option is refused with `OPTIONS_INVALID` and every offending key name
 | `modules` | object | none | Which operations are on. understanding is reserved and has no method in this version. |
 | `profiles` | object | none | Task profiles, each naming a reviewed model. Setting it replaces the built-in profiles. |
 | `limits` | object | none | The trusted limits a method input can only lower. |
-| `spend` | object | none | The spend caps. Finite defaults apply unless set to null; setting all three to null removes the local caps. Every commit asks for confirmation before spending. |
+| `spend` | object | none | The spend caps. Finite defaults apply unless set to null; setting all three to null removes the local caps. Commits follow the access level and these caps. |
 | `data` | object | none | Data-handling options. The Models deployment enforces the allow_training: false floor for every call. |
 | `questionSets` | object | none | Versioned question sets, by name, that decide may use instead of inline questions. |
 | `fieldSets` | object | none | Versioned field sets, by name, from inline fields or a JSON data file path, that extract may use instead of inline fields. |
@@ -27,10 +27,10 @@ an invalid option is refused with `OPTIONS_INVALID` and every offending key name
 One account, the defaults:
 
 ```json
-{ "plugins": ["github:we-the-rebel-alliance/inference-plugin#v0.0.0-beta.3"] }
+{ "plugins": ["github:we-the-rebel-alliance/inference-plugin#v0.0.15"] }
 ```
 
-`v0.0.0-beta.3` is a beta release for OpenCode 2.6.7.
+`v0.0.15` is the current release for OpenCode 2.6.7.
 
 Two accounts, asking before each send, with a per-call cap:
 
@@ -38,7 +38,7 @@ Two accounts, asking before each send, with a per-call cap:
 {
   "plugins": [
     [
-      "github:we-the-rebel-alliance/inference-plugin#v0.0.0-beta.3",
+      "github:we-the-rebel-alliance/inference-plugin#v0.0.15",
       {
         "access": "ask-changes",
         "accounts": { "work": {}, "personal": {} },
@@ -65,13 +65,13 @@ that fixture.
 
 ## `access`
 
-`all` (the default) runs reads without asking, but `commit_extract` and `commit_decide` still ask explicitly because
-both declare `effect: "ask"`. `ask-changes` runs every read and asks before each send. `read-only` runs every read and
-refuses every send. The free reads (`status`, `accounts_list`, `probe`, `capabilities`, `plan`, `plan_extract` and
-`plan_decide`) always run; `commit_extract` and `commit_decide` are the only methods that transfer content off this
-machine or charge, and each asks explicitly at `all` and `ask-changes` and is refused at `read-only`. The rules are
-generated into every agent's own permissions after its base allow, so a later rule of your own still decides one
-method. A declined confirmation is final for that run, and a refusal never falls back to another route or account.
+`all` (the default) allows every non-denied method without asking, including `commit_extract` and `commit_decide`.
+`ask-changes` runs every read and asks before each mutating method (the two commits). `read-only` runs every read and
+denies every mutating method. The free reads (`status`, `accounts_list`, `probe`, `capabilities`, `plan`,
+`plan_extract` and `plan_decide`) always run; `commit_extract` and `commit_decide` are the only methods that transfer
+content off this machine or charge. The rules are generated into every agent's own permissions, and user OpenCode
+`ask` or `deny` rules and a declared `effect: "deny"` always apply. A declined confirmation is final for that run, and
+a refusal never falls back to another route or account.
 
 ## `accounts`
 

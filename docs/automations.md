@@ -14,8 +14,9 @@ An OpenCode automation is the right place for recurring work that *calls* Infere
 - A scheduled job can run `tools.inference.plan` to see whether a route is still eligible, or preview with
   `tools.inference.plan_extract` and commit with `tools.inference.commit_extract` on a source it already has, under the
   automation session's own access rules.
-- A send is class `send` and carries `effect: "ask"`: it asks explicitly even at `access: "all"`, and an unattended run
-  that cannot answer is refused rather than silently allowed.
+- A send is class `send`: `access: "all"` allows it, `ask-changes` asks before it, and `read-only` denies it. User
+  OpenCode ask or deny rules still apply, so an unattended run under `ask-changes` that cannot answer is refused rather
+  than silently allowed.
 - Never schedule a retry of a paid call whose outcome is unknown (`SUBMISSION_UNKNOWN`, `DEADLINE_EXCEEDED` or
   `CANCELLED` after sending): the first call may already have been charged. Record its operation id
   and reconcile usage before any new attempt; this plugin exposes no operation-status lookup.

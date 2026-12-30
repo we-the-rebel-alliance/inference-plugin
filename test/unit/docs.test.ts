@@ -122,9 +122,9 @@ const LEGACY: [RegExp, string][] = [
 ]
 
 describe("the package", () => {
-  test("carries a valid v2 capabilities manifest, version 0.0.0-beta.3, the standard name and exports, and no runtime dependency", () => {
+  test("carries a valid v2 capabilities manifest, version 0.0.15, the standard name and exports, and no runtime dependency", () => {
     const { version, capabilities } = packageOf()
-    expect(version).toBe("0.0.0-beta.3")
+    expect(version).toBe("0.0.15")
     expect(capabilities.version).toBe(2)
     expect(checkManifest(capabilities)).toEqual({ ok: true, value: capabilities })
     const pkg = JSON.parse(read("package.json")) as Record<string, unknown> & {
@@ -177,11 +177,8 @@ describe("the package", () => {
       })
     }
     expect(Object.values(capabilities.methods).filter((method) => method.pinned === true)).toEqual([])
-    // The two metered commits ask explicitly even under access: all; reads and previews carry no effect override.
-    expect(Object.entries(capabilities.methods).filter(([, method]) => method.effect !== undefined).map(([name, method]) => [name, method.effect])).toEqual([
-      ["commit_extract", "ask"],
-      ["commit_decide", "ask"],
-    ])
+    // Allow-by-default permissions under access: all; no method carries a narrowing effect override.
+    expect(Object.entries(capabilities.methods).filter(([, method]) => method.effect !== undefined).map(([name, method]) => [name, method.effect])).toEqual([])
     expect(capabilities.egress).toBeUndefined()
   })
 
@@ -210,9 +207,9 @@ describe("the package", () => {
     expect(shape("probe")).toEqual({ class: "read", accounts: "optional" })
     // Each send is owned by an action: a preview that writes nothing, and a commit that takes only the planId.
     expect(shape("plan_extract")).toEqual({ class: "read", accounts: "optional", plans: true })
-    expect(shape("commit_extract")).toEqual({ class: "send", accounts: "none", commits: "plan_extract", operations: ["models.chat"], effect: "ask" })
+    expect(shape("commit_extract")).toEqual({ class: "send", accounts: "none", commits: "plan_extract", operations: ["models.chat"] })
     expect(shape("plan_decide")).toEqual({ class: "read", accounts: "optional", plans: true })
-    expect(shape("commit_decide")).toEqual({ class: "send", accounts: "none", commits: "plan_decide", operations: ["models.systemone"], effect: "ask" })
+    expect(shape("commit_decide")).toEqual({ class: "send", accounts: "none", commits: "plan_decide", operations: ["models.systemone"] })
     expect(capabilities.sources).toEqual([])
     expect(capabilities.events).toEqual({ account: {} })
     expect(Object.keys(capabilities.methods).filter((method) => method.startsWith("mcp:"))).toEqual([])
@@ -509,17 +506,18 @@ describe("the docs and the install path", () => {
     expect(found).toEqual([])
   })
 
-  test("install from the published v0.0.0-beta.3 release tag", () => {
+  test("install from the published v0.0.15 release tag", () => {
     const readme = read("README.md")
     const installation = read("docs/getting-started/installation.md")
     const { version } = packageOf()
-    expect(version).toBe("0.0.0-beta.3")
-    for (const page of [readme, installation]) expect(page).toContain("opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.0-beta.3")
+    expect(version).toBe("0.0.15")
+    for (const page of [readme, installation]) expect(page).toContain("opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.15")
     for (const page of ["README.md", "docs/getting-started/installation.md", "docs/reference/contract.md", "docs/development/release.md", "CHANGELOG.md"]) {
-      expect(read(page)).toContain("v0.0.0-beta.3")
+      expect(read(page)).toContain("v0.0.15")
       expect(read(page)).not.toMatch(/reserved for a separately approved release/i)
     }
     expect(`${readme}\n${installation}`).not.toMatch(/opencode plugin add github:we-the-rebel-alliance\/inference-plugin\s*$/m)
+    for (const page of ["README.md", ...pages("docs")]) expect({ page, stale: /#v0\.0\.0-beta/.test(read(page)) }).toEqual({ page, stale: false })
   })
 
   test("every install line names the package release tag only", () => {
@@ -530,14 +528,14 @@ describe("the docs and the install path", () => {
     )
     expect(found.length).toBeGreaterThan(0)
     expect(found.filter((entry) => entry.tag !== tag)).toEqual([])
-    expect(tag).toBe("v0.0.0-beta.3")
+    expect(tag).toBe("v0.0.15")
   })
 
   test("CHANGELOG keeps its release line clean: the newest section is the package version and no history is claimed", () => {
     const changelog = read("CHANGELOG.md")
     const { version } = packageOf()
     const headings = changelog.match(/^## .*$/gm) ?? []
-    expect(headings[0]).toBe(`## ${version} (2026-12-28)`)
+    expect(headings[0]).toBe(`## [${version}] - 2026-12-30`)
     expect(headings.at(-1)).toBe("## 0.0.0 (2026-12-06)")
     expect(changelog).not.toMatch(/Removed since v0\.0\./i)
     expect(changelog).not.toMatch(/earlier release/i)

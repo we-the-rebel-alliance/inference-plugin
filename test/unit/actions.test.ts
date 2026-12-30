@@ -107,7 +107,7 @@ describe("a preview", () => {
     const output = answer["output"] as { state: string; account: string; task: string; model: string; apiRoute: string; quote: { kind: string }; execution: { available: boolean; tool: string; reasons: string[] } }
     expect(output).toMatchObject({ state: "planned", account: "work", task: "extract", model: "deepseek-v4.1-flash", apiRoute: "POST /v1/chat/completions" })
     expect(output.quote.kind).toBe("estimate")
-    // Stock OpenCode accepts the unverified estimate with an unknown-price disclosure and a fresh forced question.
+    // Stock OpenCode accepts the unverified estimate with an unknown-price disclosure and allow-by-default access.
     expect(output.execution).toEqual({ available: true, tool: "inference.commit_extract", reasons: [] })
     expect(answer["cost"]).toMatchObject({ kind: "unknown", unit: "tokens", limit: 16_781_312 })
     expect(answer["cost"]).not.toHaveProperty("usd_micros")
