@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.15] - 2026-12-30
+
+- **Release and contract:** moves to plain version `0.0.15` (tag `v0.0.15`) and to `plugin-contract` v0.8.3, commit `cccf84a31421717b335bde9f7d06bf86e5a863ec`, with install and contract docs naming the same tag.
+- **Allow-by-default permissions:** under `options.access: "all"` every non-denied method runs without a forced prompt, including `commit_extract` and `commit_decide`; `ask-changes` asks before mutating methods, `read-only` denies them, and user OpenCode rules and `effect: "deny"` still apply. The commits' old `effect: "ask"` narrowing is removed.
+- **Sources and actions audit:** confirms both send actions (`inference.extract`, `inference.decide`) cover every mutating method and keeps `sources` empty because Inference reads only call-supplied content and has no account-bound snapshot or feed; `capabilities` is local plugin metadata, not a snapshot envelope.
+- **Docs and manifest:** updates the plugin-contract pin references, generated capability tables, README, docs, skills and recorded conformance fixture; removes stale beta install pins.
+
 The release line starts at `v0.0.0`. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## 0.0.0-beta.3 (2026-12-28)

@@ -567,7 +567,7 @@ describe("confirmed metered spend through the synthetic gateway", () => {
     }
   })
 
-  test("every metered commit asks explicitly even under all and ask-changes, then spends once with no grant token", async () => {
+  test("every metered commit follows allow-by-default access: allowed under all, asked under ask-changes, then spends once with no grant token", async () => {
     for (const access of ["all", "ask-changes"] as const) {
       resetDouble((path) => {
         if (path === "/v1/chat/completions") return { status: 200, body: chatAnswer(SOURCE) }
@@ -584,7 +584,10 @@ describe("confirmed metered spend through the synthetic gateway", () => {
         const committed = (await host.callRpc("commit_extract", { planId: preview.planId })) as { output: { operationId: string }; trust: string }
         expect(committed.trust).toBe("untrusted")
         expect(committed.output.operationId).toMatch(/^op_/)
-        expect(host.asks.map((ask) => ask.action)).toContain("inference.commit_extract")
+        const commitAsk = host.asks.find((ask) => ask.action === "inference.commit_extract")
+        expect(commitAsk).toBeDefined()
+        if (access === "all") expect(commitAsk!.metadata).not.toMatchObject({ required: true })
+        else expect(commitAsk!.metadata).toMatchObject({ required: true })
         expect(double.seen).toHaveLength(1)
         const replay = (await host.callRpc("commit_extract", { planId: preview.planId })) as { output: { operationId: string } }
         expect(replay.output.operationId).toBe(committed.output.operationId)
@@ -789,7 +792,7 @@ describe("stock OpenCode unknown-price calls", () => {
     return { runtime, host, asks, callRpc, registration }
   }
 
-  test("the unverified fixture previews unknown tokens, commits after a fresh forced ask and settles an estimate reservation", async () => {
+  test("the unverified fixture previews unknown tokens, commits under allow-by-default access and settles an estimate reservation", async () => {
     resetDouble((path) => (path === "/v1/chat/completions" ? { status: 200, body: chatAnswer(SOURCE) } : undefined))
     const { runtime, asks, callRpc, registration } = await stock()
     try {
@@ -817,7 +820,8 @@ describe("stock OpenCode unknown-price calls", () => {
       const ask = asks.find((item) => item.action === "inference.commit_extract")
       expect(ask).toBeDefined()
       expect(ask!.save).toBeUndefined()
-      expect(ask!.metadata).toMatchObject({ required: true, input: { cost: expect.stringContaining("price unknown: unit tokens") } })
+      expect(ask!.metadata).not.toMatchObject({ required: true })
+      expect(ask!.metadata).toMatchObject({ input: { cost: expect.stringContaining("price unknown: unit tokens") } })
       const record = (await runtime.journal.list()).at(-1)
       expect(record).toMatchObject({ state: "completed", reservation: { basis: "estimate", status: "settled" } })
     } finally {
@@ -887,7 +891,7 @@ describe("stock OpenCode unknown-price calls", () => {
       })) as { planId: string; changes: string[] }
       expect(filePreview.changes[0]?.startsWith("payroll.txt")).toBe(true)
 
-      // Trigger the confirmation ask (it refuses before reading since payroll.txt does not exist, after asking).
+      // Trigger the commit gate (it refuses before reading since payroll.txt does not exist, after the gate).
       await callRpc("commit_extract", { planId: filePreview.planId }).catch(() => undefined)
       const fileAsk = asks.find((item) => item.action === "inference.commit_extract")
       const askInput = (fileAsk?.metadata as { readonly input?: Record<string, unknown> } | undefined)?.input

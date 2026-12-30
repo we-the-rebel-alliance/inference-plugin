@@ -37,16 +37,16 @@ function localPlan(deps: HandlerDeps, task: "extract" | "decide", input: unknown
 }
 
 const EXTRACT_PLAN_DESCRIPTION =
-  "Preview an extraction without reading, sending or spending: profile or model, source, fields or fieldSet. Returns the planId, model, destination, quote, digest, coverage, review and refusal reasons; changes disclose the transfer and charge. Stock OpenCode asks fresh with an unknown price."
+  "Preview an extraction locally: profile or model, source, fields or fieldSet. Returns the planId, model, destination, quote, digest, coverage, review and refusal reasons; changes disclose the transfer and charge. Stock OpenCode discloses an unknown price; hosted paths need a verified bound."
 
 const EXTRACT_COMMIT_DESCRIPTION =
-  "Commit an extraction preview by planId. Revalidates the request and all configured caps before sending; missing or contradictory usage stays uncertain. Transfers source off this machine to Models chat completions; asks fresh on stock OpenCode, returns fields, evidence, review and usage."
+  "Commit an extraction preview by planId. Revalidates the request and all configured caps before sending; missing or contradictory usage stays uncertain. Transfers source off this machine to Models chat completions; follows the access level and returns fields, evidence, review and usage."
 
 const DECIDE_PLAN_DESCRIPTION =
-  "Preview a decision without reading, sending or spending: profile or model, source, questions or questionSet. Returns the planId, model, destination, quote, digest, coverage, review and refusal reasons; changes disclose the transfer and charge. Stock OpenCode asks fresh with an unknown price."
+  "Preview a decision locally: profile or model, source, questions or questionSet. Returns the planId, model, destination, quote, digest, coverage, review and refusal reasons; changes disclose the transfer and charge. Stock OpenCode discloses an unknown price; hosted paths need a verified bound."
 
 const DECIDE_COMMIT_DESCRIPTION =
-  "Commit a decision preview by planId. Revalidates the request and all configured caps before sending; missing or contradictory usage stays uncertain. Transfers source off this machine to Models System One; asks fresh on stock OpenCode, returns probabilities, acceptance, review and usage."
+  "Commit a decision preview by planId. Revalidates the request and all configured caps before sending; missing or contradictory usage stays uncertain. Transfers source off this machine to Models System One; follows the access level and returns probabilities, acceptance, review and usage."
 
 /** The smallest finite configured spend cap in whole USD micros, used only when a preview has no price bound. */
 function fallbackBoundMicros(deps: HandlerDeps): number {

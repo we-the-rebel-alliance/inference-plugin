@@ -84,23 +84,30 @@ or permission rule in this version.
 
 ## Spend classes
 
-The contract's method table has no per-method spend class. `commit_extract` and `commit_decide` are class `send` with
-`effect: "ask"`, so they ask explicitly even at `access: "all"`; they are paired with the free read previews
-`plan_extract` and `plan_decide`, and each result carries its own cost in `usage.charges` and `usage.costStatus`; `plan`
-quotes a route without minting a `planId`. Finite request, session and rolling 24-hour spend caps are set by default (see
-[configuration](configuration.md)). On stock OpenCode an old, unverified or missing price never refuses a commit: the
-question says so, and any finite spend cap the person set still holds when a positive estimate exists. On a hosted or
-signed-grant path, only a verified, current, exact upper bound or documented ceiling with a positive USD amount can
-authorise a charge; stale, unverified, estimate-only, non-positive and unavailable prices are refused with
-`PRICE_UNKNOWN` before any provider call. `status` has no cost total and this plugin exposes no operation-status lookup.
+The contract's method table has no per-method spend class. `commit_extract` and `commit_decide` are class `send` with no
+narrowing effect, so under the default `access: "all"` they run without a forced prompt; `ask-changes` asks before each
+mutating method, `read-only` denies both, and user OpenCode `ask` or `deny` rules always apply. They are paired with
+the free read previews `plan_extract` and `plan_decide`, and each result carries its own cost in `usage.charges` and
+`usage.costStatus`; `plan` quotes a route without minting a `planId`. Finite request, session and rolling 24-hour spend
+caps are set by default (see [configuration](configuration.md)). On stock OpenCode an old, unverified or missing price
+never refuses a commit: the preview and change disclosure say so, and any finite spend cap the person set still holds
+when a positive estimate exists. On a hosted or signed-grant path, only a verified, current, exact upper bound or
+documented ceiling with a positive USD amount can authorise a charge; stale, unverified, estimate-only, non-positive and
+unavailable prices are refused with `PRICE_UNKNOWN` before any provider call. `status` has no cost total and this plugin
+exposes no operation-status lookup.
 
 ## Sources and actions
 
-Inference reads what a call supplies (text, a file or an artifact); it has no feed, no cursor, no scope and no snapshot
-an app can bind to, so `sources` is empty. Both spend methods are declared in `actions` as `inference.extract`
+Inference reads what a call supplies (text, a file or an artifact); it has no feed, cursor, account-bound state or
+snapshot shape an app can bind to, so `sources` stays empty. `capabilities` is local plugin and route metadata, not a
+source snapshot: it answers the capability result directly rather than the snapshot envelope `{ data, asOf }`, takes no
+account and is not a recurring read. Declaring it as a source without a new wrapper method would misstate what the
+provider supports, so no source is invented. Both spend methods are declared in `actions` as `inference.extract`
 (`plan_extract` then `commit_extract`) and `inference.decide` (`plan_decide` then `commit_decide`), each with
 `effects: ["spend"]`, `reversible: false`, titled form fields and a description that discloses the provider transfer,
-so every send is previewed before it commits. A call's `source` is untrusted input, not a source capability.
+so every send is previewed before it commits. Every mutating method is owned by an action, and the read operation is
+reserved without a handler, so no further action is supported in this version. A call's `source` is untrusted input,
+not a source capability.
 
 ## Bus events
 

@@ -28,7 +28,7 @@ export const ACTIONS: readonly Action[] = [
   {
     id: "inference.extract",
     title: "Extract fields",
-    description: "Transfer the supplied source content off this machine to Models chat completions for named typed fields, charged to the account: stock OpenCode discloses an unknown price and asks fresh; hosted paths need a verified exact bound.",
+    description: "Transfer the supplied source content off this machine to Models chat completions for named typed fields, charged to the account: stock OpenCode discloses an unknown price; ask-changes or a user ask rule asks before spending, and hosted paths need a verified exact bound.",
     reversible: false,
     effects: ["spend"],
     preview: "plan_extract",
@@ -39,7 +39,7 @@ export const ACTIONS: readonly Action[] = [
   {
     id: "inference.decide",
     title: "Decide questions",
-    description: "Transfer the supplied source content off this machine to Models System One for bounded questions, charged to the account: stock OpenCode discloses an unknown price and asks fresh; hosted paths need a verified exact bound.",
+    description: "Transfer the supplied source content off this machine to Models System One for bounded questions, charged to the account: stock OpenCode discloses an unknown price; ask-changes or a user ask rule asks before spending, and hosted paths need a verified exact bound.",
     reversible: false,
     effects: ["spend"],
     preview: "plan_decide",

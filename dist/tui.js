@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-// @we-the-rebel-alliance/inference-plugin 0.0.0-beta.3. Built by scripts/build.mjs; do not edit.
+// @we-the-rebel-alliance/inference-plugin 0.0.15. Built by scripts/build.mjs; do not edit.
 
 // src/tui.tsx
 import { effect as _$effect } from "@opentui/solid";

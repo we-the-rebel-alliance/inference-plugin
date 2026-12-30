@@ -35,7 +35,7 @@ plugin-contract · Models · OpenMono docs
 
 <!-- header:end -->
 
-Inference is an OpenCode plugin on [plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0. A
+Inference is an OpenCode plugin on [plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0.8.3. A
 confirmed commit transfers supplied text, a local file or an artifact off this machine to a self-hosted Models gateway,
 through chat completions with `response_format: json_schema` for extraction and `POST /v1/systemone` for bounded
 decisions, and keeps every nullable value, verified evidence span, probability, refusal, coverage and cost in the
@@ -52,9 +52,9 @@ sessions, can be used at once, one per alias.
 - Quote a call before it is sent: `plan` names the route and its exclusions, the configured gateway host and origin it
   would call, the actual transfer, the price, the expected coverage and the unknowns, and reads nothing. On stock
   OpenCode an unverified documentation-derived price is disclosed as `{ kind: "unknown", unit: "tokens" | "calls",
-  limit, note }`, never `usd_micros: 0`, and every metered commit asks freshly with `metadata: { required: true, input }`
-  and no saved answer, even at `access: "all"`. A hosted or signed-grant path keeps the strict verified exact USD bound
-  and refuses unverified pricing. Nothing ever moves to another destination.
+  limit, note }`, never `usd_micros: 0`. Under `access: "all"` commits run by default, `ask-changes` asks before them,
+  and `read-only` denies them; user OpenCode rules still apply. A hosted or signed-grant path keeps the strict verified
+  exact USD bound and refuses unverified pricing. Nothing ever moves to another destination.
 - Check what the installed version implements and what each reviewed route documents, with `capabilities`.
 - Keep several Models accounts apart, each with its own journal and spend ledger, authenticated through `resourceToken("models")` or an account sign-in.
 - Finite spend caps are set per request, per session and over a rolling 24 hours by default. User-configured option
@@ -75,9 +75,9 @@ sessions, can be used at once, one per alias.
 - **Publishes:** a GitHub Release for each release tag, not an npm package: the tarball
   `we-the-rebel-alliance-inference-plugin-<version>.tgz` for `@we-the-rebel-alliance/inference-plugin`, with capability
   manifest version 2 and result `schemaVersion` 1; `conformance.json`, the plugin-contract v0 conformance report; and
-  `SHA256SUMS`, the checksums of both files. `v0.0.0-beta.3` is a beta release for OpenCode 2.6.7.
-- **Consumes:** plugin-contract v0.0.0-beta.6 at commit `c8fbd1b6d9af4bdb8459ef82f6979051c16aed23`, pinned in
-  `package.json` to `git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta.6` and in
+  `SHA256SUMS`, the checksums of both files. `v0.0.15` is the release for OpenCode 2.6.7.
+- **Consumes:** plugin-contract v0.8.3 at commit `cccf84a31421717b335bde9f7d06bf86e5a863ec`, pinned in
+  `package.json` to `git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.8.3` and in
   `package-lock.json` to that commit; OpenCode's `@opencode/plugin` 2.6.7 API (other versions start and `status`
   reports them as untested; only a missing host API refuses); and the Models gateway at
   `POST /v1/chat/completions` and `POST /v1/systemone`, at wire revisions `models-chat-extraction-2026-12-18.1` and
@@ -89,7 +89,7 @@ sessions, can be used at once, one per alias.
 
 Hosts can load `./package.json` and `./presentation.v1.json` from the installed package without starting the plugin.
 Use `./icon.svg`, `./icon-128.png` or `./icon-256.png` for the plugin. Supply your own product name, logo and theme through
-[the presentation API](https://github.com/we-the-rebel-alliance/plugin-contract/blob/v0.0.0-beta.6/docs/reference/presentation.md).
+[the presentation API](https://github.com/we-the-rebel-alliance/plugin-contract/blob/v0.8.3/docs/reference/presentation.md).
 The host chooses an available account method and verifies the selected account after approval.
 The package includes an original plugin mark and two PNG sizes rendered from that SVG.
 
@@ -102,17 +102,18 @@ The package includes an original plugin mark and two PNG sizes rendered from tha
 - **A route runs only on evidence.** It is enabled by a reviewed fixture and a passed canary for the adapter's wire
   revision; anything else refuses before a file is read, a key is resolved or a byte is sent.
 - **Cost is truthful.** The built-in fixture keeps `verified: false` and is never relabelled verified. On stock OpenCode
-  a paid preview carries the contract's unknown-price cost in tokens or calls, never `usd_micros: 0`, and the commit
-  asks fresh every time; a hosted or signed-grant path requires a verified, current exact upper bound or documented
-  ceiling before charging. Every result reports its measured usage within its bound; missing, contradictory or unknown
-  usage keeps the reservation instead of being counted as free, and a paid call is never retried blindly.
+  a paid preview carries the contract's unknown-price cost in tokens or calls, never `usd_micros: 0`, and the change
+  discloses the unknown price; a hosted or signed-grant path requires a verified, current exact upper bound or
+  documented ceiling before charging. Every result reports its measured usage within its bound; missing, contradictory
+  or unknown usage keeps the reservation instead of being counted as free, and a paid call is never retried blindly.
 - **What works on stock OpenCode.** `status`, `accounts_list`, `probe`, `capabilities`, `plan`, `plan_extract`,
-  `plan_decide`, `commit_extract` and `commit_decide` work on stock OpenCode through the contract's permission ask and
-  plugin-local journal, with forced fresh questions on every commit.
+  `plan_decide`, `commit_extract` and `commit_decide` work on stock OpenCode through the contract's allow-by-default
+  access rules and plugin-local journal: `all` allows every non-denied method, `ask-changes` asks before commits, and
+  `read-only` denies them. User OpenCode rules still apply.
 - **Reads and previews are local.** `status`, `accounts_list`, `probe`, `capabilities`, `plan`, `plan_extract` and
-  `plan_decide` send nothing and spend nothing; previews resolve no credential secret. Only a confirmed commit
-  transfers content off this machine to Models and can charge the account, after a fresh forced question on stock
-  OpenCode or a verified bound on a hosted path.
+  `plan_decide` send nothing and spend nothing; previews resolve no credential secret. Only a commit transfers content
+  off this machine to Models and can charge the account, when access rules allow it (ask-changes asks first; read-only
+  refuses) and a hosted path has a verified bound.
 - **Two accounts, two journals.** The integration `inference` serves the default account and `inference-<alias>` the
   others, each signed in with `/connect`.
 - **No runtime dependency.** The built entry is committed, so an install needs no build step.
@@ -121,7 +122,7 @@ The package includes an original plugin mark and two PNG sizes rendered from tha
 ## 30-second start
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.0-beta.3
+opencode plugin add github:we-the-rebel-alliance/inference-plugin#v0.0.15
 
 # open OpenCode, run /connect, choose Inference, and sign in or paste a Models gateway
 # credential (or configure a host resource-token bridge); then ask for a field, for example:
@@ -202,6 +203,7 @@ Every failure reads `CODE: What happened. Next step: What to do.` The codes are 
 | `TOO_LARGE` | the answer is larger than the source's maxBytes |
 | `INPUT_INVALID` | the input does not match the method's schema |
 | `SOURCE_UNKNOWN` | the plugin declares no such source |
+| `NOT_FOUND` | the requested item does not exist |
 | `SCHEMA_VIOLATION` | an answer does not keep the contract's shape |
 | `PERMISSION_DENIED` | the person's grant does not cover the call, or the person declined the change |
 | `PLAN_INVALID` | the plan is missing, or belongs to another method |
