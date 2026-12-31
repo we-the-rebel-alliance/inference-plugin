@@ -36,7 +36,7 @@ entries (`node --test "test/node/**/*.test.mjs"`), because the reusable plugin C
 | `test/node` | the committed bundle on Node alone: both entries are this version's build and import without the host |
 | `test/unit` | the manifest, the routes and their fixture, the two wire adapters, the operation pipeline, the budget and journal, planning, acceptance, status, accounts, presentation screens, the skills loader, synthetic fake-gateway extraction and decision doubles, and every refusal's shape |
 | `test/conformance` | the real handlers over a fake transport for the two synthetic aliases `work` and `personal`, and the fixture they record |
-| `test/host` | the built bundle in the embedded OpenCode 2.6.7 host: id, namespace, tools, RPC, status, the access rules and the skills |
+| `test/host` | the built bundle in the embedded OpenCode 2.6.7 host: id, namespace, tools, RPC, status, the access rules and the skills; the release probes drive confirmation and replay for both commits, restart the host around a repeated plan, and revalidate account and spend-limit changes against a local counted gateway |
 | `test/pack` | the tarball `npm pack` builds, that it holds only the declared files, and that its entries load |
 
 The unit tests spy every fetch; the transport tests talk only to loopback servers they start; the host tests run the
@@ -57,8 +57,12 @@ fixture carries no credential and no person's data.
 
 `fixtures/screens/` holds the synthetic connection screen fixtures: the neutral page, two alternate host brands and a
 wrong-account callback. They use invented aliases, targets and scopes only, and the production sidecar stays neutral.
-`test/unit/beta-synthetic.test.ts` uses a loopback fake Models gateway with an independent request count; no test calls
-a real provider, model, credential or stock OpenCode binary. The built-in capability fixture stays unverified and its
+`test/unit/beta-synthetic.test.ts` uses a loopback fake Models gateway with an independent request count. The host release
+probes in `test/host/release-probes.test.ts` load the built package through the embedded OpenCode 2.6.7 SDK host, start
+each host step in its own process with throwaway state, and count every request and charge at a loopback gateway; they
+cover a declined and approved confirmation, replay after restart, a dropped success response as an uncertain outcome,
+and account and spend-limit changes before commit. No test calls a real provider, model, credential or stock OpenCode
+binary. The built-in capability fixture stays unverified and its
 per-token prices are estimates; on stock OpenCode an old, unverified or missing price is disclosed and never refuses,
 while hosted paths refuse with `PRICE_UNKNOWN`. Any bare HTTPS gateway origin configured in plugin options is accepted;
 loopback is accepted over HTTP or HTTPS for local self-hosting and isolated synthetic tests.
