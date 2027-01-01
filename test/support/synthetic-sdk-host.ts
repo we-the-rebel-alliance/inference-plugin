@@ -146,20 +146,36 @@ export interface SyntheticHostStepResult {
   readonly events: readonly SyntheticHostEvent[]
 }
 
+export interface SyntheticHostRegistration {
+  readonly plugins: readonly unknown[]
+  readonly plugin: unknown
+  readonly status: unknown
+  readonly accountsList: unknown
+}
+
+export interface SyntheticHostShutdown {
+  readonly requests: readonly SyntheticHostRequestRecord[]
+  readonly effects: readonly SyntheticHostEffectRecord[]
+  readonly events: readonly SyntheticHostEvent[]
+}
+
 export interface SyntheticHostResult {
   readonly hostVersion: string | null
   readonly plugin: { readonly id?: unknown; readonly source?: unknown; readonly features?: unknown; readonly state?: unknown } | null
   readonly pluginEntry: string | null
   readonly activation: { readonly messageTypes: readonly string[]; readonly assistantMessages: number }
+  readonly registration: SyntheticHostRegistration
   readonly status: unknown
   readonly accountsList: unknown
   readonly steps: readonly SyntheticHostStepResult[]
   readonly stateInitial: Record<string, unknown>
   readonly stateFinal: Record<string, unknown>
+  readonly startupRequests: readonly SyntheticHostRequestRecord[]
   readonly requests: readonly SyntheticHostRequestRecord[]
   readonly effects: readonly SyntheticHostEffectRecord[]
   readonly events: readonly SyntheticHostEvent[]
   readonly otherRequests: readonly SyntheticHostOtherRequest[]
+  readonly shutdown: SyntheticHostShutdown
 }
 
 type MutableRequestRecord = { -readonly [K in keyof SyntheticHostRequestRecord]: SyntheticHostRequestRecord[K] }
@@ -254,6 +270,10 @@ export interface CapturedRpcFailure {
 /** Runtime stack source metadata is not part of the RPC error shape; every RPC field remains intact. */
 const RUNTIME_ERROR_KEYS = new Set(["stack", "sourceURL", "originalLine", "originalColumn", "line", "column"])
 
+function defineSnapshotField(target: Record<string, unknown>, key: string, value: unknown): void {
+  Object.defineProperty(target, key, { value, enumerable: true, configurable: true, writable: true })
+}
+
 function snapshotRawRpcError(value: unknown, seen = new WeakSet<object>()): unknown {
   if (value === null || typeof value !== "object") return value
   if (seen.has(value)) throw new Error("the raw RPC error contains a cycle")
@@ -261,14 +281,16 @@ function snapshotRawRpcError(value: unknown, seen = new WeakSet<object>()): unkn
   try {
     if (Array.isArray(value)) return value.map((item) => snapshotRawRpcError(item, seen))
     if (value instanceof Error) {
-      const snapshot: Record<string, unknown> = { name: value.name, message: value.message }
+      const snapshot: Record<string, unknown> = {}
+      defineSnapshotField(snapshot, "name", value.name)
+      defineSnapshotField(snapshot, "message", value.message)
       for (const key of Reflect.ownKeys(value)) {
         if (typeof key !== "string" || key === "name" || key === "message" || RUNTIME_ERROR_KEYS.has(key)) continue
         const descriptor = Object.getOwnPropertyDescriptor(value, key)
         if (descriptor === undefined || !("value" in descriptor)) {
           throw new Error(`the raw RPC error field ${key} is not a data property`)
         }
-        snapshot[key] = snapshotRawRpcError(descriptor.value, seen)
+        defineSnapshotField(snapshot, key, snapshotRawRpcError(descriptor.value, seen))
       }
       return snapshot
     }
@@ -279,7 +301,7 @@ function snapshotRawRpcError(value: unknown, seen = new WeakSet<object>()): unkn
       if (descriptor === undefined || !("value" in descriptor)) {
         throw new Error(`the raw RPC error field ${key} is not a data property`)
       }
-      snapshot[key] = snapshotRawRpcError(descriptor.value, seen)
+      defineSnapshotField(snapshot, key, snapshotRawRpcError(descriptor.value, seen))
     }
     return snapshot
   } finally {
@@ -678,6 +700,13 @@ export async function runSyntheticHostJob(job: SyntheticHostJob): Promise<Synthe
     return { ...outcome, asks }
   }
 
+  let closeAttempted = false
+  const closeHost = async (): Promise<void> => {
+    if (closeAttempted) return
+    closeAttempted = true
+    await anyHost.close()
+  }
+
   try {
     const activation = await anyHost.sessions.create({
       location: { directory: job.project },
@@ -697,26 +726,13 @@ export async function runSyntheticHostJob(job: SyntheticHostJob): Promise<Synthe
       },
       timeoutMs: 20_000,
     })
-    const plugins = (await anyHost.plugin.list({ location: { directory: job.project } })).data ?? []
-    const plugin = plugins.find((item) => item.id === "inference") ?? null
+    const pluginList = (await anyHost.plugin.list({ location: { directory: job.project } })).data ?? []
+    const plugin = pluginList.find((item) => item.id === "inference") ?? null
     if (plugin === null) throw new Error("the inference plugin did not register in the synthetic SDK host")
     const contextMessages = await anyHost.sessions.context({ sessionID: activation.id })
     const messageTypes = contextMessages.map((message) => String(message.type))
     const assistantMessages = messageTypes.filter((type) => type === "assistant").length
     if (assistantMessages !== 0) throw new Error("a model turn started during model-free activation")
-
-    for (const alias of job.connect ?? []) await connectKey(anyHost, job.project, alias)
-
-    const runProbeAttempts = async (attempts: readonly SyntheticHostProbeAttempt[] | undefined): Promise<void> => {
-      for (const attempt of attempts ?? []) {
-        await globalThis.fetch(attempt.url, {
-          method: attempt.method ?? "POST",
-          ...(attempt.headers === undefined ? {} : { headers: attempt.headers }),
-          ...(attempt.body === undefined ? {} : { body: attempt.body }),
-        })
-      }
-    }
-    await runProbeAttempts(job.probeAttempts?.before)
 
     const sessions = new Map<string, string>()
     const sessionFor = async (rules: readonly SyntheticHostRule[] = []): Promise<string> => {
@@ -741,6 +757,29 @@ export async function runSyntheticHostJob(job: SyntheticHostJob): Promise<Synthe
       return answer?.output
     }
     const defaultSession = await sessionFor([])
+    const startupStatus = await callRpc(defaultSession, "status", {})
+    const startupAccountsList = await callRpc(defaultSession, "accounts_list", {})
+    const startupRequests = clone(requests)
+    const registration: SyntheticHostRegistration = {
+      plugins: clone(pluginList),
+      plugin: clone(plugin),
+      status: clone(startupStatus),
+      accountsList: clone(startupAccountsList),
+    }
+
+    for (const alias of job.connect ?? []) await connectKey(anyHost, job.project, alias)
+
+    const runProbeAttempts = async (attempts: readonly SyntheticHostProbeAttempt[] | undefined): Promise<void> => {
+      for (const attempt of attempts ?? []) {
+        await globalThis.fetch(attempt.url, {
+          method: attempt.method ?? "POST",
+          ...(attempt.headers === undefined ? {} : { headers: attempt.headers }),
+          ...(attempt.body === undefined ? {} : { body: attempt.body }),
+        })
+      }
+    }
+    await runProbeAttempts(job.probeAttempts?.before)
+
     const status = await callRpc(defaultSession, "status", {})
     const accountsList = await callRpc(defaultSession, "accounts_list", {})
     const hostVersion =
@@ -807,26 +846,39 @@ export async function runSyntheticHostJob(job: SyntheticHostJob): Promise<Synthe
     }
 
     await runProbeAttempts(job.probeAttempts?.after)
+    const shutdownRequestsBefore = requests.length
+    const shutdownEffectsBefore = effects.length
+    const shutdownEventsBefore = events.length
+    await closeHost()
+    const shutdownRequests = clone(requests.slice(shutdownRequestsBefore))
+    const shutdownEffects = clone(effects.slice(shutdownEffectsBefore))
+    const shutdownEvents = clone(events.slice(shutdownEventsBefore))
 
     return {
       hostVersion,
-      plugin: plugin === null ? null : { id: plugin.id, source: plugin.source, features: plugin.features, state: plugin.state },
+      plugin: clone(plugin),
       pluginEntry: typeof (host as unknown as { entry?: unknown }).entry === "string" ? String((host as unknown as { entry: string }).entry) : null,
       activation: { messageTypes, assistantMessages },
+      registration,
       status,
       accountsList,
       steps: results,
       stateInitial,
       stateFinal: clone(state),
+      startupRequests,
       requests: clone(requests),
       effects: clone(effects),
       events: clone(events),
       otherRequests: clone(otherRequests),
+      shutdown: { requests: shutdownRequests, effects: shutdownEffects, events: shutdownEvents },
     }
   } finally {
-    await anyHost.close().catch(() => undefined)
-    globalThis.fetch = originalFetch
-    fixtureBridge.cleanup()
+    try {
+      await closeHost()
+    } finally {
+      globalThis.fetch = originalFetch
+      fixtureBridge.cleanup()
+    }
   }
 }
 

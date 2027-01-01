@@ -194,6 +194,86 @@ function step(result: SyntheticHostResult, index: number): SyntheticHostStepResu
   return found
 }
 
+interface ExpectedAccount {
+  readonly account: SyntheticAlias
+  readonly active: boolean
+}
+
+function assertAccountsList(value: unknown, expected: readonly ExpectedAccount[]): Partial<Record<SyntheticAlias, string>> {
+  if (!plain(value)) throw new Error("accounts_list did not answer an object")
+  expect(Object.keys(value).sort()).toEqual(["accounts", "trust"])
+  expect(value["trust"]).toBe("untrusted")
+  const accounts = value["accounts"]
+  if (!Array.isArray(accounts)) throw new Error("accounts_list answered no accounts array")
+  expect(accounts).toHaveLength(expected.length)
+  const ids: Partial<Record<SyntheticAlias, string>> = {}
+  for (const [index, wanted] of expected.entries()) {
+    const entry = accounts[index]
+    if (!plain(entry)) throw new Error(`accounts_list entry ${index} is not an object`)
+    const integration = `inference-${wanted.account}`
+    if (wanted.active) {
+      expect(Object.keys(entry).sort()).toEqual(["account", "active", "credentialID", "integration", "label"])
+      expect(entry["account"]).toBe(wanted.account)
+      expect(entry["integration"]).toBe(integration)
+      expect(entry["label"]).toBe(`Inference (${wanted.account})`)
+      expect(entry["active"]).toBe(true)
+      const credentialID = entry["credentialID"]
+      if (typeof credentialID !== "string") throw new Error(`accounts_list has no credential id for ${wanted.account}`)
+      expect(credentialID).toMatch(/^cred_[A-Za-z0-9]+$/)
+      ids[wanted.account] = credentialID
+    } else {
+      expect(entry).toEqual({ account: wanted.account, integration, active: false })
+    }
+  }
+  const activeIDs = Object.values(ids)
+  expect(new Set(activeIDs).size).toBe(activeIDs.length)
+  return ids
+}
+
+function expectedPreConnectStatus(): Record<string, unknown> {
+  return {
+    name: "inference",
+    version,
+    host: {
+      version: "2.6.7",
+      range: "2.6.7",
+      tested: [],
+      note: "OpenCode 2.6.7 is the supported target for inference, and has not been recorded as tested yet.",
+    },
+    state: "needs_sign_in",
+    accounts: [
+      { alias: "work", state: "needs_sign_in", reason: "Not signed in yet." },
+      { alias: "personal", state: "needs_sign_in", reason: "Not signed in yet." },
+    ],
+    unguardedAgents: [],
+    nextStep: "Open /connect, choose Inference (work) and sign in, or run: opencode auth login inference-work",
+  }
+}
+
+function expectedRegisteredPlugin(): Record<string, unknown> {
+  return {
+    id: "inference",
+    source: { type: "local", path: packedPackageDir },
+    features: { server: true, tui: true },
+    state: { status: "active" },
+  }
+}
+
+function assertRegistrationIdentity(result: SyntheticHostResult): void {
+  expect(Object.keys(result.registration).sort()).toEqual(["accountsList", "plugin", "plugins", "status"])
+  const plugin = expectedRegisteredPlugin()
+  expect(result.plugin).toEqual(plugin)
+  expect(result.registration.plugin).toEqual(plugin)
+  const registeredPlugins = result.registration.plugins
+  if (!Array.isArray(registeredPlugins)) throw new Error("the host registration list is not an array")
+  expect(registeredPlugins.filter((entry) => plain(entry) && entry["id"] === "inference")).toEqual([plugin])
+  assertAccountsList(result.registration.accountsList, [
+    { account: "work", active: false },
+    { account: "personal", active: false },
+  ])
+  expect(result.registration.status).toEqual(expectedPreConnectStatus())
+}
+
 function billingState(
   calls: Partial<Record<SyntheticOperation, Partial<Record<SyntheticAlias, { readonly calls: number; readonly micros: number }>>>> = {},
 ): Record<string, unknown> {
@@ -328,6 +408,13 @@ function assertUnsafeFailureControlsRejected(stepResult: SyntheticHostStepResult
   })
   assertRawInjectionBeforeProjectionRejected(stepResult, expectation, (raw) => {
     raw["unexpected"] = "field"
+  })
+  assertRawInjectionBeforeProjectionRejected(stepResult, expectation, (raw) => {
+    Object.defineProperty(raw, "__proto__", { value: { unexpected: true }, enumerable: true, writable: true, configurable: true })
+  })
+  assertRawInjectionBeforeProjectionRejected(stepResult, expectation, (raw) => {
+    const data = raw["data"] as Record<string, unknown>
+    Object.defineProperty(data, "__proto__", { value: "extra", enumerable: true, writable: true, configurable: true })
   })
   assertRawInjectionBeforeProjectionRejected(
     stepResult,
@@ -761,16 +848,14 @@ function assertCommitStep(
 }
 
 function expectedScopes(result: SyntheticHostResult): Record<SyntheticAlias, string> {
-  const list = result.accountsList as { readonly accounts?: readonly { readonly account?: unknown; readonly credentialID?: unknown; readonly active?: unknown }[] }
-  if (!Array.isArray(list.accounts)) throw new Error("accounts_list answered no account list")
-  const out = {} as Record<SyntheticAlias, string>
-  for (const alias of ["work", "personal"] as const) {
-    const entry = list.accounts.find((item) => item.account === alias)
-    if (entry === undefined || entry.active !== true || typeof entry.credentialID !== "string" || entry.credentialID === "")
-      throw new Error(`accounts_list did not report the active credential id for ${alias}`)
-    out[alias] = `models:${createHash("sha256").update(`credential:${entry.credentialID}`).digest("hex").slice(0, 16)}`
+  const ids = assertAccountsList(result.accountsList, [
+    { account: "work", active: true },
+    { account: "personal", active: true },
+  ])
+  return {
+    work: `models:${createHash("sha256").update(`credential:${ids.work ?? ""}`).digest("hex").slice(0, 16)}`,
+    personal: `models:${createHash("sha256").update(`credential:${ids.personal ?? ""}`).digest("hex").slice(0, 16)}`,
   }
-  return out
 }
 
 function assertJournalIdentity(record: Record<string, unknown>, scope: string, item: Item): void {
@@ -951,8 +1036,12 @@ function assertFreshIds(ids: readonly string[]): void {
 }
 
 function assertEmbeddedAttempts(result: SyntheticHostResult): number {
+  assertRegistrationIdentity(result)
   const embedded = result.requests.filter((request) => request.embeddedSdk)
   expect(embedded).toHaveLength(4)
+  expect(result.startupRequests).toHaveLength(4)
+  expect(result.startupRequests).toEqual(embedded)
+  expect(result.requests.slice(0, 4)).toEqual([...result.startupRequests])
   expect(embedded.map((request) => request.seq)).toEqual([1, 2, 3, 4])
   expect(embedded.map((request) => request.url).sort()).toEqual(
     [
@@ -995,6 +1084,7 @@ function assertEmbeddedAttempts(result: SyntheticHostResult): number {
     expect(plain(record.headers)).toBe(true)
     for (const value of Object.values(record.headers)) expect(typeof value).toBe("string")
   }
+  expect(result.shutdown).toEqual({ requests: [], effects: [], events: [] })
   return embedded.length
 }
 
@@ -1035,10 +1125,13 @@ describe("the synthetic fixture on the packed plugin in OpenCode 2.6.7", () => {
         scenario,
       )
       expect(first.hostVersion).toBe("2.6.7")
-      expect(first.plugin).toMatchObject({ id: "inference", state: { status: "active" } })
       expect(first.activation.assistantMessages).toBe(0)
       expect(first.activation.messageTypes).not.toContain("assistant")
       const embeddedCount = assertEmbeddedAttempts(first)
+      assertAccountsList(first.accountsList, [
+        { account: "work", active: true },
+        { account: "personal", active: true },
+      ])
       expect(first.status).toMatchObject({
         host: { version: "2.6.7", range: "2.6.7" },
         accounts: expect.arrayContaining([{ alias: "work", state: "ready" }, { alias: "personal", state: "ready" }]),
@@ -1186,6 +1279,40 @@ describe("the synthetic fixture on the packed plugin in OpenCode 2.6.7", () => {
       ).toThrow()
       expect(() => assertWholeState({ ...billingState(), extra: null }, billingState(), "tampered")).toThrow()
 
+      const activeAccounts = clone(first.accountsList) as { accounts: Record<string, unknown>[]; trust: string }
+      const expectedActiveAccounts = [
+        { account: "work", active: true },
+        { account: "personal", active: true },
+      ] as const
+      expect(() => assertAccountsList(activeAccounts, expectedActiveAccounts)).not.toThrow()
+      expect(() => assertAccountsList({ ...activeAccounts, extra: null }, expectedActiveAccounts)).toThrow()
+      const extraAccountList = clone(activeAccounts)
+      extraAccountList.accounts.push({ account: "other", integration: "inference-other", active: false })
+      expect(() => assertAccountsList(extraAccountList, expectedActiveAccounts)).toThrow()
+      const extraEntryField = clone(activeAccounts)
+      const firstAccountEntry = extraEntryField.accounts[0]
+      if (firstAccountEntry === undefined) throw new Error("accounts_list has no work entry")
+      extraEntryField.accounts[0] = { ...firstAccountEntry, extra: null }
+      expect(() => assertAccountsList(extraEntryField, expectedActiveAccounts)).toThrow()
+      const extraRegistrationPlugin = clone(first.registration) as unknown as Record<string, unknown>
+      const registeredPlugin = extraRegistrationPlugin["plugin"]
+      if (!plain(registeredPlugin)) throw new Error("the registration plugin is not an object")
+      extraRegistrationPlugin["plugin"] = { ...registeredPlugin, extra: null }
+      expect(() =>
+        assertRegistrationIdentity({ ...first, registration: extraRegistrationPlugin } as unknown as SyntheticHostResult),
+      ).toThrow()
+      const extraRegistrationField = clone(first.registration) as unknown as Record<string, unknown>
+      extraRegistrationField["extra"] = null
+      expect(() =>
+        assertRegistrationIdentity({ ...first, registration: extraRegistrationField } as unknown as SyntheticHostResult),
+      ).toThrow()
+      const firstStartupAttempt = first.startupRequests[0]
+      if (firstStartupAttempt === undefined) throw new Error("startup recorded no request")
+      expect(() => assertEmbeddedAttempts({ ...first, startupRequests: [...first.startupRequests, firstStartupAttempt] })).toThrow()
+      expect(() =>
+        assertEmbeddedAttempts({ ...first, shutdown: { ...first.shutdown, requests: [firstStartupAttempt] } }),
+      ).toThrow()
+
       const restarted = await runHost(
         {
           options: OPTIONS,
@@ -1200,6 +1327,12 @@ describe("the synthetic fixture on the packed plugin in OpenCode 2.6.7", () => {
       )
       expect(restarted.hostVersion).toBe("2.6.7")
       expect(restarted.activation.assistantMessages).toBe(0)
+      assertRegistrationIdentity(restarted)
+      expect(restarted.registration).toEqual(first.registration)
+      assertAccountsList(restarted.accountsList, [
+        { account: "work", active: true },
+        { account: "personal", active: true },
+      ])
       expect(restarted.stateInitial).toEqual(first.stateFinal)
       const replayedWork = step(restarted, 0)
       expect(replayedWork.ok).toBe(true)
@@ -1336,6 +1469,12 @@ describe("the synthetic fixture on the packed plugin in OpenCode 2.6.7", () => {
       )
       expect(restarted.hostVersion).toBe("2.6.7")
       expect(restarted.activation.assistantMessages).toBe(0)
+      assertRegistrationIdentity(restarted)
+      expect(restarted.registration).toEqual(first.registration)
+      assertAccountsList(restarted.accountsList, [
+        { account: "work", active: true },
+        { account: "personal", active: true },
+      ])
       expect(restarted.stateInitial).toEqual(afterBoth)
       expect(planIdWork).not.toBe(planIdPersonal)
       const replayWork = step(restarted, 0)
@@ -1511,6 +1650,10 @@ describe("the synthetic fixture on the packed plugin in OpenCode 2.6.7", () => {
     expect(result.hostVersion).toBe("2.6.7")
     expect(result.activation.assistantMessages).toBe(0)
     assertEmbeddedAttempts(result)
+    assertAccountsList(result.accountsList, [
+      { account: "work", active: true },
+      { account: "personal", active: false },
+    ])
     for (const index of [0, 2]) {
       const plan = step(result, index)
       expect(plan.ok).toBe(true)
