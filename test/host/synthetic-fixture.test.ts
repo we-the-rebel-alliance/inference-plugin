@@ -260,6 +260,64 @@ function assertUnsafeUncertainWrongAnswersRejected(
   expect(() => assertUncertainFailure({ ...stepResult, code: "CANCELLED" }, item, operationId)).toThrow()
 }
 
+function expectedPlanUsedFailure(planId: string): {
+  readonly ok: false
+  readonly code: "PLAN_USED"
+  readonly message: string
+  readonly next: string
+} {
+  return {
+    ok: false,
+    code: "PLAN_USED",
+    message: `PLAN_USED: the plan '${planId}' has an uncertain outcome; do not retry or replace it automatically. Next step: ${RECONCILIATION_NEXT}`,
+    next: RECONCILIATION_NEXT,
+  }
+}
+
+const FAILED_REPLAY_STEP_KEYS = [
+  "asks",
+  "code",
+  "effects",
+  "events",
+  "index",
+  "message",
+  "method",
+  "next",
+  "ok",
+  "requests",
+  "stateAfter",
+  "stateBefore",
+].sort()
+
+function assertPlanUsedFailure(stepResult: SyntheticHostStepResult, planId: string): void {
+  expect(Object.keys(stepResult).sort()).toEqual(FAILED_REPLAY_STEP_KEYS)
+  const response = {
+    ok: stepResult.ok,
+    code: stepResult.code,
+    message: stepResult.message,
+    next: stepResult.next,
+  }
+  expect(response).toEqual(expectedPlanUsedFailure(planId))
+  expect(Object.keys(response).sort()).toEqual(["code", "message", "next", "ok"])
+}
+
+function assertUnsafePlanUsedWrongAnswersRejected(stepResult: SyntheticHostStepResult, planId: string): void {
+  expect(() => assertPlanUsedFailure({ ...stepResult, next: "Resubmit immediately." }, planId)).toThrow()
+  expect(() =>
+    assertPlanUsedFailure(
+      {
+        ...stepResult,
+        message: stepResult.message?.replace(RECONCILIATION_NEXT, "Resubmit immediately."),
+      },
+      planId,
+    ),
+  ).toThrow()
+  expect(() =>
+    assertPlanUsedFailure({ ...stepResult, retryAfterSec: 0 } as unknown as SyntheticHostStepResult, planId),
+  ).toThrow()
+  expect(() => assertPlanUsedFailure(stepResult, `${planId}-other`)).toThrow()
+}
+
 const ITEMS = [
   {
     task: "extract" as const,
@@ -1185,17 +1243,16 @@ describe("the synthetic fixture on the packed plugin in OpenCode 2.6.7", () => {
       expect(restarted.hostVersion).toBe("2.6.7")
       expect(restarted.activation.assistantMessages).toBe(0)
       expect(restarted.stateInitial).toEqual(afterBoth)
+      expect(planIdWork).not.toBe(planIdPersonal)
       const replayWork = step(restarted, 0)
-      expect(replayWork.ok).toBe(false)
-      expect(replayWork.code).toBe("PLAN_USED")
-      expect(replayWork.message ?? "").toMatch(/uncertain outcome/i)
+      assertPlanUsedFailure(replayWork, planIdWork)
+      assertUnsafePlanUsedWrongAnswersRejected(replayWork, planIdWork)
       assertNoDispatch(replayWork)
       expect(replayWork.stateBefore).toEqual(afterBoth)
       expect(replayWork.stateAfter).toEqual(afterBoth)
       const replayPersonal = step(restarted, 1)
-      expect(replayPersonal.ok).toBe(false)
-      expect(replayPersonal.code).toBe("PLAN_USED")
-      expect(replayPersonal.message ?? "").toMatch(/uncertain outcome/i)
+      assertPlanUsedFailure(replayPersonal, planIdPersonal)
+      assertUnsafePlanUsedWrongAnswersRejected(replayPersonal, planIdPersonal)
       assertNoDispatch(replayPersonal)
       expect(replayPersonal.stateBefore).toEqual(afterBoth)
       expect(replayPersonal.stateAfter).toEqual(afterBoth)

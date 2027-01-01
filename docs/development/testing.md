@@ -90,7 +90,7 @@ contradictory state and extra arguments are refused without changing state or re
 
 `test/conformance/synthetic-fixture.test.ts` obtains the actual returned fetch adapter through a disposable copy of the
 exact pinned contract distribution with a test-only export of its own `serializeSyntheticFixture`, which keeps its own
-WeakMap and trust checks. It compares the original callbacks and full serialized fixture with independent references
+WeakMap and trust checks. It compares the original callbacks and full serialised fixture with independent references
 captured before the factory ran, verifies that the fixture declares no MCP tools, answer handler or uncertain method,
 and drives every request through that actual returned adapter using requests built by the real extraction and decision
 adapters. It proves both aliases and their sibling isolation, rejects factory tampering with the plugin identity,
