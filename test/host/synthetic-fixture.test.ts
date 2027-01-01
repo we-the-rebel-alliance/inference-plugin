@@ -14,7 +14,15 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync }
 import { basename, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import * as z from "zod"
-import type { SyntheticHostAsk, SyntheticHostEvent, SyntheticHostJob, SyntheticHostRequestRecord, SyntheticHostResult, SyntheticHostStepResult } from "../support/synthetic-sdk-host.js"
+import {
+  captureRpcFailure,
+  type SyntheticHostAsk,
+  type SyntheticHostEvent,
+  type SyntheticHostJob,
+  type SyntheticHostRequestRecord,
+  type SyntheticHostResult,
+  type SyntheticHostStepResult,
+} from "../support/synthetic-sdk-host.js"
 import { manifestOf, packageOf } from "../support/manifest.js"
 import { tempRoot } from "../support/temp.js"
 import { COMMIT_DECIDE_OUTPUT, COMMIT_EXTRACT_OUTPUT, PLAN_ANSWER_OUTPUT } from "../../src/handlers/schemas.js"
@@ -210,71 +218,37 @@ const OPTIONS = { access: "all", accounts: { work: {}, personal: {} }, gatewayUr
 const JOURNAL_CONSTRAINTS = "sha256:76b5751bef3072f87b150c1cda220d2bb032f013962829c3d70a00ed5ede96e9"
 const RECONCILIATION_NEXT =
   "Do not retry automatically. Reconcile the outcome from the provider, then use an authorised status lookup before deciding."
+const DECLINED_NEXT =
+  "The person declined this change, or cannot be asked in this run. Do not ask again, do not try another tool for the same change, and do not look for another way. Tell the person it was not done."
+const NEEDS_SIGN_IN_NEXT =
+  "Run /connect and choose the Inference account, then enter a Models gateway key or sign in through the host."
 
-function expectedUncertainFailure(item: Item, operationId: string): {
-  readonly ok: false
-  readonly code: "UNAVAILABLE"
+interface HostFailureExpectation {
+  readonly code: string
   readonly message: string
   readonly next: string
-} {
-  const dispatched = `${item.commitMethod} was dispatched, but its outcome could not be confirmed`
-  const reason = `The connection failed after the request may have reached Models. Operation ${operationId} keeps its reservation.`
-  const what = `${dispatched}: ${reason}`.slice(0, 160).replace(/[.\s]+$/, "")
+}
+
+function expectedRawRpcError(expectation: HostFailureExpectation): Record<string, unknown> {
   return {
-    ok: false,
-    code: "UNAVAILABLE",
-    message: `UNAVAILABLE: ${what}. Next step: ${RECONCILIATION_NEXT}`,
-    next: RECONCILIATION_NEXT,
+    name: "RpcError",
+    message: expectation.message,
+    _tag: "RpcError",
+    type: "failed",
+    data: { code: expectation.code, next: expectation.next },
   }
 }
 
-function assertUncertainFailure(
-  stepResult: SyntheticHostStepResult,
-  item: Item,
-  operationId: string,
-): void {
-  expect({
-    ok: stepResult.ok,
-    code: stepResult.code,
-    message: stepResult.message,
-    next: stepResult.next,
-  }).toEqual(expectedUncertainFailure(item, operationId))
-}
-
-function assertUnsafeUncertainWrongAnswersRejected(
-  stepResult: SyntheticHostStepResult,
-  item: Item,
-  operationId: string,
-): void {
-  expect(() => assertUncertainFailure({ ...stepResult, next: "Resubmit immediately." }, item, operationId)).toThrow()
-  expect(() =>
-    assertUncertainFailure(
-      {
-        ...stepResult,
-        message: stepResult.message?.replace(RECONCILIATION_NEXT, "Resubmit immediately."),
-      },
-      item,
-      operationId,
-    ),
-  ).toThrow()
-  expect(() => assertUncertainFailure({ ...stepResult, code: "CANCELLED" }, item, operationId)).toThrow()
-}
-
-function expectedPlanUsedFailure(planId: string): {
+function expectedProjectedFailure(expectation: HostFailureExpectation): {
   readonly ok: false
-  readonly code: "PLAN_USED"
+  readonly code: string
   readonly message: string
   readonly next: string
 } {
-  return {
-    ok: false,
-    code: "PLAN_USED",
-    message: `PLAN_USED: the plan '${planId}' has an uncertain outcome; do not retry or replace it automatically. Next step: ${RECONCILIATION_NEXT}`,
-    next: RECONCILIATION_NEXT,
-  }
+  return { ok: false, code: expectation.code, message: expectation.message, next: expectation.next }
 }
 
-const FAILED_REPLAY_STEP_KEYS = [
+const FAILED_STEP_KEYS = [
   "asks",
   "code",
   "effects",
@@ -284,38 +258,155 @@ const FAILED_REPLAY_STEP_KEYS = [
   "method",
   "next",
   "ok",
+  "rawRpcError",
   "requests",
   "stateAfter",
   "stateBefore",
 ].sort()
 
-function assertPlanUsedFailure(stepResult: SyntheticHostStepResult, planId: string): void {
-  expect(Object.keys(stepResult).sort()).toEqual(FAILED_REPLAY_STEP_KEYS)
-  const response = {
+function rawRpcErrorOf(stepResult: SyntheticHostStepResult): Record<string, unknown> {
+  const raw = stepResult.rawRpcError
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) throw new Error("the step carries no raw RPC error object")
+  return raw as Record<string, unknown>
+}
+
+function assertHostFailure(stepResult: SyntheticHostStepResult, expectation: HostFailureExpectation): void {
+  expect(Object.keys(stepResult).sort()).toEqual(FAILED_STEP_KEYS)
+  expect({
     ok: stepResult.ok,
     code: stepResult.code,
     message: stepResult.message,
     next: stepResult.next,
-  }
-  expect(response).toEqual(expectedPlanUsedFailure(planId))
-  expect(Object.keys(response).sort()).toEqual(["code", "message", "next", "ok"])
+  }).toEqual(expectedProjectedFailure(expectation))
+  expect(stepResult.rawRpcError).toEqual(expectedRawRpcError(expectation))
+  expect(captureRpcFailure(stepResult.rawRpcError)).toEqual({
+    rawRpcError: expectedRawRpcError(expectation),
+    code: expectation.code,
+    message: expectation.message,
+    next: expectation.next,
+  })
 }
 
-function assertUnsafePlanUsedWrongAnswersRejected(stepResult: SyntheticHostStepResult, planId: string): void {
-  expect(() => assertPlanUsedFailure({ ...stepResult, next: "Resubmit immediately." }, planId)).toThrow()
+function assertRawInjectionBeforeProjectionRejected(
+  stepResult: SyntheticHostStepResult,
+  expectation: HostFailureExpectation,
+  mutate: (raw: Record<string, unknown>) => void,
+  options: { readonly preserveProjection?: boolean } = {},
+): void {
+  const rawBeforeProjection = clone(rawRpcErrorOf(stepResult))
+  mutate(rawBeforeProjection)
+  expect(rawBeforeProjection).not.toEqual(expectedRawRpcError(expectation))
+  const captured = captureRpcFailure(rawBeforeProjection)
+  if (options.preserveProjection !== false) {
+    expect({
+      ok: false,
+      code: captured.code,
+      message: captured.message,
+      next: captured.next,
+    }).toEqual(expectedProjectedFailure(expectation))
+  }
+  expect(() => assertHostFailure({ ...stepResult, ...captured }, expectation)).toThrow()
+}
+
+function assertUnsafeFailureControlsRejected(stepResult: SyntheticHostStepResult, expectation: HostFailureExpectation): void {
+  expect(() => assertHostFailure({ ...stepResult, next: "Resubmit immediately." }, expectation)).toThrow()
   expect(() =>
-    assertPlanUsedFailure(
+    assertHostFailure(
       {
         ...stepResult,
-        message: stepResult.message?.replace(RECONCILIATION_NEXT, "Resubmit immediately."),
+        message: stepResult.message?.replace(expectation.next, "Resubmit immediately."),
       },
-      planId,
+      expectation,
     ),
   ).toThrow()
   expect(() =>
-    assertPlanUsedFailure({ ...stepResult, retryAfterSec: 0 } as unknown as SyntheticHostStepResult, planId),
+    assertHostFailure({ ...stepResult, retryAfterSec: 0 } as unknown as SyntheticHostStepResult, expectation),
   ).toThrow()
+  assertRawInjectionBeforeProjectionRejected(stepResult, expectation, (raw) => {
+    const data = raw["data"] as Record<string, unknown>
+    data["retryAfterSec"] = 0
+  })
+  assertRawInjectionBeforeProjectionRejected(stepResult, expectation, (raw) => {
+    raw["unexpected"] = "field"
+  })
+  assertRawInjectionBeforeProjectionRejected(
+    stepResult,
+    expectation,
+    (raw) => {
+      const data = raw["data"] as Record<string, unknown>
+      data["next"] = "Resubmit immediately."
+    },
+    { preserveProjection: false },
+  )
+}
+
+function expectedUncertainFailure(item: Item, operationId: string): HostFailureExpectation {
+  const dispatched = `${item.commitMethod} was dispatched, but its outcome could not be confirmed`
+  const reason = `The connection failed after the request may have reached Models. Operation ${operationId} keeps its reservation.`
+  const what = `${dispatched}: ${reason}`.slice(0, 160).replace(/[.\s]+$/, "")
+  return {
+    code: "UNAVAILABLE",
+    message: `UNAVAILABLE: ${what}. Next step: ${RECONCILIATION_NEXT}`,
+    next: RECONCILIATION_NEXT,
+  }
+}
+
+function assertUncertainFailure(stepResult: SyntheticHostStepResult, item: Item, operationId: string): void {
+  assertHostFailure(stepResult, expectedUncertainFailure(item, operationId))
+}
+
+function assertUnsafeUncertainWrongAnswersRejected(stepResult: SyntheticHostStepResult, item: Item, operationId: string): void {
+  assertUnsafeFailureControlsRejected(stepResult, expectedUncertainFailure(item, operationId))
+}
+
+function expectedPlanUsedFailure(planId: string): HostFailureExpectation {
+  return {
+    code: "PLAN_USED",
+    message: `PLAN_USED: the plan '${planId}' has an uncertain outcome; do not retry or replace it automatically. Next step: ${RECONCILIATION_NEXT}`,
+    next: RECONCILIATION_NEXT,
+  }
+}
+
+function assertPlanUsedFailure(stepResult: SyntheticHostStepResult, planId: string): void {
+  assertHostFailure(stepResult, expectedPlanUsedFailure(planId))
+}
+
+function assertUnsafePlanUsedWrongAnswersRejected(stepResult: SyntheticHostStepResult, planId: string): void {
+  const expectation = expectedPlanUsedFailure(planId)
+  assertUnsafeFailureControlsRejected(stepResult, expectation)
   expect(() => assertPlanUsedFailure(stepResult, `${planId}-other`)).toThrow()
+}
+
+function expectedDeclinedFailure(item: Item): HostFailureExpectation {
+  return {
+    code: "PERMISSION_DENIED",
+    message: `PERMISSION_DENIED: inference.${item.commitMethod} was refused: synthetic decline. Next step: ${DECLINED_NEXT}`,
+    next: DECLINED_NEXT,
+  }
+}
+
+function expectedDeniedRuleFailure(item: Item): HostFailureExpectation {
+  return {
+    code: "PERMISSION_DENIED",
+    message: `PERMISSION_DENIED: inference.${item.commitMethod} is denied for this session's agent. Next step: ${DECLINED_NEXT}`,
+    next: DECLINED_NEXT,
+  }
+}
+
+function expectedUnknownAccountFailure(): HostFailureExpectation {
+  return {
+    code: "ACCOUNT_UNKNOWN",
+    message: 'ACCOUNT_UNKNOWN: this plugin has no account "nobody". Next step: Pass account, one of: work, personal.',
+    next: "Pass account, one of: work, personal.",
+  }
+}
+
+function expectedNeedsSignInFailure(): HostFailureExpectation {
+  return {
+    code: "NEEDS_SIGN_IN",
+    message: `NEEDS_SIGN_IN: No Models gateway credential is connected for this account. Next step: ${NEEDS_SIGN_IN_NEXT}`,
+    next: NEEDS_SIGN_IN_NEXT,
+  }
 }
 
 const ITEMS = [
@@ -958,8 +1049,9 @@ describe("the synthetic fixture on the packed plugin in OpenCode 2.6.7", () => {
       assertWholeState(planWorkDenied.stateAfter, billingState(), "initial state after plan")
 
       const declined = step(first, 1)
-      expect(declined.ok).toBe(false)
-      expect(declined.code).toBe("PERMISSION_DENIED")
+      const declinedExpectation = expectedDeclinedFailure(item)
+      assertHostFailure(declined, declinedExpectation)
+      assertUnsafeFailureControlsRejected(declined, declinedExpectation)
       const declinedRequestId = assertAskStep(declined, item, "work", "reject")
       expect(declined.requests).toEqual([])
       expect(declined.effects).toEqual([])
@@ -997,8 +1089,9 @@ describe("the synthetic fixture on the packed plugin in OpenCode 2.6.7", () => {
       expect(replayPersonal.stateAfter).toEqual(replayPersonal.stateBefore)
 
       const unknownAccount = step(first, 8)
-      expect(unknownAccount.ok).toBe(false)
-      expect(unknownAccount.code).toBe("ACCOUNT_UNKNOWN")
+      const unknownAccountExpectation = expectedUnknownAccountFailure()
+      assertHostFailure(unknownAccount, unknownAccountExpectation)
+      assertUnsafeFailureControlsRejected(unknownAccount, unknownAccountExpectation)
       assertNoDispatch(unknownAccount)
       expect(unknownAccount.stateAfter).toEqual(unknownAccount.stateBefore)
       assertWholeState(unknownAccount.stateAfter, billingState({ [item.task]: { work: { calls: 1, micros: item.micros }, personal: { calls: 1, micros: item.micros } } }), "state after unknown account")
@@ -1007,8 +1100,9 @@ describe("the synthetic fixture on the packed plugin in OpenCode 2.6.7", () => {
       assertPlan(planWorkForDeny, item, "work", now)
 
       const deniedRule = step(first, 10)
-      expect(deniedRule.ok).toBe(false)
-      expect(deniedRule.code).toBe("PERMISSION_DENIED")
+      const deniedRuleExpectation = expectedDeniedRuleFailure(item)
+      assertHostFailure(deniedRule, deniedRuleExpectation)
+      assertUnsafeFailureControlsRejected(deniedRule, deniedRuleExpectation)
       assertNoDispatch(deniedRule)
       expect(deniedRule.stateAfter).toEqual(deniedRule.stateBefore)
       assertWholeState(deniedRule.stateAfter, billingState({ [item.task]: { work: { calls: 1, micros: item.micros }, personal: { calls: 1, micros: item.micros } } }), "state after deny rule")
@@ -1427,8 +1521,9 @@ describe("the synthetic fixture on the packed plugin in OpenCode 2.6.7", () => {
     }
     for (const index of [1, 3]) {
       const refused = step(result, index)
-      expect(refused.ok).toBe(false)
-      expect(refused.code).toBe("NEEDS_SIGN_IN")
+      const refusedExpectation = expectedNeedsSignInFailure()
+      assertHostFailure(refused, refusedExpectation)
+      assertUnsafeFailureControlsRejected(refused, refusedExpectation)
       assertNoDispatch(refused)
       expect(refused.stateAfter).toEqual(refused.stateBefore)
       assertWholeState(refused.stateAfter, billingState(), "state after unconnected refusal")

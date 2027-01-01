@@ -134,6 +134,7 @@ export interface SyntheticHostStepResult {
   readonly ok: boolean
   readonly planId?: string
   readonly output?: unknown
+  readonly rawRpcError?: unknown
   readonly code?: string
   readonly message?: string
   readonly next?: string
@@ -243,6 +244,49 @@ async function connectKey(host: SdkHost, project: string, alias: string): Promis
   })
 }
 
+export interface CapturedRpcFailure {
+  readonly rawRpcError: unknown
+  readonly code: string
+  readonly message?: string
+  readonly next?: string
+}
+
+/** Runtime stack source metadata is not part of the RPC error shape; every RPC field remains intact. */
+const RUNTIME_ERROR_KEYS = new Set(["stack", "sourceURL", "originalLine", "originalColumn", "line", "column"])
+
+function snapshotRawRpcError(value: unknown, seen = new WeakSet<object>()): unknown {
+  if (value === null || typeof value !== "object") return value
+  if (seen.has(value)) throw new Error("the raw RPC error contains a cycle")
+  seen.add(value)
+  try {
+    if (Array.isArray(value)) return value.map((item) => snapshotRawRpcError(item, seen))
+    if (value instanceof Error) {
+      const snapshot: Record<string, unknown> = { name: value.name, message: value.message }
+      for (const key of Reflect.ownKeys(value)) {
+        if (typeof key !== "string" || key === "name" || key === "message" || RUNTIME_ERROR_KEYS.has(key)) continue
+        const descriptor = Object.getOwnPropertyDescriptor(value, key)
+        if (descriptor === undefined || !("value" in descriptor)) {
+          throw new Error(`the raw RPC error field ${key} is not a data property`)
+        }
+        snapshot[key] = snapshotRawRpcError(descriptor.value, seen)
+      }
+      return snapshot
+    }
+    const snapshot: Record<string, unknown> = {}
+    for (const key of Reflect.ownKeys(value)) {
+      if (typeof key !== "string") throw new Error("the raw RPC error contains a symbol field")
+      const descriptor = Object.getOwnPropertyDescriptor(value, key)
+      if (descriptor === undefined || !("value" in descriptor)) {
+        throw new Error(`the raw RPC error field ${key} is not a data property`)
+      }
+      snapshot[key] = snapshotRawRpcError(descriptor.value, seen)
+    }
+    return snapshot
+  } finally {
+    seen.delete(value)
+  }
+}
+
 function failureOf(error: unknown): { readonly code: string; readonly message?: string; readonly next?: string } {
   const held = error as { readonly data?: { readonly code?: unknown; readonly next?: unknown }; readonly type?: unknown; readonly message?: unknown } | undefined
   const code =
@@ -251,6 +295,16 @@ function failureOf(error: unknown): { readonly code: string; readonly message?: 
     code,
     ...(typeof held?.message === "string" ? { message: held.message } : {}),
     ...(typeof held?.data?.next === "string" ? { next: held.data.next } : {}),
+  }
+}
+
+/** Capture the complete raw RPC error before projecting any fields for the existing step assertions. */
+export function captureRpcFailure(error: unknown): CapturedRpcFailure {
+  const rawRpcError = snapshotRawRpcError(error)
+  const projected = failureOf(error)
+  return {
+    rawRpcError,
+    ...projected,
   }
 }
 
@@ -733,11 +787,12 @@ export async function runSyntheticHostJob(job: SyntheticHostJob): Promise<Synthe
           events: events.slice(eventsBefore),
         })
       } else {
-        const failed = failureOf(outcome.error)
+        const failed = captureRpcFailure(outcome.error)
         results.push({
           index,
           method: step.method,
           ok: false,
+          rawRpcError: failed.rawRpcError,
           code: failed.code,
           ...(failed.message === undefined ? {} : { message: failed.message }),
           ...(failed.next === undefined ? {} : { next: failed.next }),

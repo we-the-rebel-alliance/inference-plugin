@@ -109,8 +109,12 @@ outputs, complete journal records including account scope, charges and reservati
 actions and resources ordered before dispatch, two aliases with whole-state sibling isolation, refused wrong and
 unconnected accounts, every attempted request captured at entry including foreign and malformed refusals before
 success and after an applied call, dropped success as an uncertain outcome for both aliases with the complete exact
-`UNAVAILABLE` response and safe reconciliation next step (and negative controls rejecting resubmission wording),
-replay with no second attempt, and replay after a host restart. Its JSON gateway requests stay inside the fixture
+`UNAVAILABLE` response and safe reconciliation next step, and replay with no second attempt. The host child preserves
+the complete original RPC error shape and data before any projection, and the tests compare it with independent exact
+expectations for declined, unknown-account, denied-rule, unconnected, lost-reply and replay refusals on both paths and
+aliases, including the exact `PLAN_USED` plan identity and reconciliation next step. Negative controls reject wrong
+next and message wording, wrong plan identity and extra fields, including injecting `retryAfterSec` and extra fields
+into the raw RPC error before projection. Its JSON gateway requests stay inside the fixture
 bridge; no model, provider, API key, network socket, user account, generic conformance worker, stock binary or release
 is used. Inference has no cursor methods, so cursor continuation is not applicable. Under the pinned v0.8.3 contract
 and the current host wrapper, spend actions need a host cost ceiling and measurement that the generic conformance host
