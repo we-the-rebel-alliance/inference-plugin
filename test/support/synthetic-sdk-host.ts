@@ -4,8 +4,9 @@
  * The child patches the host process's `fetch` so the plugin transport reaches only the local fixture bridge; no
  * network socket is opened. Activation queues one non-resumable prompt (`resume: false`) and propagates any error. The
  * parent creates the disposable XDG roots and passes them in the environment, so a second child over the same roots
- * exercises restart and replay against the persisted journal. Every synthetic request, effect and billing state
- * snapshot is returned as JSON; the child tears the host down on every exit path.
+ * exercises restart and replay against the persisted journal. Every attempted fetch is captured at entry before any
+ * validation, including foreign and malformed attempts, and permission asks are recorded only after an actual reply
+ * succeeds. The child tears the host down on every exit path.
  */
 import { OpenCode } from "@opencode/sdk"
 import { waitForActivation } from "@we-the-rebel-alliance/plugin-contract/kit"
@@ -22,6 +23,11 @@ export interface SyntheticHostRule {
   readonly effect: "allow" | "ask" | "deny"
 }
 
+export interface SyntheticHostAskExpectation {
+  readonly action: string
+  readonly resources: readonly string[]
+}
+
 export interface SyntheticHostStep {
   readonly method: string
   readonly input?: Readonly<Record<string, unknown>>
@@ -29,7 +35,15 @@ export interface SyntheticHostStep {
   readonly planIdFromStep?: number
   readonly sessionRules?: readonly SyntheticHostRule[]
   readonly ask?: "approve" | "reject" | "none"
+  readonly expectedAsk?: SyntheticHostAskExpectation
   readonly fetchMode?: "accept" | "drop-after-effect"
+}
+
+export interface SyntheticHostProbeAttempt {
+  readonly url: string
+  readonly method?: string
+  readonly headers?: Readonly<Record<string, string>>
+  readonly body?: string
 }
 
 export interface SyntheticHostJob {
@@ -38,30 +52,43 @@ export interface SyntheticHostJob {
   readonly options: Readonly<Record<string, unknown>>
   readonly connect?: readonly string[]
   readonly initialState?: Readonly<Record<string, unknown>>
+  readonly probeAttempts?: {
+    readonly before?: readonly SyntheticHostProbeAttempt[]
+    readonly after?: readonly SyntheticHostProbeAttempt[]
+  }
   readonly steps: readonly SyntheticHostStep[]
 }
 
 export interface SyntheticHostAsk {
+  readonly requestId: string
   readonly action: string
   readonly resources: readonly string[]
   readonly decision: "approve" | "reject"
 }
 
 export interface SyntheticHostRequestRecord {
+  readonly seq: number
+  readonly stepIndex: number | null
   readonly url: string
   readonly method: string
   readonly path: string
   readonly headers: Readonly<Record<string, string>>
+  readonly headersError?: string
   readonly account?: string
   readonly body: string
-  readonly json: unknown
+  readonly bodyError?: string
+  readonly json?: unknown
+  readonly jsonError?: string
+  readonly embeddedSdk: boolean
+  readonly gateway: boolean
   readonly model?: string
   readonly contractMethod?: string
   readonly fetchMode: "accept" | "drop-after-effect"
-  ok: boolean
-  status?: number
-  error?: string
-  dropped?: boolean
+  readonly ok: boolean
+  readonly status?: number
+  readonly error?: string
+  readonly dropped?: boolean
+  readonly recordedEffects: number
 }
 
 export interface SyntheticHostEffectRecord {
@@ -70,6 +97,22 @@ export interface SyntheticHostEffectRecord {
   readonly target: string
   readonly detail?: Readonly<Record<string, unknown>>
   readonly contractMethod?: string
+}
+
+export interface SyntheticHostEvent {
+  readonly seq: number
+  readonly stepIndex: number | null
+  readonly kind: "ask-request" | "ask-replied" | "ask-reply-failed" | "fetch-attempt" | "effect-recorded"
+  readonly action?: string
+  readonly resources?: readonly string[]
+  readonly requestId?: string
+  readonly decision?: "approve" | "reject"
+  readonly error?: string
+  readonly url?: string
+  readonly requestSeq?: number
+  readonly operation?: string
+  readonly account?: string
+  readonly target?: string
 }
 
 export interface SyntheticHostOtherRequest {
@@ -92,6 +135,7 @@ export interface SyntheticHostStepResult {
   readonly stateAfter: Record<string, unknown>
   readonly requests: readonly SyntheticHostRequestRecord[]
   readonly effects: readonly SyntheticHostEffectRecord[]
+  readonly events: readonly SyntheticHostEvent[]
 }
 
 export interface SyntheticHostResult {
@@ -100,12 +144,25 @@ export interface SyntheticHostResult {
   readonly pluginEntry: string | null
   readonly activation: { readonly messageTypes: readonly string[]; readonly assistantMessages: number }
   readonly status: unknown
+  readonly accountsList: unknown
   readonly steps: readonly SyntheticHostStepResult[]
   readonly stateInitial: Record<string, unknown>
   readonly stateFinal: Record<string, unknown>
   readonly requests: readonly SyntheticHostRequestRecord[]
   readonly effects: readonly SyntheticHostEffectRecord[]
+  readonly events: readonly SyntheticHostEvent[]
   readonly otherRequests: readonly SyntheticHostOtherRequest[]
+}
+
+type MutableRequestRecord = { -readonly [K in keyof SyntheticHostRequestRecord]: SyntheticHostRequestRecord[K] }
+
+interface StepGate {
+  readonly stepIndex: number
+  readonly askMode: "approve" | "reject"
+  readonly expectedAsk: SyntheticHostAskExpectation
+  readonly violations: string[]
+  approved: boolean
+  replies: number
 }
 
 interface SdkHost {
@@ -130,6 +187,10 @@ const plain = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
+
+const sameJson = (left: unknown, right: unknown): boolean => JSON.stringify(left) === JSON.stringify(right)
+
+const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
 function bodyText(body: unknown): string {
   if (body === undefined || body === null) return ""
@@ -175,60 +236,6 @@ async function connectKey(host: SdkHost, project: string, alias: string): Promis
   })
 }
 
-async function callWithAsks(
-  host: SdkHost,
-  sessionID: string,
-  mode: SyntheticHostStep["ask"],
-  run: () => Promise<unknown>,
-): Promise<{ readonly ok: boolean; readonly value?: unknown; readonly error?: unknown; readonly asks: readonly SyntheticHostAsk[] }> {
-  if (mode === undefined || mode === "none") {
-    try {
-      return { ok: true, value: await run(), asks: [] }
-    } catch (error) {
-      return { ok: false, error, asks: [] }
-    }
-  }
-  const seen = new Set<string>()
-  const asks: SyntheticHostAsk[] = []
-  let stopped = false
-  const loop = (async () => {
-    while (!stopped) {
-      const listed = await host.permission.list({ sessionID }).catch(() => [])
-      const wrapped = plain(listed) && "data" in listed ? listed["data"] : undefined
-      const rows = Array.isArray(listed) ? listed : Array.isArray(wrapped) ? wrapped : []
-      for (const raw of rows as readonly { readonly id?: unknown; readonly action?: unknown; readonly resources?: unknown }[]) {
-        if (typeof raw.id !== "string" || seen.has(raw.id)) continue
-        seen.add(raw.id)
-        const decision = mode === "approve" ? "approve" : "reject"
-        asks.push({
-          action: typeof raw.action === "string" ? raw.action : "",
-          resources: Array.isArray(raw.resources) ? raw.resources.filter((item): item is string => typeof item === "string") : [],
-          decision,
-        })
-        await host.permission
-          .reply({
-            sessionID,
-            requestID: raw.id,
-            decision: mode === "approve" ? "once" : "reject",
-            ...(mode === "reject" ? { message: "synthetic decline" } : {}),
-          })
-          .catch(() => undefined)
-      }
-      if (!stopped) await new Promise((resolve) => setTimeout(resolve, 3))
-    }
-  })()
-  let outcome: { readonly ok: true; readonly value: unknown } | { readonly ok: false; readonly error: unknown }
-  try {
-    outcome = { ok: true, value: await run() }
-  } catch (error) {
-    outcome = { ok: false, error }
-  } finally {
-    stopped = true
-    await loop.catch(() => undefined)
-  }
-  return { ...outcome, asks }
-}
-
 function failureOf(error: unknown): { readonly code: string; readonly message?: string; readonly next?: string } {
   const held = error as { readonly data?: { readonly code?: unknown; readonly next?: unknown }; readonly type?: unknown; readonly message?: unknown } | undefined
   const code =
@@ -245,72 +252,126 @@ export async function runSyntheticHostJob(job: SyntheticHostJob): Promise<Synthe
   const stateInitial = clone(state)
   const requests: SyntheticHostRequestRecord[] = []
   const effects: SyntheticHostEffectRecord[] = []
+  const events: SyntheticHostEvent[] = []
   const otherRequests: SyntheticHostOtherRequest[] = []
+  const seenRequestIds = new Set<string>()
+  let eventSeq = 0
   let currentMethod: string | undefined
   let currentFetchMode: "accept" | "drop-after-effect" = "accept"
+  let currentStepIndex: number | null = null
+  let currentGate: StepGate | undefined
+
+  const pushEvent = (stepIndex: number | null, kind: SyntheticHostEvent["kind"], fields: Partial<Omit<SyntheticHostEvent, "seq" | "stepIndex" | "kind">>): void => {
+    events.push({ seq: ++eventSeq, stepIndex, kind, ...fields })
+  }
 
   const originalFetch = globalThis.fetch
   globalThis.fetch = (async (input: unknown, init?: RequestInit): Promise<Response> => {
     const request = input instanceof Request ? input : undefined
-    const url = request !== undefined ? request.url : input instanceof URL ? input.href : String(input)
-    const method = (init?.method ?? request?.method ?? "GET").toUpperCase()
-    if (!url.startsWith(SYNTHETIC_GATEWAY_URL)) {
-      const embeddedSdk = isEmbeddedSdkFetch(url)
-      otherRequests.push({ url, method, embeddedSdk })
-      if (embeddedSdk) {
-        return new Response(JSON.stringify({ error: "embedded SDK model catalogue and probes are disabled" }), {
-          status: 404,
-          headers: { "content-type": "application/json" },
-        })
-      }
-      throw new Error(`the synthetic host blocked non-gateway fetch ${method} ${url}`)
-    }
-    const headerBag = new Headers(init?.headers ?? (request !== undefined ? request.headers : undefined))
-    const headers: Record<string, string> = {}
-    for (const [key, value] of headerBag.entries()) headers[key.toLowerCase()] = value
-    let body = ""
-    if (init?.body !== undefined && init?.body !== null) body = bodyText(init.body)
-    else if (request !== undefined && method !== "GET" && method !== "HEAD") body = await request.clone().text()
-    let json: unknown
+    const seq = requests.length + 1
+    const stepIndex = currentStepIndex
+    let url = "<unprintable>"
     try {
-      json = body.trim() === "" ? undefined : (JSON.parse(body) as unknown)
+      url = request !== undefined ? request.url : input instanceof URL ? input.href : String(input)
     } catch {
-      json = undefined
+      url = "<unprintable>"
     }
-    const account = accountFor(headers)
-    const path = (() => {
-      try {
-        return new URL(url).pathname
-      } catch {
-        return url
-      }
-    })()
-    const record: SyntheticHostRequestRecord = {
+    let method = "GET"
+    try {
+      method = String(init?.method ?? request?.method ?? "GET").toUpperCase()
+    } catch {
+      method = "GET"
+    }
+    let path = url
+    try {
+      path = new URL(url).pathname
+    } catch {
+      path = url
+    }
+    const record: MutableRequestRecord = {
+      seq,
+      stepIndex,
       url,
       method,
       path,
-      headers,
-      ...(account === undefined ? {} : { account }),
-      body,
-      json,
-      ...(plain(json) && typeof json["model"] === "string" ? { model: json["model"] } : {}),
+      headers: {},
+      body: "",
+      embeddedSdk: isEmbeddedSdkFetch(url),
+      gateway: false,
       ...(currentMethod === undefined ? {} : { contractMethod: currentMethod }),
       fetchMode: currentFetchMode,
       ok: false,
+      recordedEffects: 0,
     }
     requests.push(record)
+    pushEvent(stepIndex, "fetch-attempt", { url, requestSeq: seq })
+
+    try {
+      const headerBag = new Headers(init?.headers ?? (request !== undefined ? request.headers : undefined))
+      const headers: Record<string, string> = {}
+      for (const [key, value] of headerBag.entries()) headers[key.toLowerCase()] = value
+      record.headers = headers
+    } catch {
+      record.headersError = "headers could not be read"
+    }
+    try {
+      let body = ""
+      if (init?.body !== undefined && init?.body !== null) body = bodyText(init.body)
+      else if (request !== undefined && method !== "GET" && method !== "HEAD") body = await request.clone().text()
+      record.body = body
+      if (body !== "") {
+        try {
+          record.json = JSON.parse(body) as unknown
+        } catch {
+          record.jsonError = "the body is not valid JSON"
+        }
+      }
+    } catch {
+      record.bodyError = "the body could not be read"
+    }
+    const account = accountFor(record.headers)
+    if (account !== undefined) record.account = account
+    if (plain(record.json) && typeof record.json["model"] === "string") record.model = record.json["model"]
+    if (plain(record.json) && typeof record.json["contractMethod"] === "string") record.contractMethod = record.json["contractMethod"]
+
+    const gateway = url === SYNTHETIC_GATEWAY_URL || url.startsWith(`${SYNTHETIC_GATEWAY_URL}/`)
+    record.gateway = gateway
+    if (!gateway) {
+      const error = record.embeddedSdk ? "embedded SDK model catalogue and probes are disabled" : "foreign origin refused"
+      otherRequests.push({ url, method, embeddedSdk: record.embeddedSdk })
+      record.status = 404
+      record.error = error
+      return new Response(JSON.stringify({ error }), { status: 404, headers: { "content-type": "application/json" } })
+    }
+
+    const gate = currentGate
+    if (gate !== undefined) {
+      const violation =
+        gate.askMode === "approve" && !gate.approved
+          ? "provider dispatch before successful approval"
+          : gate.askMode === "reject"
+            ? "provider dispatch after denied ask"
+            : undefined
+      if (violation !== undefined) {
+        record.error = violation
+        gate.violations.push(violation)
+        throw new Error(violation)
+      }
+    }
+
+    const effectsBefore = effects.length
     const syntheticRequest = {
       url,
       method,
-      headers,
-      body,
-      json,
-      ...(account === undefined ? {} : { account }),
+      headers: record.headers,
+      body: record.body,
+      json: record.json,
+      ...(record.account === undefined ? {} : { account: record.account }),
     }
     const context = {
       state,
       ...(currentMethod === undefined ? {} : { method: currentMethod }),
-      ...(account === undefined ? {} : { account }),
+      ...(record.account === undefined ? {} : { account: record.account }),
       credentials: { ...SYNTHETIC_CREDENTIALS },
       recordEffect(effect: { readonly operation: string; readonly account?: string; readonly target: string; readonly detail?: Readonly<Record<string, unknown>> }) {
         effects.push({
@@ -320,18 +381,26 @@ export async function runSyntheticHostJob(job: SyntheticHostJob): Promise<Synthe
           ...(effect.detail === undefined ? {} : { detail: clone(effect.detail) }),
           ...(currentMethod === undefined ? {} : { contractMethod: currentMethod }),
         })
+        record.recordedEffects = effects.length - effectsBefore
+        pushEvent(stepIndex, "effect-recorded", {
+          requestSeq: seq,
+          operation: effect.operation,
+          ...(effect.account === undefined ? {} : { account: effect.account }),
+          target: effect.target,
+        })
       },
     }
     let answer: Awaited<ReturnType<typeof syntheticFixtureFetch>>
     try {
-      answer = await syntheticFixtureFetch(syntheticRequest, context)
+      answer = await syntheticFixtureFetch(syntheticRequest as never, context as never)
     } catch (error) {
-      record.error = error instanceof Error ? error.message : String(error)
+      record.error = messageOf(error)
+      record.recordedEffects = effects.length - effectsBefore
       throw error
     }
+    record.recordedEffects = effects.length - effectsBefore
     record.status = answer.status ?? 200
     if ((answer.status ?? 200) >= 400) {
-      record.ok = false
       const bodyRecord = plain(answer.body) ? answer.body : {}
       record.error = typeof bodyRecord["error"] === "string" ? bodyRecord["error"] : `status ${answer.status ?? 200}`
       const text = typeof answer.body === "string" ? answer.body : JSON.stringify(answer.body)
@@ -339,7 +408,6 @@ export async function runSyntheticHostJob(job: SyntheticHostJob): Promise<Synthe
     }
     if (currentFetchMode === "drop-after-effect") {
       record.dropped = true
-      record.ok = false
       record.error = "the synthetic connection dropped after the provider accepted the request"
       throw new Error(record.error)
     }
@@ -359,6 +427,137 @@ export async function runSyntheticHostJob(job: SyntheticHostJob): Promise<Synthe
     log: { level: "error", emit: () => undefined },
   })
   const anyHost = host as unknown as SdkHost
+
+  const callWithAsks = async (
+    sessionID: string,
+    stepIndex: number,
+    step: SyntheticHostStep,
+    run: () => Promise<unknown>,
+  ): Promise<{ readonly ok: boolean; readonly value?: unknown; readonly error?: unknown; readonly asks: readonly SyntheticHostAsk[] }> => {
+    const mode = step.ask ?? "none"
+    if (mode === "none") {
+      if (step.expectedAsk !== undefined) throw new Error(`step ${stepIndex} expected an ask with ask mode none`)
+      try {
+        return { ok: true, value: await run(), asks: [] }
+      } catch (error) {
+        return { ok: false, error, asks: [] }
+      }
+    }
+    const expectedAsk = step.expectedAsk
+    if (expectedAsk === undefined) throw new Error(`step ${stepIndex} needs expectedAsk for its ${mode} ask`)
+    const gate: StepGate = { stepIndex, askMode: mode, expectedAsk, violations: [], approved: false, replies: 0 }
+    currentGate = gate
+    const asks: SyntheticHostAsk[] = []
+    let loopError: Error | undefined
+    let rejectRun: (error: Error) => void = () => undefined
+    const failed = new Promise<never>((_, reject) => {
+      rejectRun = reject
+    })
+    const fail = (text: string): void => {
+      if (loopError !== undefined) return
+      loopError = new Error(text)
+      rejectRun(loopError)
+    }
+    let stopped = false
+    const loop = (async () => {
+      while (!stopped && loopError === undefined) {
+        let listed: unknown
+        try {
+          listed = await anyHost.permission.list({ sessionID })
+        } catch (error) {
+          fail(`permission.list failed for step ${stepIndex}: ${messageOf(error)}`)
+          break
+        }
+        const wrapped = plain(listed) && "data" in listed ? listed["data"] : undefined
+        const rows = Array.isArray(listed) ? listed : Array.isArray(wrapped) ? wrapped : []
+        for (const raw of rows as readonly { readonly id?: unknown; readonly action?: unknown; readonly resources?: unknown }[]) {
+          if (typeof raw.id !== "string" || raw.id === "") {
+            fail(`step ${stepIndex} received a permission row without an id`)
+            break
+          }
+          if (seenRequestIds.has(raw.id)) {
+            fail(`step ${stepIndex} reused permission request ${raw.id}; every approval must be fresh`)
+            break
+          }
+          seenRequestIds.add(raw.id)
+          const action = typeof raw.action === "string" ? raw.action : ""
+          const resources = Array.isArray(raw.resources) && raw.resources.every((item): item is string => typeof item === "string") ? [...raw.resources] : undefined
+          pushEvent(stepIndex, "ask-request", {
+            requestId: raw.id,
+            action,
+            ...(resources === undefined ? {} : { resources }),
+          })
+          if (
+            resources === undefined ||
+            action !== expectedAsk.action ||
+            !sameJson(resources, expectedAsk.resources)
+          ) {
+            pushEvent(stepIndex, "ask-reply-failed", {
+              requestId: raw.id,
+              action,
+              ...(resources === undefined ? {} : { resources }),
+              error: "permission ask did not match the exact fresh action and resources",
+            })
+            let cleanupError: string | undefined
+            try {
+              await anyHost.permission.reply({ sessionID, requestID: raw.id, decision: "reject", message: "synthetic ask mismatch" })
+            } catch (error) {
+              cleanupError = messageOf(error)
+            }
+            fail(
+              `step ${stepIndex} permission ask ${JSON.stringify(action)} ${JSON.stringify(resources)} did not match expected ${JSON.stringify(expectedAsk)}${cleanupError === undefined ? "" : `; cleanup reject failed: ${cleanupError}`}`,
+            )
+            break
+          }
+          const decision = mode === "approve" ? "approve" : "reject"
+          try {
+            await anyHost.permission.reply({
+              sessionID,
+              requestID: raw.id,
+              decision: mode === "approve" ? "once" : "reject",
+              ...(mode === "reject" ? { message: "synthetic decline" } : {}),
+            })
+          } catch (error) {
+            pushEvent(stepIndex, "ask-reply-failed", {
+              requestId: raw.id,
+              action,
+              resources,
+              error: messageOf(error),
+            })
+            fail(`step ${stepIndex} permission reply failed: ${messageOf(error)}`)
+            break
+          }
+          pushEvent(stepIndex, "ask-replied", { requestId: raw.id, action, resources, decision })
+          asks.push({ requestId: raw.id, action, resources, decision })
+          gate.replies += 1
+          if (decision === "approve") gate.approved = true
+        }
+        if (!stopped && loopError === undefined) await new Promise((resolve) => setTimeout(resolve, 3))
+      }
+    })()
+    let outcome: { readonly ok: true; readonly value: unknown } | { readonly ok: false; readonly error: unknown }
+    try {
+      outcome = await Promise.race([
+        run().then(
+          (value) => ({ ok: true as const, value }),
+          (error) => ({ ok: false as const, error }),
+        ),
+        failed,
+      ])
+    } catch (error) {
+      outcome = { ok: false, error }
+    } finally {
+      stopped = true
+      await loop
+      currentGate = undefined
+    }
+    if (loopError !== undefined) throw loopError
+    if (gate.violations.length > 0) throw new Error(gate.violations[0])
+    if (gate.replies !== 1) throw new Error(`step ${stepIndex} expected exactly one permission reply, got ${gate.replies}`)
+    if (mode === "approve" && !gate.approved) throw new Error(`step ${stepIndex} did not record a successful approval`)
+    return { ...outcome, asks }
+  }
+
   try {
     const activation = await anyHost.sessions.create({
       location: { directory: job.project },
@@ -388,6 +587,17 @@ export async function runSyntheticHostJob(job: SyntheticHostJob): Promise<Synthe
 
     for (const alias of job.connect ?? []) await connectKey(anyHost, job.project, alias)
 
+    const runProbeAttempts = async (attempts: readonly SyntheticHostProbeAttempt[] | undefined): Promise<void> => {
+      for (const attempt of attempts ?? []) {
+        await globalThis.fetch(attempt.url, {
+          method: attempt.method ?? "POST",
+          ...(attempt.headers === undefined ? {} : { headers: attempt.headers }),
+          ...(attempt.body === undefined ? {} : { body: attempt.body }),
+        })
+      }
+    }
+    await runProbeAttempts(job.probeAttempts?.before)
+
     const sessions = new Map<string, string>()
     const sessionFor = async (rules: readonly SyntheticHostRule[] = []): Promise<string> => {
       const key = JSON.stringify(rules)
@@ -412,6 +622,7 @@ export async function runSyntheticHostJob(job: SyntheticHostJob): Promise<Synthe
     }
     const defaultSession = await sessionFor([])
     const status = await callRpc(defaultSession, "status", {})
+    const accountsList = await callRpc(defaultSession, "accounts_list", {})
     const hostVersion =
       plain(status) && plain(status["host"]) && typeof status["host"]["version"] === "string"
         ? status["host"]["version"]
@@ -428,11 +639,14 @@ export async function runSyntheticHostJob(job: SyntheticHostJob): Promise<Synthe
       const stateBefore = clone(state)
       const requestsBefore = requests.length
       const effectsBefore = effects.length
+      const eventsBefore = events.length
+      currentStepIndex = index
       currentMethod = step.method
       currentFetchMode = step.fetchMode ?? "accept"
-      const outcome = await callWithAsks(anyHost, sessionID, step.ask, () => callRpc(sessionID, step.method, input))
+      const outcome = await callWithAsks(sessionID, index, step, () => callRpc(sessionID, step.method, input))
       currentFetchMode = "accept"
       currentMethod = undefined
+      currentStepIndex = null
       const stateAfter = clone(state)
       if (outcome.ok) {
         const output = outcome.value
@@ -450,6 +664,7 @@ export async function runSyntheticHostJob(job: SyntheticHostJob): Promise<Synthe
           stateAfter,
           requests: requests.slice(requestsBefore),
           effects: effects.slice(effectsBefore),
+          events: events.slice(eventsBefore),
         })
       } else {
         const failed = failureOf(outcome.error)
@@ -465,9 +680,12 @@ export async function runSyntheticHostJob(job: SyntheticHostJob): Promise<Synthe
           stateAfter,
           requests: requests.slice(requestsBefore),
           effects: effects.slice(effectsBefore),
+          events: events.slice(eventsBefore),
         })
       }
     }
+
+    await runProbeAttempts(job.probeAttempts?.after)
 
     return {
       hostVersion,
@@ -475,11 +693,13 @@ export async function runSyntheticHostJob(job: SyntheticHostJob): Promise<Synthe
       pluginEntry: typeof (host as unknown as { entry?: unknown }).entry === "string" ? String((host as unknown as { entry: string }).entry) : null,
       activation: { messageTypes, assistantMessages },
       status,
+      accountsList,
       steps: results,
       stateInitial,
       stateFinal: clone(state),
       requests: clone(requests),
       effects: clone(effects),
+      events: clone(events),
       otherRequests: clone(otherRequests),
     }
   } finally {

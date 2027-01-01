@@ -2,12 +2,17 @@
  * Direct proofs for the programmatic synthetic provider fixture.
  *
  * These tests use the public factory from this checkout's pinned contract and the real wire adapters to build the
- * exact requests a commit would send. They prove the fixture accepts the actual reviewed payloads for both aliases,
- * rejects wrong aliases, foreign origins, extra arguments and malformed bodies without mutating state or recording an
- * effect, derives the observed accounting transition independently, and keeps the expected effect table exact.
+ * exact requests a commit would send. They prove the fixture validates its immutable reference including the plugin
+ * identity, accepts only the exact reviewed payloads for both aliases, rejects wrong aliases, foreign origins, extra
+ * or null arguments, substituted text and malformed bodies without mutating state or recording an effect, records
+ * attempts separately from application, and keeps the expected effect table exact.
  */
 import { describe, expect, test } from "bun:test"
 import { createHash } from "node:crypto"
+import { cpSync, mkdtempSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { dirname, join } from "node:path"
+import { fileURLToPath, pathToFileURL } from "node:url"
 import { isTrustedSyntheticFixture, syntheticProviderFixture } from "@we-the-rebel-alliance/plugin-contract/conformance"
 import { loadConfig } from "../../src/domain/config.js"
 import { DecideInput, ExtractInput } from "../../src/domain/contracts.js"
@@ -23,7 +28,9 @@ import {
   SYNTHETIC_DECIDE_MICROS,
   SYNTHETIC_DECIDE_PATH,
   SYNTHETIC_DECISION_TEXT,
+  SYNTHETIC_EXPECTED_DECIDE_BODY,
   SYNTHETIC_EXPECTED_EFFECTS,
+  SYNTHETIC_EXPECTED_EXTRACT_BODY,
   SYNTHETIC_EXTRACT_MICROS,
   SYNTHETIC_EXTRACT_PATH,
   SYNTHETIC_EXTRACT_TEXT,
@@ -33,6 +40,7 @@ import {
   type SyntheticAlias,
   type SyntheticBillingState,
   type SyntheticFixtureFactory,
+  type SyntheticFixtureSpecWithOptions,
   type SyntheticOperation,
 } from "./synthetic-fixture.js"
 
@@ -83,6 +91,7 @@ function builtRequest(operation: SyntheticOperation, account: SyntheticAlias = "
     url: SYNTHETIC_GATEWAY_URL + built.path,
     method: "POST",
     headers: {
+      accept: "application/json",
       authorization: `Bearer ${SYNTHETIC_CREDENTIALS[account]}`,
       "content-type": "application/json",
     },
@@ -110,6 +119,43 @@ function bodyOf(response: { body?: unknown }): Record<string, unknown> {
   const value = typeof response.body === "string" ? (JSON.parse(response.body) as unknown) : response.body
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("the fixture answer has no object body")
   return value as Record<string, unknown>
+}
+
+/** The complete expected provider responses for the exact fixture input, independent of the fixture functions. */
+const expectedExtractResponse = (account: SyntheticAlias): Record<string, unknown> => ({
+  id: `chatcmpl-synthetic-${account}`,
+  object: "chat.completion",
+  created: 1794000000,
+  model: "deepseek-v4.1-flash",
+  choices: [
+    {
+      index: 0,
+      message: {
+        role: "assistant",
+        content: JSON.stringify({
+          fields: {
+            total: { value: 120, exact: "120.00", confidence: 0.88, nullProbability: 0.01, span: [25, 31] },
+          },
+        }),
+      },
+      finish_reason: "stop",
+    },
+  ],
+  usage: { prompt_tokens: 20, completion_tokens: 10, cost: 0.000012 },
+})
+
+const expectedDecideResponse = (account: SyntheticAlias): Record<string, unknown> => ({
+  id: `sys1-synthetic-${account}`,
+  model: "jev-1.14",
+  api_version: "systemone/v1",
+  answers: { paid: { type: "noul", noul: 0.12 } },
+  usage: { input_tokens: 12, output_tokens: 4, cost: 0.000004 },
+})
+
+function mutatedBody(request: ReturnType<typeof builtRequest>, mutate: (json: Record<string, unknown>) => void) {
+  const json = JSON.parse(request.body) as Record<string, unknown>
+  mutate(json)
+  return { ...request, body: JSON.stringify(json), json }
 }
 
 /** Independent effect/state comparison used by the negative controls as well as positive assertions. */
@@ -150,12 +196,12 @@ function effectProblems(
 }
 
 describe("the programmatic Inference fixture", () => {
-  test("uses the injected public factory, names both synthetic aliases and carries exact expected effects", () => {
+  test("uses the injected public factory and validates a frozen reference including the plugin identity", () => {
     let calls = 0
-    let seen: Record<string, unknown> | undefined
+    let seen: SyntheticFixtureSpecWithOptions | undefined
     const injected: SyntheticFixtureFactory = (spec) => {
       calls += 1
-      seen = spec as unknown as Record<string, unknown>
+      seen = spec
       return syntheticProviderFixture(spec)
     }
     const fixture = createFixture(injected)
@@ -163,6 +209,13 @@ describe("the programmatic Inference fixture", () => {
     expect(isTrustedSyntheticFixture(fixture)).toBe(true)
     expect(seen?.["plugin"]).toBe("inference")
     expect(seen?.["options"]).toEqual({ gatewayUrl: SYNTHETIC_GATEWAY_URL })
+    expect(seen?.["accounts"]).toEqual([
+      { alias: "work", profile: {}, credential: SYNTHETIC_CREDENTIALS.work },
+      { alias: "personal", profile: {}, credential: SYNTHETIC_CREDENTIALS.personal },
+    ])
+    expect(seen?.["state"]).toEqual(createSyntheticBillingState())
+    expect(seen?.["inputs"]).toEqual(SYNTHETIC_INPUTS)
+    expect(seen?.["expectedEffects"]).toEqual(SYNTHETIC_EXPECTED_EFFECTS)
     expect(fixture.kind).toBe("synthetic-provider-fixture")
     expect(fixture.plugin).toBe("inference")
     expect(fixture.accounts).toEqual([
@@ -179,59 +232,138 @@ describe("the programmatic Inference fixture", () => {
     expect(isTrustedSyntheticFixture(createFixture())).toBe(true)
   })
 
+  test("uses a separately loaded public factory for trust identity", async () => {
+    const resolved = import.meta.resolve("@we-the-rebel-alliance/plugin-contract/conformance")
+    const packageRoot = dirname(dirname(fileURLToPath(resolved)))
+    const copyRoot = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "inference-separate-factory-"))
+    try {
+      cpSync(join(packageRoot, "dist"), join(copyRoot, "dist"), { recursive: true })
+      cpSync(join(packageRoot, "package.json"), join(copyRoot, "package.json"))
+      const separate = (await import(pathToFileURL(join(copyRoot, "dist", "conformance.js")).href)) as typeof import("@we-the-rebel-alliance/plugin-contract/conformance")
+      const fixture = createFixture(separate.syntheticProviderFixture)
+      expect(separate.isTrustedSyntheticFixture(fixture)).toBe(true)
+      expect(isTrustedSyntheticFixture(fixture)).toBe(false)
+    } finally {
+      rmSync(copyRoot, { recursive: true, force: true })
+    }
+  })
+
+  test("rejects a factory that alters the plugin identity, inputs, accounts, state, expected effects or options", () => {
+    const copySpec = (spec: SyntheticFixtureSpecWithOptions): SyntheticFixtureSpecWithOptions => ({
+      ...spec,
+      accounts: JSON.parse(JSON.stringify(spec.accounts ?? [])) as SyntheticFixtureSpecWithOptions["accounts"],
+      options: JSON.parse(JSON.stringify(spec.options ?? {})) as SyntheticFixtureSpecWithOptions["options"],
+      state: JSON.parse(JSON.stringify(spec.state ?? {})) as SyntheticFixtureSpecWithOptions["state"],
+      inputs: JSON.parse(JSON.stringify(spec.inputs ?? {})) as SyntheticFixtureSpecWithOptions["inputs"],
+      expectedEffects: JSON.parse(JSON.stringify(spec.expectedEffects ?? {})) as SyntheticFixtureSpecWithOptions["expectedEffects"],
+    })
+    const tamper = (mutate: (spec: SyntheticFixtureSpecWithOptions) => void): SyntheticFixtureFactory => (spec) => {
+      const copy = copySpec(spec)
+      mutate(copy)
+      return syntheticProviderFixture(copy)
+    }
+    const cases: readonly [string, SyntheticFixtureFactory][] = [
+      [
+        "plugin",
+        tamper((spec) => {
+          ;(spec as { plugin: string }).plugin = "other-plugin"
+        }),
+      ],
+      [
+        "decision input",
+        tamper((spec) => {
+          const inputs = spec.inputs as Record<string, { source: { text: string } }>
+          const decision = inputs["plan_decide"]
+          if (decision === undefined) throw new Error("missing decision input")
+          decision.source.text = "Contradiction."
+        }),
+      ],
+      [
+        "account",
+        tamper((spec) => {
+          const accounts = spec.accounts as unknown as { credential: string }[]
+          const first = accounts[0]
+          if (first === undefined) throw new Error("missing work account")
+          first.credential = "synthetic-other"
+        }),
+      ],
+      [
+        "state",
+        tamper((spec) => {
+          const state = spec.state as { extract: { work: { calls: number } } }
+          state.extract.work.calls = 2
+        }),
+      ],
+      [
+        "expected effects",
+        tamper((spec) => {
+          const effects = spec.expectedEffects as Record<string, { state: { after: { micros: number } } }>
+          const commitment = effects["commit_extract"]
+          if (commitment === undefined) throw new Error("missing expected effect")
+          commitment.state.after.micros = 13
+        }),
+      ],
+      [
+        "options",
+        (spec) =>
+          ({
+            ...syntheticProviderFixture(spec),
+            options: { gatewayUrl: "http://127.0.0.1:9999" },
+          }) as never,
+      ],
+      ["kind", (spec) => ({ ...syntheticProviderFixture(spec), kind: "other-kind" }) as never],
+      ["extra field", (spec) => ({ ...syntheticProviderFixture(spec), extra: true }) as never],
+    ]
+    for (const [name, factory] of cases) expect({ name, throws: (() => { try { createFixture(factory); return false } catch { return true } })() }).toEqual({ name, throws: true })
+  })
+
   test("accepts exact plugin-built requests for both aliases and records independent billing transitions", () => {
+    expect(builtRequest("extract", "work").json).toEqual(SYNTHETIC_EXPECTED_EXTRACT_BODY)
+    expect(builtRequest("decide", "work").json).toEqual(SYNTHETIC_EXPECTED_DECIDE_BODY)
     const initial = createSyntheticBillingState()
     const { context, effects } = contextFor(createSyntheticBillingState() as unknown as Record<string, unknown>)
 
     const workExtract = syntheticFixtureFetch(builtRequest("extract", "work"), context)
     expect(workExtract.status).toBe(200)
-    const extractBody = bodyOf(workExtract)
-    expect(extractBody).toMatchObject({ id: "chatcmpl-synthetic-work", model: "deepseek-v4.1-flash", usage: { cost: 0.000012 } })
-    const firstChoice = (extractBody["choices"] as { message: { content: string } }[])[0]
-    if (firstChoice === undefined) throw new Error("the extract answer has no choice")
-    const content = JSON.parse(firstChoice.message.content) as {
-      fields: { total: { value: number; exact: string; confidence: number; span: [number, number] } }
-    }
-    expect(content.fields.total).toMatchObject({ value: 120, exact: "120.00", confidence: 0.88 })
-    const points = [...SYNTHETIC_EXTRACT_TEXT]
-    expect(points.slice(content.fields.total.span[0], content.fields.total.span[1]).join("")).toBe("120.00")
+    expect(bodyOf(workExtract)).toEqual(expectedExtractResponse("work"))
     expect(context.state).toEqual({
       extract: { work: { calls: 1, micros: SYNTHETIC_EXTRACT_MICROS }, personal: { calls: 0, micros: 0 } },
       decide: { work: { calls: 0, micros: 0 }, personal: { calls: 0, micros: 0 } },
     })
-    expect(effects).toHaveLength(1)
-    expect(effects[0]).toMatchObject({
-      operation: "models.extract",
-      account: "work",
-      target: "extract",
-      detail: { path: SYNTHETIC_EXTRACT_PATH, calls: 1, micros: SYNTHETIC_EXTRACT_MICROS },
-    })
+    expect(effects).toEqual([
+      {
+        operation: "models.extract",
+        account: "work",
+        target: "extract",
+        detail: { path: SYNTHETIC_EXTRACT_PATH, calls: 1, micros: SYNTHETIC_EXTRACT_MICROS },
+      },
+    ])
     expect(effectProblems(effects, initial, context.state as unknown as SyntheticBillingState, SYNTHETIC_EXPECTED_EFFECTS.commit_extract)).toEqual([])
 
     const personalExtract = syntheticFixtureFetch(builtRequest("extract", "personal"), context)
     expect(personalExtract.status).toBe(200)
-    expect(bodyOf(personalExtract)["id"]).toBe("chatcmpl-synthetic-personal")
-    expect((context.state as unknown as SyntheticBillingState).extract.work).toEqual({ calls: 1, micros: SYNTHETIC_EXTRACT_MICROS })
-    expect((context.state as unknown as SyntheticBillingState).extract.personal).toEqual({ calls: 1, micros: SYNTHETIC_EXTRACT_MICROS })
-    expect(effects.at(-1)).toMatchObject({ operation: "models.extract", account: "personal", target: "extract" })
+    expect(bodyOf(personalExtract)).toEqual(expectedExtractResponse("personal"))
+    expect(context.state).toEqual({
+      extract: { work: { calls: 1, micros: SYNTHETIC_EXTRACT_MICROS }, personal: { calls: 1, micros: SYNTHETIC_EXTRACT_MICROS } },
+      decide: { work: { calls: 0, micros: 0 }, personal: { calls: 0, micros: 0 } },
+    })
 
     const workDecide = syntheticFixtureFetch(builtRequest("decide", "work"), context)
     expect(workDecide.status).toBe(200)
-    const decideBody = bodyOf(workDecide)
-    expect(decideBody).toMatchObject({
-      id: "sys1-synthetic-work",
-      model: "jev-1.14",
-      answers: { paid: { type: "noul", noul: 0.12 } },
-      usage: { input_tokens: 12, output_tokens: 4, cost: 0.000004 },
+    expect(bodyOf(workDecide)).toEqual(expectedDecideResponse("work"))
+    expect(context.state).toEqual({
+      extract: { work: { calls: 1, micros: SYNTHETIC_EXTRACT_MICROS }, personal: { calls: 1, micros: SYNTHETIC_EXTRACT_MICROS } },
+      decide: { work: { calls: 1, micros: SYNTHETIC_DECIDE_MICROS }, personal: { calls: 0, micros: 0 } },
     })
-    expect((context.state as unknown as SyntheticBillingState).decide.work).toEqual({ calls: 1, micros: SYNTHETIC_DECIDE_MICROS })
-    expect((context.state as unknown as SyntheticBillingState).decide.personal).toEqual({ calls: 0, micros: 0 })
-    expect(effects.at(-1)).toMatchObject({
-      operation: "models.decide",
-      account: "work",
-      target: "decide",
-      detail: { path: SYNTHETIC_DECIDE_PATH, calls: 1, micros: SYNTHETIC_DECIDE_MICROS },
+
+    const personalDecide = syntheticFixtureFetch(builtRequest("decide", "personal"), context)
+    expect(personalDecide.status).toBe(200)
+    expect(bodyOf(personalDecide)).toEqual(expectedDecideResponse("personal"))
+    expect(context.state).toEqual({
+      extract: { work: { calls: 1, micros: SYNTHETIC_EXTRACT_MICROS }, personal: { calls: 1, micros: SYNTHETIC_EXTRACT_MICROS } },
+      decide: { work: { calls: 1, micros: SYNTHETIC_DECIDE_MICROS }, personal: { calls: 1, micros: SYNTHETIC_DECIDE_MICROS } },
     })
+    expect(effects).toHaveLength(4)
   })
 
   test("preserves existing sibling billing values when one alias advances", () => {
@@ -242,37 +374,47 @@ describe("the programmatic Inference fixture", () => {
     const { context, effects } = contextFor(state as unknown as Record<string, unknown>)
     const response = syntheticFixtureFetch(builtRequest("decide", "personal"), context)
     expect(response.status).toBe(200)
+    expect(bodyOf(response)).toEqual(expectedDecideResponse("personal"))
     expect(state).toEqual({
       extract: { work: { calls: 3, micros: 7 }, personal: { calls: 2, micros: 5 } },
       decide: { work: { calls: 4, micros: 9 }, personal: { calls: 2, micros: 2 + SYNTHETIC_DECIDE_MICROS } },
     })
-    expect(effects).toHaveLength(1)
-    expect(effects[0]).toMatchObject({ account: "personal", target: "decide" })
+    expect(effects).toEqual([
+      {
+        operation: "models.decide",
+        account: "personal",
+        target: "decide",
+        detail: { path: SYNTHETIC_DECIDE_PATH, calls: 2, micros: 2 + SYNTHETIC_DECIDE_MICROS },
+      },
+    ])
   })
 
-  test("rejects wrong aliases, foreign origins, extra arguments and malformed payloads without state or effect", () => {
+  test("rejects wrong aliases, foreign origins, extra or null arguments, substituted text and malformed payloads without state or effect", () => {
     const validExtract = builtRequest("extract", "work")
     const validDecide = builtRequest("decide", "work")
-    const cases: { readonly name: string; readonly request: Record<string, unknown>; readonly state?: unknown; readonly status: number }[] = [
+    const noAccount = (({ account: _account, ...rest }) => rest)(validExtract)
+    const cases: { readonly name: string; readonly request: unknown; readonly state?: unknown; readonly status: number }[] = [
       { name: "unknown alias", request: { ...validExtract, account: "nobody" }, status: 401 },
-      { name: "missing alias", request: { ...validExtract, account: undefined }, status: 401 },
+      { name: "missing alias", request: noAccount, status: 401 },
+      { name: "null alias", request: { ...validExtract, account: null }, status: 401 },
       {
         name: "mismatched credential",
         request: { ...validExtract, headers: { ...validExtract.headers, authorization: `Bearer ${SYNTHETIC_CREDENTIALS.personal}` } },
         status: 401,
       },
-      { name: "missing credential", request: { ...validExtract, headers: { "content-type": "application/json" } }, status: 401 },
+      { name: "missing credential", request: { ...validExtract, headers: { accept: "application/json", "content-type": "application/json" } }, status: 400 },
       { name: "foreign server", request: { ...validExtract, url: validExtract.url.replace("127.0.0.1", "localhost") }, status: 404 },
       { name: "foreign origin", request: { ...validExtract, url: `https://models.example.test${SYNTHETIC_EXTRACT_PATH}` }, status: 404 },
       { name: "extra path", request: { ...validExtract, url: `${validExtract.url}/extra` }, status: 404 },
       { name: "wrong path", request: { ...validExtract, url: `${SYNTHETIC_GATEWAY_URL}/v1/messages` }, status: 404 },
       { name: "wrong method", request: { ...validExtract, method: "GET" }, status: 405 },
       { name: "wrong content type", request: { ...validExtract, headers: { ...validExtract.headers, "content-type": "text/plain" } }, status: 415 },
-      {
-        name: "malformed JSON",
-        request: { ...validExtract, body: "{", json: undefined },
-        status: 400,
-      },
+      { name: "wrong accept", request: { ...validExtract, headers: { ...validExtract.headers, accept: "text/plain" } }, status: 406 },
+      { name: "extra header", request: { ...validExtract, headers: { ...validExtract.headers, "x-extra": "yes" } }, status: 400 },
+      { name: "null header", request: { ...validExtract, headers: { ...validExtract.headers, "x-extra": null } }, status: 400 },
+      { name: "unexpected null argument", request: { ...validExtract, unexpected: null }, status: 400 },
+      { name: "missing json field", request: { ...validExtract, json: undefined }, status: 400 },
+      { name: "malformed JSON", request: { ...validExtract, body: "{", json: undefined }, status: 400 },
       {
         name: "body differs from parsed JSON",
         request: { ...validExtract, json: { ...(validExtract.json as Record<string, unknown>), model: "other-model" } },
@@ -280,55 +422,70 @@ describe("the programmatic Inference fixture", () => {
       },
       {
         name: "extract extra argument",
-        request: (() => {
-          const json = { ...(validExtract.json as Record<string, unknown>), extra: true }
-          return { ...validExtract, body: JSON.stringify(json), json }
-        })(),
+        request: mutatedBody(validExtract, (json) => {
+          json["extra"] = true
+        }),
+        status: 400,
+      },
+      {
+        name: "extract extra null argument",
+        request: mutatedBody(validExtract, (json) => {
+          json["extra"] = null
+        }),
         status: 400,
       },
       {
         name: "extract wrong model",
-        request: (() => {
-          const json = { ...(validExtract.json as Record<string, unknown>), model: "jev-1.14" }
-          return { ...validExtract, body: JSON.stringify(json), json }
-        })(),
+        request: mutatedBody(validExtract, (json) => {
+          json["model"] = "jev-1.14"
+        }),
         status: 400,
       },
       {
-        name: "extract wrong source",
-        request: (() => {
-          const json = JSON.parse(validExtract.body) as { messages: { content: string }[] }
-          const userMessage = json.messages[1]
-          if (userMessage === undefined) throw new Error("the built extract request has no user message")
-          userMessage.content = "No amount is here."
-          return { ...validExtract, body: JSON.stringify(json), json }
-        })(),
+        name: "extract substituted source still containing 120.00",
+        request: mutatedBody(validExtract, (json) => {
+          const messages = json["messages"] as { content: string }[]
+          const user = messages[1]
+          if (user === undefined) throw new Error("no user message")
+          user.content = "A completely different invoice 120.00."
+        }),
         status: 400,
       },
       {
         name: "extract wrong schema",
-        request: (() => {
-          const json = JSON.parse(validExtract.body) as { response_format: { json_schema: { schema: { required: string[] } } } }
-          json.response_format.json_schema.schema.required = ["other"]
-          return { ...validExtract, body: JSON.stringify(json), json }
-        })(),
+        request: mutatedBody(validExtract, (json) => {
+          const format = json["response_format"] as { json_schema: { schema: { required: string[] } } }
+          format.json_schema.schema.required = ["other"]
+        }),
         status: 400,
       },
       {
         name: "decide extra argument",
-        request: (() => {
-          const json = { ...(validDecide.json as Record<string, unknown>), extra: 1 }
-          return { ...validDecide, body: JSON.stringify(json), json }
-        })(),
+        request: mutatedBody(validDecide, (json) => {
+          json["extra"] = 1
+        }),
+        status: 400,
+      },
+      {
+        name: "decide extra null argument",
+        request: mutatedBody(validDecide, (json) => {
+          json["extra"] = null
+        }),
+        status: 400,
+      },
+      {
+        name: "decide contradictory state",
+        request: mutatedBody(validDecide, (json) => {
+          json["state"] = "Not paid at all."
+        }),
         status: 400,
       },
       {
         name: "decide wrong question",
-        request: (() => {
-          const json = JSON.parse(validDecide.body) as { questions: { paid: { instructions: string } } }
-          json.questions.paid.instructions = "A different question?"
-          return { ...validDecide, body: JSON.stringify(json), json }
-        })(),
+        request: mutatedBody(validDecide, (json) => {
+          const questions = json["questions"] as { paid: { instructions: string } }
+          questions.paid.instructions = "A different question?"
+        }),
         status: 400,
       },
       {
@@ -337,16 +494,85 @@ describe("the programmatic Inference fixture", () => {
         state: { extract: { work: { calls: 0, micros: 0 } }, decide: { work: { calls: 0, micros: 0 }, personal: { calls: -1, micros: 0 } } },
         status: 400,
       },
+      {
+        name: "unexpected null state field",
+        request: validDecide,
+        state: {
+          extract: { work: { calls: 0, micros: 0 }, personal: { calls: 0, micros: 0 } },
+          decide: { work: { calls: 0, micros: 0 }, personal: { calls: 0, micros: 0 } },
+          extra: null,
+        },
+        status: 400,
+      },
     ]
+    const attempts: { readonly name: string; readonly response: unknown }[] = []
     for (const item of cases) {
       const state = (item.state ?? createSyntheticBillingState()) as Record<string, unknown>
       const before = JSON.stringify(state)
       const { context, effects } = contextFor(state)
+      attempts.push({ name: item.name, response: undefined })
       const response = syntheticFixtureFetch(item.request as never, context as never)
+      attempts[attempts.length - 1] = { name: item.name, response }
       expect({ name: item.name, status: response.status }).toEqual({ name: item.name, status: item.status })
       expect({ name: item.name, state: JSON.stringify(context.state) }).toEqual({ name: item.name, state: before })
       expect({ name: item.name, effects: effects.length }).toEqual({ name: item.name, effects: 0 })
     }
+    expect(attempts.map((attempt) => attempt.name)).toEqual(cases.map((item) => item.name))
+    expect(attempts).toHaveLength(cases.length)
+  })
+
+  test("records attempts separately from application for refusals before success and after an applied call", () => {
+    const state = createSyntheticBillingState() as unknown as Record<string, unknown>
+    const { context, effects } = contextFor(state)
+    const attempts: { readonly name: string; readonly status?: number }[] = []
+    const attempt = (name: string, request: unknown) => {
+      const response = syntheticFixtureFetch(request as never, context as never)
+      attempts.push({ name, status: response.status })
+      return response
+    }
+    const before = createSyntheticBillingState()
+    const validExtract = builtRequest("extract", "work")
+    const validDecide = builtRequest("decide", "work")
+    const refusedBefore = attempt(
+      "refused before success",
+      mutatedBody(validExtract, (json) => {
+        const messages = json["messages"] as { content: string }[]
+        const user = messages[1]
+        if (user === undefined) throw new Error("no user message")
+        user.content = "Substituted 120.00 text."
+      }),
+    )
+    expect(refusedBefore.status).toBe(400)
+    expect(state).toEqual(before)
+    expect(effects).toEqual([])
+
+    const success = attempt("success", validExtract)
+    expect(success.status).toBe(200)
+    expect(bodyOf(success)).toEqual(expectedExtractResponse("work"))
+    const afterSuccess = state as unknown as SyntheticBillingState
+    expect(afterSuccess).toEqual({
+      extract: { work: { calls: 1, micros: SYNTHETIC_EXTRACT_MICROS }, personal: { calls: 0, micros: 0 } },
+      decide: { work: { calls: 0, micros: 0 }, personal: { calls: 0, micros: 0 } },
+    })
+    expect(effects).toHaveLength(1)
+
+    const refusedAfter = attempt(
+      "refused after success",
+      mutatedBody(validDecide, (json) => {
+        json["state"] = "Contradiction."
+      }),
+    )
+    expect(refusedAfter.status).toBe(400)
+    expect(attempts).toEqual([
+      { name: "refused before success", status: 400 },
+      { name: "success", status: 200 },
+      { name: "refused after success", status: 400 },
+    ])
+    expect(state).toEqual({
+      extract: { work: { calls: 1, micros: SYNTHETIC_EXTRACT_MICROS }, personal: { calls: 0, micros: 0 } },
+      decide: { work: { calls: 0, micros: 0 }, personal: { calls: 0, micros: 0 } },
+    })
+    expect(effects).toHaveLength(1)
   })
 
   test("mutates state before effect recording so an uncertain failure keeps one applied transition", () => {
@@ -384,9 +610,12 @@ describe("the programmatic Inference fixture", () => {
       decide: { work: { calls: 0, micros: 0 }, personal: { calls: 0, micros: 0 } },
     }
     expect(effectProblems(goodEffect, before, wrongState, SYNTHETIC_EXPECTED_EFFECTS.commit_extract).length).toBeGreaterThan(0)
-    const { context } = contextFor(before as unknown as Record<string, unknown>)
+    const { context, effects } = contextFor(before as unknown as Record<string, unknown>)
     const rejected = syntheticFixtureFetch({ ...builtRequest("extract", "work"), account: "personal" } as never, context as never)
     expect(rejected.status).toBe(401)
     expect((context.state as unknown as SyntheticBillingState).extract.work).toEqual({ calls: 0, micros: 0 })
+    expect(effects).toEqual([])
+    expect(expectedExtractResponse("work")).not.toEqual(expectedExtractResponse("personal"))
+    expect(mutatedBody(builtRequest("extract", "work"), (json) => { json["model"] = "other" }).body).not.toBe(builtRequest("extract", "work").body)
   })
 })
