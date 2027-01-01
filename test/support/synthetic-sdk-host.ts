@@ -11,11 +11,18 @@
 import { OpenCode } from "@opencode/sdk"
 import { waitForActivation } from "@we-the-rebel-alliance/plugin-contract/kit"
 import {
+  INFERENCE_PLUGIN,
+  SYNTHETIC_ALIASES,
   SYNTHETIC_CREDENTIALS,
+  SYNTHETIC_EXPECTED_EFFECTS,
   SYNTHETIC_GATEWAY_URL,
+  SYNTHETIC_INPUTS,
+  createFixture,
   createSyntheticBillingState,
-  syntheticFixtureFetch,
+  type SyntheticFixtureFactory,
+  type SyntheticFixtureSpecWithOptions,
 } from "../conformance/synthetic-fixture.js"
+import { loadInstrumentedSyntheticKit, verifyObservedSyntheticFixture } from "./synthetic-kit.js"
 
 export interface SyntheticHostRule {
   readonly action: string
@@ -247,6 +254,60 @@ function failureOf(error: unknown): { readonly code: string; readonly message?: 
   }
 }
 
+async function createObservedFixtureBridge(): Promise<{
+  readonly fetch: ReturnType<typeof verifyObservedSyntheticFixture>["fetch"]
+  readonly cleanup: () => void
+}> {
+  const kit = await loadInstrumentedSyntheticKit()
+  try {
+    let calls = 0
+    let arity = -1
+    let originalFetch: unknown
+    let originalSpec: SyntheticFixtureSpecWithOptions | undefined
+    const factory: SyntheticFixtureFactory = (spec, ...rest: unknown[]) => {
+      calls += 1
+      arity = 1 + rest.length
+      originalSpec = spec
+      originalFetch = spec.fetch
+      return kit.conformance.syntheticProviderFixture(spec)
+    }
+    const fixture = createFixture(factory)
+    if (calls !== 1 || arity !== 1 || originalSpec === undefined) {
+      throw new Error("the synthetic fixture factory was not called once with one argument")
+    }
+    if (
+      !Object.isFrozen(originalSpec) ||
+      originalFetch === undefined ||
+      originalSpec.fetch !== originalFetch ||
+      originalSpec.mcp !== undefined ||
+      originalSpec.answerAsk !== undefined ||
+      originalSpec.uncertain !== undefined
+    ) {
+      throw new Error("the original synthetic fixture spec was changed or carried an unexpected adapter")
+    }
+    if (!kit.conformance.isTrustedSyntheticFixture(fixture)) {
+      throw new Error("the matching public kit does not trust the returned synthetic fixture")
+    }
+    const accounts = SYNTHETIC_ALIASES.map((alias) => ({
+      alias,
+      profile: {},
+      credential: SYNTHETIC_CREDENTIALS[alias],
+    }))
+    const adapter = verifyObservedSyntheticFixture(kit.observe(fixture), {
+      plugin: INFERENCE_PLUGIN,
+      accounts,
+      state: createSyntheticBillingState(),
+      inputs: SYNTHETIC_INPUTS,
+      expectedEffects: SYNTHETIC_EXPECTED_EFFECTS,
+      fetch: originalFetch,
+    })
+    return { fetch: adapter.fetch, cleanup: kit.cleanup }
+  } catch (error) {
+    kit.cleanup()
+    throw error
+  }
+}
+
 export async function runSyntheticHostJob(job: SyntheticHostJob): Promise<SyntheticHostResult> {
   const state = job.initialState === undefined ? (createSyntheticBillingState() as Record<string, unknown>) : clone(job.initialState) as Record<string, unknown>
   const stateInitial = clone(state)
@@ -260,6 +321,7 @@ export async function runSyntheticHostJob(job: SyntheticHostJob): Promise<Synthe
   let currentFetchMode: "accept" | "drop-after-effect" = "accept"
   let currentStepIndex: number | null = null
   let currentGate: StepGate | undefined
+  const fixtureBridge = await createObservedFixtureBridge()
 
   const pushEvent = (stepIndex: number | null, kind: SyntheticHostEvent["kind"], fields: Partial<Omit<SyntheticHostEvent, "seq" | "stepIndex" | "kind">>): void => {
     events.push({ seq: ++eventSeq, stepIndex, kind, ...fields })
@@ -390,9 +452,9 @@ export async function runSyntheticHostJob(job: SyntheticHostJob): Promise<Synthe
         })
       },
     }
-    let answer: Awaited<ReturnType<typeof syntheticFixtureFetch>>
+    let answer: Awaited<ReturnType<typeof fixtureBridge.fetch>>
     try {
-      answer = await syntheticFixtureFetch(syntheticRequest as never, context as never)
+      answer = await fixtureBridge.fetch(syntheticRequest as never, context as never)
     } catch (error) {
       record.error = messageOf(error)
       record.recordedEffects = effects.length - effectsBefore
@@ -425,6 +487,10 @@ export async function runSyntheticHostJob(job: SyntheticHostJob): Promise<Synthe
     },
     app: { name: "opencode", version: "2.6.7" },
     log: { level: "error", emit: () => undefined },
+  }).catch((error: unknown) => {
+    globalThis.fetch = originalFetch
+    fixtureBridge.cleanup()
+    throw error
   })
   const anyHost = host as unknown as SdkHost
 
@@ -705,6 +771,7 @@ export async function runSyntheticHostJob(job: SyntheticHostJob): Promise<Synthe
   } finally {
     await anyHost.close().catch(() => undefined)
     globalThis.fetch = originalFetch
+    fixtureBridge.cleanup()
   }
 }
 

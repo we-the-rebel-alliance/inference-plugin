@@ -208,6 +208,57 @@ function assertWholeState(actual: unknown, expected: Record<string, unknown>, la
 
 const OPTIONS = { access: "all", accounts: { work: {}, personal: {} }, gatewayUrl: SYNTHETIC_GATEWAY_URL }
 const JOURNAL_CONSTRAINTS = "sha256:76b5751bef3072f87b150c1cda220d2bb032f013962829c3d70a00ed5ede96e9"
+const RECONCILIATION_NEXT =
+  "Do not retry automatically. Reconcile the outcome from the provider, then use an authorised status lookup before deciding."
+
+function expectedUncertainFailure(item: Item, operationId: string): {
+  readonly ok: false
+  readonly code: "UNAVAILABLE"
+  readonly message: string
+  readonly next: string
+} {
+  const dispatched = `${item.commitMethod} was dispatched, but its outcome could not be confirmed`
+  const reason = `The connection failed after the request may have reached Models. Operation ${operationId} keeps its reservation.`
+  const what = `${dispatched}: ${reason}`.slice(0, 160).replace(/[.\s]+$/, "")
+  return {
+    ok: false,
+    code: "UNAVAILABLE",
+    message: `UNAVAILABLE: ${what}. Next step: ${RECONCILIATION_NEXT}`,
+    next: RECONCILIATION_NEXT,
+  }
+}
+
+function assertUncertainFailure(
+  stepResult: SyntheticHostStepResult,
+  item: Item,
+  operationId: string,
+): void {
+  expect({
+    ok: stepResult.ok,
+    code: stepResult.code,
+    message: stepResult.message,
+    next: stepResult.next,
+  }).toEqual(expectedUncertainFailure(item, operationId))
+}
+
+function assertUnsafeUncertainWrongAnswersRejected(
+  stepResult: SyntheticHostStepResult,
+  item: Item,
+  operationId: string,
+): void {
+  expect(() => assertUncertainFailure({ ...stepResult, next: "Resubmit immediately." }, item, operationId)).toThrow()
+  expect(() =>
+    assertUncertainFailure(
+      {
+        ...stepResult,
+        message: stepResult.message?.replace(RECONCILIATION_NEXT, "Resubmit immediately."),
+      },
+      item,
+      operationId,
+    ),
+  ).toThrow()
+  expect(() => assertUncertainFailure({ ...stepResult, code: "CANCELLED" }, item, operationId)).toThrow()
+}
 
 const ITEMS = [
   {
@@ -1051,13 +1102,18 @@ describe("the synthetic fixture on the packed plugin in OpenCode 2.6.7", () => {
       expect(first.hostVersion).toBe("2.6.7")
       expect(first.activation.assistantMessages).toBe(0)
       const embeddedCount = assertEmbeddedAttempts(first)
+      const records = assertUnknownJournal(scenario, first, item)
+      expect(records.work["id"]).not.toBe(records.personal["id"])
+      const workOperationId = records.work["id"]
+      const personalOperationId = records.personal["id"]
+      if (typeof workOperationId !== "string" || typeof personalOperationId !== "string") {
+        throw new Error("the unknown journal records carry no operation ids")
+      }
       const planWork = step(first, 0)
       const planIdWork = assertPlan(planWork, item, "work", now)
       const uncertainWork = step(first, 1)
-      expect(uncertainWork.ok).toBe(false)
-      expect(uncertainWork.code).toBe("UNAVAILABLE")
-      expect(uncertainWork.message ?? "").toMatch(/outcome|reservation|reached Models|could not be confirmed/i)
-      expect(uncertainWork.next ?? "").toMatch(/retry|resubmit|reconcile|reservation/i)
+      assertUncertainFailure(uncertainWork, item, workOperationId)
+      assertUnsafeUncertainWrongAnswersRejected(uncertainWork, item, workOperationId)
       const workRequestId = assertAskStep(uncertainWork, item, "work", "approve", embeddedCount + 1)
       expect(uncertainWork.requests).toEqual([expectedRequestRecord(item, "work", embeddedCount + 1, 1, { fetchMode: "drop-after-effect", dropped: true })])
       expect(uncertainWork.effects).toEqual([
@@ -1075,8 +1131,8 @@ describe("the synthetic fixture on the packed plugin in OpenCode 2.6.7", () => {
       const planPersonal = step(first, 2)
       const planIdPersonal = assertPlan(planPersonal, item, "personal", now)
       const uncertainPersonal = step(first, 3)
-      expect(uncertainPersonal.ok).toBe(false)
-      expect(uncertainPersonal.code).toBe("UNAVAILABLE")
+      assertUncertainFailure(uncertainPersonal, item, personalOperationId)
+      assertUnsafeUncertainWrongAnswersRejected(uncertainPersonal, item, personalOperationId)
       const personalRequestId = assertAskStep(uncertainPersonal, item, "personal", "approve", embeddedCount + 2)
       expect(uncertainPersonal.requests).toEqual([expectedRequestRecord(item, "personal", embeddedCount + 2, 3, { fetchMode: "drop-after-effect", dropped: true })])
       expect(uncertainPersonal.effects).toEqual([
@@ -1113,8 +1169,6 @@ describe("the synthetic fixture on the packed plugin in OpenCode 2.6.7", () => {
         },
       ])
       expect(first.stateFinal).toEqual(afterBoth)
-      const records = assertUnknownJournal(scenario, first, item)
-      expect(records.work["id"]).not.toBe(records.personal["id"])
 
       const restarted = await runHost(
         {

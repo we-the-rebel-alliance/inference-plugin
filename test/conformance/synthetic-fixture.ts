@@ -8,11 +8,13 @@
  *
  * The fixture identity, payloads, complete expected responses and state are captured as an immutable reference before
  * any supplied factory is invoked. The factory result is validated against that reference, so a factory cannot widen
- * the plugin identity, inputs, accounts, state or expected effects. The fetch bridge validates the complete request
+ * the plugin identity, inputs, accounts, state or expected effects. This check covers only public data; the caller
+ * checks trust with its matching public verifier and its matching contract module observes and exercises the returned
+ * adapters, which stay in the contract module's private WeakMap. The fetch bridge validates the complete request
  * envelope, headers and exact wire payload before it mutates the independent billing state and records one effect.
  * A malformed call is refused without changing state or recording an effect.
  */
-import { syntheticProviderFixture, type SyntheticFetchRequest, type SyntheticFetchResponse, type SyntheticProviderContext, type SyntheticProviderFixture, type SyntheticProviderFixtureSpec } from "@we-the-rebel-alliance/plugin-contract/conformance"
+import { isTrustedSyntheticFixture, syntheticProviderFixture, type SyntheticFetchRequest, type SyntheticFetchResponse, type SyntheticProviderContext, type SyntheticProviderFixture, type SyntheticProviderFixtureSpec } from "@we-the-rebel-alliance/plugin-contract/conformance"
 
 /** The plugin's manifest name. */
 export const INFERENCE_PLUGIN = "inference"
@@ -246,7 +248,7 @@ const FIXTURE_REFERENCE = deepFreeze({
   kind: "synthetic-provider-fixture" as const,
   plugin: INFERENCE_PLUGIN,
   accounts: SYNTHETIC_ALIASES.map((alias) => ({ alias, profile: {}, credential: SYNTHETIC_CREDENTIALS[alias] })),
-  options: { gatewayUrl: SYNTHETIC_GATEWAY_URL },
+  options: {},
   mcpStatus: {},
   state: createSyntheticBillingState(),
   inputs: clone(SYNTHETIC_INPUTS),
@@ -255,21 +257,77 @@ const FIXTURE_REFERENCE = deepFreeze({
   responses: EXPECTED_PROVIDER_RESPONSES,
 })
 
-const EXPECTED_FIXTURE_KEYS = new Set(["kind", "plugin", "accounts", "state", "inputs", "expectedEffects", "options", "mcpStatus"])
+const OLD_FIXTURE_KEYS = ["accounts", "expectedEffects", "inputs", "kind", "plugin", "state"]
+const NEW_FIXTURE_KEYS = ["accounts", "expectedEffects", "inputs", "kind", "mcpStatus", "options", "plugin", "state"]
+
+/** Reject hidden symbols, non-enumerable fields, accessors and mutable public content at every depth. */
+function assertFrozenData(value: unknown, path: string, seen = new WeakSet<object>()): void {
+  if (typeof value !== "object" || value === null) return
+  if (seen.has(value)) throw new Error(`SYNTHETIC_FIXTURE_INVALID: the supplied factory returned a cyclic fixture field ${path}.`)
+  seen.add(value)
+  if (!Object.isFrozen(value)) throw new Error(`SYNTHETIC_FIXTURE_INVALID: the supplied factory returned a mutable fixture field ${path}.`)
+  const array = Array.isArray(value)
+  const prototype = Object.getPrototypeOf(value)
+  if (array) {
+    if (prototype !== Array.prototype) throw new Error(`SYNTHETIC_FIXTURE_INVALID: the supplied factory returned a non-plain array at ${path}.`)
+  } else if (prototype !== Object.prototype && prototype !== null) {
+    throw new Error(`SYNTHETIC_FIXTURE_INVALID: the supplied factory returned a non-plain object at ${path}.`)
+  }
+  const keys = Reflect.ownKeys(value)
+  for (const key of keys) {
+    if (typeof key !== "string") throw new Error(`SYNTHETIC_FIXTURE_INVALID: the supplied factory returned a hidden symbol field at ${path}.`)
+    const descriptor = Object.getOwnPropertyDescriptor(value, key)
+    if (
+      descriptor === undefined ||
+      !("value" in descriptor) ||
+      descriptor.get !== undefined ||
+      descriptor.set !== undefined ||
+      descriptor.writable !== false ||
+      descriptor.configurable !== false
+    ) {
+      throw new Error(`SYNTHETIC_FIXTURE_INVALID: the supplied factory returned a non-frozen data descriptor at ${path}.${key}.`)
+    }
+    if (array) {
+      if (key === "length") {
+        if (descriptor.enumerable !== false) throw new Error(`SYNTHETIC_FIXTURE_INVALID: the supplied factory returned a malformed array length at ${path}.`)
+      } else {
+        if (!/^(?:0|[1-9]\d*)$/.test(key)) throw new Error(`SYNTHETIC_FIXTURE_INVALID: the supplied factory returned an extra array field at ${path}.${key}.`)
+        const index = Number(key)
+        if (index >= value.length || descriptor.enumerable !== true) {
+          throw new Error(`SYNTHETIC_FIXTURE_INVALID: the supplied factory returned a malformed array item at ${path}.${key}.`)
+        }
+      }
+    } else if (descriptor.enumerable !== true) {
+      throw new Error(`SYNTHETIC_FIXTURE_INVALID: the supplied factory returned a non-enumerable field at ${path}.${key}.`)
+    }
+    assertFrozenData(descriptor.value, `${path}.${key}`, seen)
+  }
+  if (array) {
+    const itemCount = keys.filter((key) => key !== "length").length
+    if (itemCount !== value.length) throw new Error(`SYNTHETIC_FIXTURE_INVALID: the supplied factory returned a sparse array at ${path}.`)
+  }
+  seen.delete(value)
+}
 
 /** Throw when a factory result does not match the immutable reference captured before the factory ran. */
 function assertFixtureReference(fixture: unknown): asserts fixture is SyntheticProviderFixture {
   const invalid = (what: string): never => {
     throw new Error(`SYNTHETIC_FIXTURE_INVALID: the supplied factory returned a fixture whose ${what} does not match the independent reference.`)
   }
-  if (!plain(fixture)) invalid("shape")
+  if (!plain(fixture) || Array.isArray(fixture)) invalid("shape")
   const value = fixture as Record<string, unknown>
-  for (const key of Object.keys(value)) if (!EXPECTED_FIXTURE_KEYS.has(key)) invalid(`field ${key}`)
+  assertFrozenData(fixture, "fixture")
+  const ownKeys = Reflect.ownKeys(value) as string[]
+  const sortedKeys = ownKeys.slice().sort()
+  const newShape = deepEqual(sortedKeys, NEW_FIXTURE_KEYS)
+  if (!newShape && !deepEqual(sortedKeys, OLD_FIXTURE_KEYS)) invalid(`own fields ${sortedKeys.join(",")}`)
   for (const key of ["kind", "plugin", "accounts", "state", "inputs", "expectedEffects"] as const) {
     if (!Object.hasOwn(value, key) || !deepEqual(value[key], FIXTURE_REFERENCE[key])) invalid(`field ${key}`)
   }
-  if (Object.hasOwn(value, "options") && !deepEqual(value["options"], FIXTURE_REFERENCE.options)) invalid("options")
-  if (Object.hasOwn(value, "mcpStatus") && !deepEqual(value["mcpStatus"], FIXTURE_REFERENCE.mcpStatus)) invalid("mcpStatus")
+  if (newShape) {
+    if (!deepEqual(value["options"], FIXTURE_REFERENCE.options)) invalid("options")
+    if (!deepEqual(value["mcpStatus"], FIXTURE_REFERENCE.mcpStatus)) invalid("mcpStatus")
+  }
 }
 
 /** The fixture spec plus the newer-kit options field; old v0.8.3 factories ignore unknown spec keys. */
@@ -437,5 +495,8 @@ export function createFixture(factory: SyntheticFixtureFactory = syntheticProvid
   })
   const fixture = factory(spec)
   assertFixtureReference(fixture)
+  if (factory === syntheticProviderFixture && !isTrustedSyntheticFixture(fixture)) {
+    throw new Error("SYNTHETIC_FIXTURE_INVALID: the default public factory did not return its trusted fixture.")
+  }
   return fixture
 }

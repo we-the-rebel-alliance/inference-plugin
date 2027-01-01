@@ -7,13 +7,20 @@
  * or null arguments, substituted text and malformed bodies without mutating state or recording an effect, records
  * attempts separately from application, and keeps the expected effect table exact.
  */
-import { describe, expect, test } from "bun:test"
+import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { createHash } from "node:crypto"
 import { cpSync, mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
-import { isTrustedSyntheticFixture, syntheticProviderFixture } from "@we-the-rebel-alliance/plugin-contract/conformance"
+import {
+  isTrustedSyntheticFixture,
+  syntheticProviderFixture,
+  type SyntheticFetchRequest,
+  type SyntheticFetchResponse,
+  type SyntheticProviderContext,
+  type SyntheticProviderFixture,
+} from "@we-the-rebel-alliance/plugin-contract/conformance"
 import { loadConfig } from "../../src/domain/config.js"
 import { DecideInput, ExtractInput } from "../../src/domain/contracts.js"
 import { MODELS_CAPABILITIES, type RouteCapability } from "../../src/provider/capabilities.js"
@@ -21,6 +28,13 @@ import { decisionsAdapter } from "../../src/provider/decisions.js"
 import { extractionsAdapter } from "../../src/provider/extractions.js"
 import type { Snapshot } from "../../src/runtime/sources.js"
 import {
+  loadInstrumentedSyntheticKit,
+  loadSyntheticKitCopy,
+  verifyObservedSyntheticFixture,
+  type InstrumentedSyntheticKit,
+} from "../support/synthetic-kit.js"
+import {
+  INFERENCE_PLUGIN,
   createFixture,
   createSyntheticBillingState,
   SYNTHETIC_ALIASES,
@@ -195,20 +209,70 @@ function effectProblems(
   return problems
 }
 
+function expectedAccounts(): readonly { readonly alias: SyntheticAlias; readonly profile: Record<string, never>; readonly credential: string }[] {
+  return SYNTHETIC_ALIASES.map((alias) => ({ alias, profile: {}, credential: SYNTHETIC_CREDENTIALS[alias] }))
+}
+
+function expectedObservation(originalFetch: unknown) {
+  return {
+    plugin: INFERENCE_PLUGIN,
+    accounts: expectedAccounts(),
+    state: createSyntheticBillingState(),
+    inputs: SYNTHETIC_INPUTS,
+    expectedEffects: SYNTHETIC_EXPECTED_EFFECTS,
+    fetch: originalFetch,
+  }
+}
+
 describe("the programmatic Inference fixture", () => {
+  let observedKit: InstrumentedSyntheticKit | undefined
+  let actualFixtureFetch: (request: SyntheticFetchRequest, context: SyntheticProviderContext) => SyntheticFetchResponse = () => {
+    throw new Error("the observed fixture adapter is not ready")
+  }
+
+  beforeAll(async () => {
+    const kit = await loadInstrumentedSyntheticKit()
+    observedKit = kit
+    let calls = 0
+    let arity = -1
+    let originalFetch: unknown
+    const factory: SyntheticFixtureFactory = (spec, ...rest: unknown[]) => {
+      calls += 1
+      arity = 1 + rest.length
+      originalFetch = spec.fetch
+      return kit.conformance.syntheticProviderFixture(spec)
+    }
+    const fixture = createFixture(factory)
+    expect(calls).toBe(1)
+    expect(arity).toBe(1)
+    expect(originalFetch).toBe(syntheticFixtureFetch)
+    expect(kit.conformance.isTrustedSyntheticFixture(fixture)).toBe(true)
+    expect(isTrustedSyntheticFixture(fixture)).toBe(false)
+    const observed = kit.observe(fixture)
+    actualFixtureFetch = verifyObservedSyntheticFixture(observed, expectedObservation(originalFetch)).fetch
+  })
+
+  afterAll(() => {
+    observedKit?.cleanup()
+    observedKit = undefined
+  })
+
   test("uses the injected public factory and validates a frozen reference including the plugin identity", () => {
     let calls = 0
+    let arity = -1
     let seen: SyntheticFixtureSpecWithOptions | undefined
-    const injected: SyntheticFixtureFactory = (spec) => {
+    const injected: SyntheticFixtureFactory = (spec, ...rest: unknown[]) => {
       calls += 1
+      arity = 1 + rest.length
       seen = spec
       return syntheticProviderFixture(spec)
     }
     const fixture = createFixture(injected)
     expect(calls).toBe(1)
+    expect(arity).toBe(1)
     expect(isTrustedSyntheticFixture(fixture)).toBe(true)
     expect(seen?.["plugin"]).toBe("inference")
-    expect(seen?.["options"]).toEqual({ gatewayUrl: SYNTHETIC_GATEWAY_URL })
+    expect(seen?.["options"]).toEqual({})
     expect(seen?.["accounts"]).toEqual([
       { alias: "work", profile: {}, credential: SYNTHETIC_CREDENTIALS.work },
       { alias: "personal", profile: {}, credential: SYNTHETIC_CREDENTIALS.personal },
@@ -317,13 +381,227 @@ describe("the programmatic Inference fixture", () => {
     for (const [name, factory] of cases) expect({ name, throws: (() => { try { createFixture(factory); return false } catch { return true } })() }).toEqual({ name, throws: true })
   })
 
+  test("requires exact own data descriptors, rejects hidden uncertainty and permits only default newer options and status", () => {
+    const altered = (mutate: (copy: Record<string, unknown>, value: SyntheticProviderFixture) => void): SyntheticFixtureFactory => (spec) => {
+      const value = syntheticProviderFixture(spec)
+      const copy: Record<string, unknown> = { ...value }
+      mutate(copy, value)
+      return Object.freeze(copy) as unknown as SyntheticProviderFixture
+    }
+    const newer = (options: unknown, mcpStatus: unknown): SyntheticFixtureFactory => (spec) => {
+      const value = syntheticProviderFixture(spec)
+      return Object.freeze({
+        ...value,
+        options: Object.freeze(options),
+        mcpStatus: Object.freeze(mcpStatus),
+      }) as unknown as SyntheticProviderFixture
+    }
+    const accepted = createFixture(newer({}, {}))
+    const acceptedRecord = accepted as unknown as Record<string, unknown>
+    expect(Object.keys(acceptedRecord).sort()).toEqual(["accounts", "expectedEffects", "inputs", "kind", "mcpStatus", "options", "plugin", "state"])
+    expect(acceptedRecord["options"]).toEqual({})
+    expect(acceptedRecord["mcpStatus"]).toEqual({})
+
+    let getters = 0
+    const cases: readonly [string, SyntheticFixtureFactory][] = [
+      [
+        "enumerable uncertain",
+        altered((copy) => {
+          copy["uncertain"] = Object.freeze({ method: "unexpected_method" })
+        }),
+      ],
+      [
+        "hidden uncertain",
+        altered((copy) => {
+          Object.defineProperty(copy, "uncertain", {
+            value: Object.freeze({ method: "unexpected_method" }),
+            enumerable: false,
+            writable: false,
+            configurable: false,
+          })
+        }),
+      ],
+      [
+        "hidden symbol",
+        altered((copy) => {
+          Object.defineProperty(copy, Symbol("extra"), { value: true, enumerable: true, writable: false, configurable: false })
+        }),
+      ],
+      [
+        "hidden string",
+        altered((copy) => {
+          Object.defineProperty(copy, "extra", { value: null, enumerable: false, writable: false, configurable: false })
+        }),
+      ],
+      [
+        "extra undefined",
+        altered((copy) => {
+          copy["extra"] = undefined
+        }),
+      ],
+      [
+        "mutable state",
+        altered((copy, value) => {
+          copy["state"] = { ...value.state }
+        }),
+      ],
+      [
+        "nested extra undefined",
+        altered((copy, value) => {
+          copy["inputs"] = Object.freeze({ ...value.inputs, extra: undefined })
+        }),
+      ],
+      [
+        "accessor without reading it",
+        altered((copy) => {
+          Object.defineProperty(copy, "plugin", {
+            get() {
+              getters += 1
+              return INFERENCE_PLUGIN
+            },
+            enumerable: true,
+            configurable: false,
+          })
+        }),
+      ],
+      ["newer wrong options", newer({ gatewayUrl: SYNTHETIC_GATEWAY_URL }, {})],
+      ["newer wrong mcp status", newer({}, { server: { status: "connected" } })],
+      [
+        "newer only options",
+        (spec) => Object.freeze({ ...syntheticProviderFixture(spec), options: Object.freeze({}) }) as unknown as SyntheticProviderFixture,
+      ],
+      [
+        "newer only mcp status",
+        (spec) => Object.freeze({ ...syntheticProviderFixture(spec), mcpStatus: Object.freeze({}) }) as unknown as SyntheticProviderFixture,
+      ],
+    ]
+    for (const [name, candidate] of cases) {
+      let calls = 0
+      const counted: SyntheticFixtureFactory = (spec) => {
+        calls += 1
+        return candidate(spec)
+      }
+      expect({ name, throws: (() => { try { createFixture(counted); return false } catch { return true } })() }).toEqual({ name, throws: true })
+      expect({ name, calls }).toEqual({ name, calls: 1 })
+    }
+    expect(getters).toBe(0)
+  })
+
+  test("combined matching-kit observation rejects substituted callbacks, tools, uncertainty and ownership with the original spec intact", async () => {
+    const kit = observedKit
+    if (kit === undefined) throw new Error("the instrumented synthetic kit is not ready")
+    const combinedRejects = (factory: SyntheticFixtureFactory): boolean => {
+      let calls = 0
+      let arity = -1
+      let originalSpec: SyntheticFixtureSpecWithOptions | undefined
+      const wrapper: SyntheticFixtureFactory = (spec, ...rest: unknown[]) => {
+        calls += 1
+        arity = 1 + rest.length
+        originalSpec = spec
+        return factory(spec)
+      }
+      try {
+        const fixture = createFixture(wrapper)
+        if (calls !== 1 || arity !== 1 || originalSpec === undefined) return true
+        if (!Object.isFrozen(originalSpec)) return true
+        if (originalSpec.fetch !== syntheticFixtureFetch) return true
+        if (originalSpec.mcp !== undefined || originalSpec.answerAsk !== undefined || originalSpec.uncertain !== undefined) return true
+        if (!kit.conformance.isTrustedSyntheticFixture(fixture)) return true
+        verifyObservedSyntheticFixture(kit.observe(fixture), expectedObservation(originalSpec.fetch))
+        return false
+      } catch {
+        return true
+      }
+    }
+    expect(combinedRejects(kit.conformance.syntheticProviderFixture)).toBe(false)
+
+    const controls: readonly [string, SyntheticFixtureFactory][] = [
+      [
+        "unconditional success callback",
+        (spec) =>
+          kit.conformance.syntheticProviderFixture({
+            ...spec,
+            fetch: () => ({ status: 200, headers: { "content-type": "application/json" }, body: expectedExtractResponse("work") }),
+          }),
+      ],
+      [
+        "missing fetch callback",
+        (spec) => kit.conformance.syntheticProviderFixture({ ...spec, fetch: undefined }),
+      ],
+      [
+        "substituted adapter identity",
+        (spec) => kit.conformance.syntheticProviderFixture({ ...spec, fetch: (request, context) => actualFixtureFetch(request, context) }),
+      ],
+      [
+        "MCP tools declared",
+        (spec) =>
+          kit.conformance.syntheticProviderFixture({
+            ...spec,
+            mcp: { tools: [{ name: "unknown_probe" }], call: () => null },
+          }),
+      ],
+      [
+        "MCP call only",
+        (spec) => kit.conformance.syntheticProviderFixture({ ...spec, mcp: { tools: [], call: () => null } }),
+      ],
+      [
+        "answerAsk adapter",
+        (spec) => kit.conformance.syntheticProviderFixture({ ...spec, answerAsk: () => "approve" }),
+      ],
+      [
+        "uncertain method",
+        (spec) => kit.conformance.syntheticProviderFixture({ ...spec, uncertain: { method: "unexpected_method" } }),
+      ],
+      [
+        "hidden uncertainty field",
+        (spec) => {
+          const value = kit.conformance.syntheticProviderFixture(spec)
+          const copy: Record<string, unknown> = { ...value }
+          Object.defineProperty(copy, "uncertain", {
+            value: Object.freeze({ method: "unexpected_method" }),
+            enumerable: false,
+            writable: false,
+            configurable: false,
+          })
+          return Object.freeze(copy) as unknown as SyntheticProviderFixture
+        },
+      ],
+      [
+        "cloned public object",
+        (spec) => Object.freeze({ ...kit.conformance.syntheticProviderFixture(spec) }) as unknown as SyntheticProviderFixture,
+      ],
+    ]
+    for (const [name, candidate] of controls) expect({ name, rejected: combinedRejects(candidate) }).toEqual({ name, rejected: true })
+
+    const clean = await loadSyntheticKitCopy(false)
+    try {
+      const foreignOwnership: SyntheticFixtureFactory = (spec) => clean.conformance.syntheticProviderFixture(spec)
+      expect(combinedRejects(foreignOwnership)).toBe(true)
+    } finally {
+      clean.cleanup()
+    }
+
+    const initial = createSyntheticBillingState()
+    const state = createSyntheticBillingState() as unknown as Record<string, unknown>
+    const { context, effects } = contextFor(state)
+    const unconditional = (_request: SyntheticFetchRequest, _context: SyntheticProviderContext): SyntheticFetchResponse => ({
+      status: 200,
+      headers: { "content-type": "application/json" },
+      body: expectedExtractResponse("work"),
+    })
+    const response = unconditional(builtRequest("extract", "work"), context)
+    expect(bodyOf(response)).toEqual(expectedExtractResponse("work"))
+    expect(effectProblems(effects, initial, state as unknown as SyntheticBillingState, SYNTHETIC_EXPECTED_EFFECTS.commit_extract).length).toBeGreaterThan(0)
+    expect(state).toEqual(initial)
+  })
+
   test("accepts exact plugin-built requests for both aliases and records independent billing transitions", () => {
     expect(builtRequest("extract", "work").json).toEqual(SYNTHETIC_EXPECTED_EXTRACT_BODY)
     expect(builtRequest("decide", "work").json).toEqual(SYNTHETIC_EXPECTED_DECIDE_BODY)
     const initial = createSyntheticBillingState()
     const { context, effects } = contextFor(createSyntheticBillingState() as unknown as Record<string, unknown>)
 
-    const workExtract = syntheticFixtureFetch(builtRequest("extract", "work"), context)
+    const workExtract = actualFixtureFetch(builtRequest("extract", "work"), context)
     expect(workExtract.status).toBe(200)
     expect(bodyOf(workExtract)).toEqual(expectedExtractResponse("work"))
     expect(context.state).toEqual({
@@ -340,7 +618,7 @@ describe("the programmatic Inference fixture", () => {
     ])
     expect(effectProblems(effects, initial, context.state as unknown as SyntheticBillingState, SYNTHETIC_EXPECTED_EFFECTS.commit_extract)).toEqual([])
 
-    const personalExtract = syntheticFixtureFetch(builtRequest("extract", "personal"), context)
+    const personalExtract = actualFixtureFetch(builtRequest("extract", "personal"), context)
     expect(personalExtract.status).toBe(200)
     expect(bodyOf(personalExtract)).toEqual(expectedExtractResponse("personal"))
     expect(context.state).toEqual({
@@ -348,7 +626,7 @@ describe("the programmatic Inference fixture", () => {
       decide: { work: { calls: 0, micros: 0 }, personal: { calls: 0, micros: 0 } },
     })
 
-    const workDecide = syntheticFixtureFetch(builtRequest("decide", "work"), context)
+    const workDecide = actualFixtureFetch(builtRequest("decide", "work"), context)
     expect(workDecide.status).toBe(200)
     expect(bodyOf(workDecide)).toEqual(expectedDecideResponse("work"))
     expect(context.state).toEqual({
@@ -356,7 +634,7 @@ describe("the programmatic Inference fixture", () => {
       decide: { work: { calls: 1, micros: SYNTHETIC_DECIDE_MICROS }, personal: { calls: 0, micros: 0 } },
     })
 
-    const personalDecide = syntheticFixtureFetch(builtRequest("decide", "personal"), context)
+    const personalDecide = actualFixtureFetch(builtRequest("decide", "personal"), context)
     expect(personalDecide.status).toBe(200)
     expect(bodyOf(personalDecide)).toEqual(expectedDecideResponse("personal"))
     expect(context.state).toEqual({
@@ -372,7 +650,7 @@ describe("the programmatic Inference fixture", () => {
       decide: { work: { calls: 4, micros: 9 }, personal: { calls: 1, micros: 2 } },
     }
     const { context, effects } = contextFor(state as unknown as Record<string, unknown>)
-    const response = syntheticFixtureFetch(builtRequest("decide", "personal"), context)
+    const response = actualFixtureFetch(builtRequest("decide", "personal"), context)
     expect(response.status).toBe(200)
     expect(bodyOf(response)).toEqual(expectedDecideResponse("personal"))
     expect(state).toEqual({
@@ -511,7 +789,7 @@ describe("the programmatic Inference fixture", () => {
       const before = JSON.stringify(state)
       const { context, effects } = contextFor(state)
       attempts.push({ name: item.name, response: undefined })
-      const response = syntheticFixtureFetch(item.request as never, context as never)
+      const response = actualFixtureFetch(item.request as never, context as never)
       attempts[attempts.length - 1] = { name: item.name, response }
       expect({ name: item.name, status: response.status }).toEqual({ name: item.name, status: item.status })
       expect({ name: item.name, state: JSON.stringify(context.state) }).toEqual({ name: item.name, state: before })
@@ -526,7 +804,7 @@ describe("the programmatic Inference fixture", () => {
     const { context, effects } = contextFor(state)
     const attempts: { readonly name: string; readonly status?: number }[] = []
     const attempt = (name: string, request: unknown) => {
-      const response = syntheticFixtureFetch(request as never, context as never)
+      const response = actualFixtureFetch(request as never, context as never)
       attempts.push({ name, status: response.status })
       return response
     }
@@ -587,7 +865,7 @@ describe("the programmatic Inference fixture", () => {
         throw new Error("synthetic adapter failed after the effect")
       },
     }
-    expect(() => syntheticFixtureFetch(builtRequest("extract", "work"), context)).toThrow("synthetic adapter failed after the effect")
+    expect(() => actualFixtureFetch(builtRequest("extract", "work"), context)).toThrow("synthetic adapter failed after the effect")
     const after = state as unknown as SyntheticBillingState
     expect(effects).toHaveLength(1)
     expect(effectProblems(effects, before, after, SYNTHETIC_EXPECTED_EFFECTS.commit_extract)).toEqual([])
@@ -611,7 +889,7 @@ describe("the programmatic Inference fixture", () => {
     }
     expect(effectProblems(goodEffect, before, wrongState, SYNTHETIC_EXPECTED_EFFECTS.commit_extract).length).toBeGreaterThan(0)
     const { context, effects } = contextFor(before as unknown as Record<string, unknown>)
-    const rejected = syntheticFixtureFetch({ ...builtRequest("extract", "work"), account: "personal" } as never, context as never)
+    const rejected = actualFixtureFetch({ ...builtRequest("extract", "work"), account: "personal" } as never, context as never)
     expect(rejected.status).toBe(401)
     expect((context.state as unknown as SyntheticBillingState).extract.work).toEqual({ calls: 0, micros: 0 })
     expect(effects).toEqual([])
