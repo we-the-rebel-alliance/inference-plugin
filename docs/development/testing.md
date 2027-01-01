@@ -67,6 +67,32 @@ per-token prices are estimates; on stock OpenCode an old, unverified or missing 
 while hosted paths refuse with `PRICE_UNKNOWN`. Any bare HTTPS gateway origin configured in plugin options is accepted;
 loopback is accepted over HTTP or HTTPS for local self-hosting and isolated synthetic tests.
 
+### The programmatic synthetic provider fixture
+
+`test/conformance/synthetic-fixture.ts` exports `createFixture(factory = syntheticProviderFixture)` for
+plugin-contract issue 236. A caller can inject the public factory from its own contract copy, so the fixture and
+`runConformance` share one trusted identity. The fixture supplies synthetic profiles, synthetic credentials, both
+aliases `work` and `personal`, the two plan inputs, exact `expectedEffects` with independent per-alias billing state
+transitions, and a fetch bridge for the two reviewed Models paths on the loopback origin. The bridge validates the
+actual method, origin, path, credential, account, content type and wire body, then advances only that alias's billing
+entry before recording one effect. Malformed calls, wrong aliases, foreign origins and extra arguments are refused
+without changing state or recording an effect.
+
+`test/conformance/synthetic-fixture.test.ts` drives the bridge directly with requests built by the real extraction and
+decision adapters, proves both aliases and their sibling isolation, mutates a result, account, state and effect count
+as negative controls, and verifies that the state changes before an uncertain effect record.
+
+`test/host/synthetic-fixture.test.ts` packs the checkout offline, checks the packed `dist/index.js` byte for byte
+against the built one, and loads the extracted package in the embedded OpenCode 2.6.7 SDK host with model-free
+non-resumable activation. It proves both registered plan and commit pairs, the exact schema and result, billed charges,
+a denied and an approved ask, two aliases, refused wrong and unconnected accounts, failed calls with no provider
+attempt, a dropped success as an uncertain outcome, replay with no second attempt, and replay after a host restart.
+Its JSON gateway requests stay inside the fixture bridge; no model, provider, API key, network socket, user account,
+generic conformance worker, stock binary or release is used. Inference has no cursor methods, so cursor continuation is
+not applicable. Under the pinned v0.8.3 contract and the current host wrapper, spend actions need a host cost ceiling
+and measurement that the generic conformance host does not provide; the fixture is compatible with newer fixture
+options, but generic `runConformance` qualification and release evidence remain separate.
+
 ## The contract pin
 
 `package.json` pins `@we-the-rebel-alliance/plugin-contract` to `git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.8.3`, commit `cccf84a31421717b335bde9f7d06bf86e5a863ec`. Move the pin to the contract's next release tag;
