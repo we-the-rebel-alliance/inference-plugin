@@ -369,9 +369,14 @@ describe("the docs and the install path", () => {
     expect(brand).toContain("bash ./scripts/check-brand.sh --self-test")
     expect(brand).toContain("bash ./scripts/check-brand.sh")
     const repository = ci.get("repo-check") ?? ""
-    expect(repository).toContain("uses: we-the-rebel-alliance/.github/.github/workflows/reusable-repository-check.yml@master")
+    expect(repository).toContain(
+      "uses: we-the-rebel-alliance/.github/.github/workflows/reusable-repository-check-v2.yml@1d5cdcc4ce63e6419b3a53ed2f0ce13aa1f173d1",
+    )
     expect(repository).toContain("runner: boxd-public")
     expect(repository).toContain("kind: plugin")
+    expect(repository).toContain("scripts_ref: 1d5cdcc4ce63e6419b3a53ed2f0ce13aa1f173d1")
+    expect(repository).toContain("check_site_assets: true")
+    expect(repository).toContain("check_llms: true")
     // A skipped required check counts as passed, so the gate runs whatever the jobs did and refuses anything but
     // success.
     const gate = ci.get("ci") ?? ""
@@ -423,7 +428,7 @@ describe("the docs and the install path", () => {
     expect(verify).toContain("runs-on: boxd-public")
   })
 
-  test("every call of a reusable workflow is pinned to a 40-character commit, except the two decision 0058 names at master", () => {
+  test("every call of a reusable workflow is pinned by commit, except plugin CI at master per decision 0058", () => {
     const calls = readdirSync(join(ROOT, ".github/workflows"))
       .filter((name) => name.endsWith(".yml"))
       .flatMap((name) =>
@@ -436,19 +441,18 @@ describe("the docs and the install path", () => {
     expect(calls.map((call) => call.target).sort()).toEqual([
       "we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-ci.yml",
       "we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml",
-      "we-the-rebel-alliance/.github/.github/workflows/reusable-repository-check.yml",
+      "we-the-rebel-alliance/.github/.github/workflows/reusable-repository-check-v2.yml",
     ])
-    // Decision 0058 names plugin CI and the repository check at `master`; the release workflow stays on the reviewed
-    // commit.
+    // Decision 0058 names plugin CI at `master`; the release workflow and repository check v2 stay on reviewed commits.
     const AT_MASTER = new Set([
       "we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-ci.yml",
-      "we-the-rebel-alliance/.github/.github/workflows/reusable-repository-check.yml",
     ])
     for (const call of calls) {
       const expected = AT_MASTER.has(call.target) ? "master" : /^[0-9a-f]{40}$/
       const accepted = typeof expected === "string" ? call.pin === expected : expected.test(call.pin)
       expect({ name: call.name, target: call.target, pin: call.pin, accepted }).toEqual({ name: call.name, target: call.target, pin: call.pin, accepted: true })
     }
+    expect(calls.find((call) => call.target.endsWith("reusable-repository-check-v2.yml"))?.pin).toBe("1d5cdcc4ce63e6419b3a53ed2f0ce13aa1f173d1")
     for (const label of ["boxd", "boxd-public", "boxd-windows", "boxd-deploy"]) expect(read(".github/actionlint.yaml")).toContain(label)
   })
 
