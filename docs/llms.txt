@@ -1,0 +1,31 @@
+# inference-plugin (we-the-rebel-alliance/inference-plugin)
+
+> OpenCode plugin on plugin-contract that extracts typed fields and makes bounded decisions through a Models gateway, with verified evidence spans for extraction, optional per-question refusals for decisions, and coverage and cost in every result.
+
+## Core repository files
+
+- [README.md](https://github.com/we-the-rebel-alliance/inference-plugin/blob/master/README.md): Contract summary, highlights, install, capabilities and documentation index.
+- [AGENTS.md](https://github.com/we-the-rebel-alliance/inference-plugin/blob/master/AGENTS.md): Agent map, repository rules and local verification commands.
+- [CONTRIBUTING.md](https://github.com/we-the-rebel-alliance/inference-plugin/blob/master/CONTRIBUTING.md): Change rules, test commands and pull request expectations.
+- [LICENSE](https://github.com/we-the-rebel-alliance/inference-plugin/blob/master/LICENSE): MIT licence.
+- [NOTICE](https://github.com/we-the-rebel-alliance/inference-plugin/blob/master/NOTICE): Third-party notices and pin attributions.
+- [CHANGELOG.md](https://github.com/we-the-rebel-alliance/inference-plugin/blob/master/CHANGELOG.md): Release history.
+
+## Documentation
+
+- [Home](./): Overview, local and send methods, accounts and start paths.
+- [Installation](getting-started/installation/): Add the plugin to OpenCode and sign in.
+- [Quickstart](getting-started/quickstart/): Quote a call, extract a field and decide a question.
+- [Configuration](configuration/): Every plugin option, type, default and behaviour.
+- [Accounts](accounts/): One Models credential per account alias.
+- [Extraction](guides/extraction/): Plan and commit typed field extraction with verified evidence spans.
+- [Decisions](guides/decisions/): Plan and commit bounded noul, choice and score answers.
+- [Automations](automations/): No events source; recurring work calls the plugin from an automation.
+- [Security](security/): What leaves the machine, budget checks, journal rules and what the plugin never does.
+- [Contract](reference/contract/): For, Not for, Publishes, Consumes and Run by.
+- [Capabilities](capabilities/): Manifest methods, actions, routes and fixture notes.
+- [Errors](reference/errors/): Sign-in, account, planning, sending and provider error codes with next steps.
+- [Architecture](architecture/): Contract boundary, layers, routes, wire adapters, budget and journal.
+- [Testing](development/testing/): Local gate commands and CI stages.
+- [CI](development/ci/): Workflow jobs, runners, pins and local equivalents.
+- [Release](development/release/): Release tags, steps and published files.

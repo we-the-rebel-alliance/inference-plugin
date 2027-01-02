@@ -14,7 +14,8 @@ job fails `ci` as well.
 | `suite` | the Bun suites: `test:unit` (`bun test test/unit`), `test:conformance`, `test:host` and `test:pack` |
 | `docs` | builds the site strictly and proves it carries its self-hosted OpenMono and Inter faces, sets code in OpenMono, and asks no font host |
 | `brand` | proves no file names another product, and that the guard fails on a planted name and passes an ordinary word that ends in the same letters |
-| `ci` | the aggregate: it passes only when `plugin`, `suite`, `docs` and `brand` all succeeded |
+| `repo-check` | the organisation's repository standards check: calls `reusable-repository-check-v2.yml` pinned at `1d5cdcc4ce63e6419b3a53ed2f0ce13aa1f173d1` with `scripts_ref` at the same commit, `check_site_assets: true` and `check_llms: true` |
+| `ci` | the aggregate: it passes only when `plugin`, `suite`, `docs`, `brand` and `repo-check` all succeeded |
 
 The reusable workflow's own jobs report as `plugin / check`, `plugin / docs`, `plugin / actionlint`, `plugin / install`
 and `plugin / ci`, so the calling job is not named `ci`: the branch rule needs a check named exactly `ci`, and the
